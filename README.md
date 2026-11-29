@@ -11,3 +11,6 @@ Files the Sunday School page on tymple.com loads (served through jsDelivr, pinne
     - `scenes/` — `cNN_V_situation.webp`, `cNN_V_choice-correct.webp`, `cNN_V_choice-wrong.webp` (from the illustrated booklet, upscaled 4x with Real-ESRGAN then saved 1200 px wide)
     - `sfx/` — ding and buzz (made for this project, no license needed)
   - `lesson/` — lesson plan PDF (placeholder until the real one is ready)
+
+## framer-code/
+Source of the Framer code files for tymple.com/sunday (Assets > Code > SundaySchool). Framer is the live copy; this is a backup.

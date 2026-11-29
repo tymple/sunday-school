@@ -1,0 +1,1177 @@
+// Sunday School landing page (tymple.com/sunday)
+// Login gate (same magic link as tymple.com), logo with bouncing "school" letter cards,
+// this week's video, "Hop to It, Tenny!" hopscotch game and the lesson notebook.
+// Assets: github.com/tymple/sunday-school (served by jsDelivr, pinned to a commit).
+import * as React from "react"
+import { useEffect, useMemo, useRef, useState, useCallback } from "react"
+import { createPortal } from "react-dom"
+import MagicLogin from "../Auth/MagicLogin.tsx"
+import StickerPeel from "./StickerPeel.tsx"
+import PaperCrumple from "./PaperCrumple.tsx"
+
+// ---------------------------------------------------------------- settings
+const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@7ec5e28"
+const WEEK = `${CDN}/ten-commandments`
+const GAME = `${WEEK}/game`
+const YOUTUBE_ID = "MheHPCtmi7g" // placeholder video until the real release is up
+const LESSON_PDF = `${WEEK}/lesson/ten-commandments-lesson-placeholder.pdf`
+const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
+const REDIRECT = "https://tymple.com/sunday"
+const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
+const SKY_VIDEO = "https://framerusercontent.com/assets/ciVjgfNGgOz1aqdbNl3R4SlD0U.mp4"
+const PENCIL = `url("${CDN}/brand/pencil-cursor-40.png") 1 1, auto`
+const ROUND_KEY = "ss-tc-round"
+const VERSIONS = ["A", "B", "C", "D"]
+
+// logo pieces, measured on the 1678x937 official logo (brand/logo-layout.json)
+const LOGO_BOX = { x: 176, y: 122, w: 1324, h: 742 }
+const LOGO_SUNDAY = { src: `${CDN}/brand/logo-sunday.webp`, x: 182, y: 129, w: 1312, h: 356 }
+const LOGO_CARDS = [
+    { k: "s", x: 206, y: 537, w: 235, h: 320 },
+    { k: "c", x: 430, y: 551, w: 227, h: 272 },
+    { k: "h", x: 655, y: 504, w: 250, h: 327 },
+    { k: "o1", x: 896, y: 562, w: 226, h: 261 },
+    { k: "o2", x: 1115, y: 564, w: 230, h: 260 },
+    { k: "l", x: 1328, y: 483, w: 165, h: 360 },
+].map((c) => ({ ...c, src: `${CDN}/brand/logo-school-${c.k}.webp` }))
+
+// hopscotch board in "ground" units (y goes up the board as it gets more negative)
+const SQ = 100
+const BOARD: { n: number; x: number; y: number; color: string }[] = [
+    { n: 1, x: 0, y: 0, color: "#2DBE4E" },
+    { n: 2, x: -52, y: -104, color: "#1E9BE9" },
+    { n: 3, x: 52, y: -104, color: "#F2463C" },
+    { n: 4, x: 0, y: -208, color: "#F05BB5" },
+    { n: 5, x: -52, y: -312, color: "#F7B500" },
+    { n: 6, x: 52, y: -312, color: "#8E44C8" },
+    { n: 7, x: 0, y: -416, color: "#35B94A" },
+    { n: 8, x: -52, y: -520, color: "#E9433A" },
+    { n: 9, x: 52, y: -520, color: "#1E9BE9" },
+    { n: 10, x: 0, y: -624, color: "#F6B81B" },
+]
+const START = { x: -70, y: 140 }
+
+// ---------------------------------------------------------------- types
+type Clip = { file: string; text: string; seconds: number }
+type Scenario = { name: string; prompt: Clip; choiceCorrect: Clip; choiceWrong: Clip }
+type Commandment = {
+    number: number
+    id: string
+    name: string
+    title: Clip
+    verse: Clip
+    intro?: Clip | null
+    correct: Clip
+    reassurance?: Clip | null
+    scenarios: Record<string, Scenario>
+}
+type Manifest = { commandments: Commandment[]; wrongAnswer: Clip[] }
+
+const vo = (c?: Clip | null) => (c ? `${GAME}/vo/${c.file}` : "")
+const scene = (n: number, v: string, kind: string) => `${GAME}/scenes/c${String(n).padStart(2, "0")}_${v}_${kind}.webp`
+
+// ---------------------------------------------------------------- shared helpers
+function useFonts() {
+    useEffect(() => {
+        if (document.getElementById("ss-fonts")) return
+        const l = document.createElement("link")
+        l.id = "ss-fonts"
+        l.rel = "stylesheet"
+        l.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gochi+Hand&family=Patrick+Hand&display=swap"
+        document.head.appendChild(l)
+    }, [])
+}
+
+function useSession() {
+    const [state, setState] = useState<"loading" | "in" | "out">("loading")
+    useEffect(() => {
+        let unsub: any = null
+        let tries = 0
+        let stop = false
+        const attach = () => {
+            const sb = (window as any).supabase
+            if (!sb?.auth) {
+                if (tries++ < 50 && !stop) setTimeout(attach, 100)
+                else setState("out")
+                return
+            }
+            sb.auth.getSession().then(({ data }: any) => !stop && setState(data?.session ? "in" : "out"))
+            const r = sb.auth.onAuthStateChange((_e: string, s: any) => !stop && setState(s ? "in" : "out"))
+            unsub = r?.data?.subscription
+        }
+        attach()
+        return () => {
+            stop = true
+            unsub?.unsubscribe?.()
+        }
+    }, [])
+    return state
+}
+
+function useReducedMotion() {
+    const [r, setR] = useState(false)
+    useEffect(() => {
+        const m = window.matchMedia("(prefers-reduced-motion: reduce)")
+        setR(m.matches)
+        const f = () => setR(m.matches)
+        m.addEventListener?.("change", f)
+        return () => m.removeEventListener?.("change", f)
+    }, [])
+    return r
+}
+
+function Portal({ children }: { children: React.ReactNode }) {
+    const [el, setEl] = useState<HTMLElement | null>(null)
+    useEffect(() => setEl(document.body), [])
+    return el ? createPortal(children, el) : null
+}
+
+// One voice track at a time. play() resolves when the list finishes (false if interrupted).
+class Voice {
+    el: HTMLAudioElement | null = null
+    token = 0
+    ensure() {
+        if (!this.el) {
+            this.el = new Audio()
+            this.el.preload = "auto"
+        }
+        return this.el
+    }
+    unlock() {
+        const a = this.ensure()
+        a.muted = true
+        a.src = `${GAME}/sfx/ding.mp3`
+        a.play().then(() => {
+            a.pause()
+            a.muted = false
+        }).catch(() => (a.muted = false))
+    }
+    stop() {
+        this.token++
+        if (this.el) {
+            this.el.pause()
+            this.el.onended = null
+        }
+    }
+    async play(items: { src: string; onStart?: () => void; gap?: number }[]) {
+        this.stop()
+        const t = this.token
+        const a = this.ensure()
+        for (const it of items) {
+            if (!it.src) continue
+            if (t !== this.token) return false
+            it.onStart?.()
+            const ok = await new Promise<boolean>((res) => {
+                a.onended = () => res(true)
+                a.onerror = () => res(true)
+                a.src = it.src
+                a.currentTime = 0
+                a.play().catch(() => res(true))
+            })
+            if (!ok || t !== this.token) return false
+            if (it.gap) await new Promise((r) => setTimeout(r, it.gap))
+        }
+        return t === this.token
+    }
+}
+const sfx = (name: string, volume = 0.7) => {
+    try {
+        const a = new Audio(`${GAME}/sfx/${name}.mp3`)
+        a.volume = volume
+        a.play().catch(() => {})
+    } catch {}
+}
+
+// ---------------------------------------------------------------- styles
+const CSS = `
+.ss-root{position:relative;width:100%;min-height:100vh;font-family:Fredoka,"Patrick Hand",system-ui,sans-serif;color:#fff;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.ss-root.ss-in, .ss-root.ss-in *{cursor:${PENCIL}}
+.ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
+.ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
+.ss-login-hide-title > div > div:first-child{display:none !important}
+.ss-wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:clamp(22px,4vw,48px) 16px 40px;gap:clamp(22px,3.4vw,40px)}
+
+/* logo */
+.ss-logo{position:relative;width:min(760px,90vw);aspect-ratio:${LOGO_BOX.w}/${LOGO_BOX.h};user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.ss-logo img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none}
+.ss-sunday{filter:drop-shadow(0 6px 14px rgba(20,40,90,.28));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
+.ss-card{position:absolute;transform-origin:50% 100%;will-change:transform}
+.ss-card img{position:relative;width:100%;height:100%;filter:drop-shadow(0 8px 10px rgba(20,40,90,.28))}
+.ss-spot{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;mix-blend-mode:screen;
+ background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.95) 0%,rgba(255,255,255,.45) 22%,rgba(255,255,255,0) 52%);
+ -webkit-mask-size:100% 100%;mask-size:100% 100%}
+.ss-card.ss-lit .ss-spot{opacity:.75}
+@keyframes ssSunIn{from{opacity:0;transform:translateY(-30px) scale(.9)}to{opacity:1;transform:none}}
+
+/* glass card + video */
+.ss-glass{position:relative;background:rgba(13,20,36,.42);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid rgba(255,255,255,.22);border-radius:28px;box-shadow:0 20px 60px rgba(10,25,60,.25)}
+.ss-feature{width:min(980px,94vw);padding:clamp(14px,2vw,22px)}
+.ss-feature-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 6px 14px}
+.ss-chip{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:#FFE14A;color:#3a2a00;padding:7px 11px;border-radius:999px}
+.ss-feature h2{margin:0;font:700 clamp(22px,3vw,32px)/1.1 Fredoka,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.25)}
+.ss-feature-sub{font:500 15px/1.2 Fredoka,sans-serif;opacity:.8}
+.ss-video{position:relative;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000}
+.ss-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* action row */
+.ss-actions{display:flex;gap:clamp(18px,4vw,56px);align-items:center;justify-content:center;flex-wrap:wrap;width:min(980px,94vw)}
+.ss-play{position:relative;border:0;padding:22px 36px 22px 112px;border-radius:999px;background:linear-gradient(180deg,#FFE658 0%,#FFC21A 100%);color:#4a2600;
+ font:700 clamp(22px,2.6vw,30px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #D98A00,0 18px 30px rgba(120,70,0,.35);transform:translateY(0);transition:transform .15s,box-shadow .15s;animation:ssBob 2.6s ease-in-out infinite}
+.ss-play:hover{transform:translateY(-3px) rotate(-1.5deg)}
+.ss-play:active{transform:translateY(6px);box-shadow:0 2px 0 #D98A00,0 8px 16px rgba(120,70,0,.3)}
+.ss-play small{display:block;font:600 14px/1.2 Fredoka,sans-serif;opacity:.75;margin-top:6px;letter-spacing:.02em}
+.ss-play img{position:absolute;left:14px;bottom:-6px;height:118%;transform-origin:50% 100%;animation:ssWave 2.6s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+@keyframes ssBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes ssWave{0%,100%{rotate:-6deg}50%{rotate:6deg}}
+.ss-nbbtn{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font:600 17px/1 Fredoka,sans-serif}
+.ss-nbbtn img{width:clamp(120px,13vw,150px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .3s cubic-bezier(.2,1.5,.4,1)}
+.ss-nbbtn:hover img{transform:rotate(-4deg) scale(1.05)}
+.ss-nbbtn span{text-shadow:0 2px 8px rgba(0,0,0,.35)}
+
+/* notebook overlay */
+.ss-nb-layer{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(10,20,45,.0);transition:background .35s;pointer-events:none}
+.ss-nb-layer.ss-open{background:rgba(10,20,45,.45);pointer-events:auto}
+.ss-nb{position:relative;width:min(1040px,94vw);aspect-ratio:1536/1024;transition:transform .55s cubic-bezier(.2,1.2,.35,1),opacity .3s;perspective:2200px}
+.ss-nb-spread{position:absolute;inset:0;border-radius:14px;background:#161616;box-shadow:0 30px 80px rgba(0,0,0,.45);padding:1.6% 1.4%}
+.ss-nb-pages{position:absolute;inset:1.8% 1.6%;display:flex;gap:0}
+.ss-page{position:relative;flex:1;background:#fdfdf8;overflow:hidden;
+ background-image:linear-gradient(90deg,transparent 11%,#9fc8ef 11%,#9fc8ef 11.4%,transparent 11.4%),repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--line) - 1px),#b9d6ef calc(var(--line) - 1px),#b9d6ef var(--line));
+ background-position:0 0,0 calc(var(--line) * 2.2)}
+.ss-page-l{border-radius:8px 2px 2px 8px;box-shadow:inset -14px 0 22px -12px rgba(0,0,0,.35)}
+.ss-page-r{border-radius:2px 8px 8px 2px;box-shadow:inset 14px 0 22px -12px rgba(0,0,0,.35);background:#ecebe3}
+.ss-cover{position:absolute;top:0;bottom:0;right:0;width:50%;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.45,.05,.25,1);z-index:5;pointer-events:none}
+.ss-cover.ss-flip{transform:rotateY(-178deg)}
+.ss-cover-f,.ss-cover-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden}
+.ss-cover-f img{width:100%;height:100%;object-fit:fill;display:block}
+.ss-cover-b{transform:rotateY(180deg);background:#fdfdf8}
+.ss-lesson-title{position:absolute;left:0;right:0;top:4%;text-align:center;font:400 clamp(28px,4.4vw,52px)/1 "Gochi Hand","Patrick Hand",cursive;color:#151515;pointer-events:none;z-index:3;transition:opacity .2s}
+.ss-dl{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-4deg);width:74%;aspect-ratio:1.45;display:flex;align-items:center;justify-content:center;text-decoration:none;z-index:4;transition:opacity .2s}
+.ss-dl svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ss-dl svg path{fill:none;stroke:#F4B400;stroke-width:5;stroke-linecap:round;transition:filter .3s,stroke .3s;stroke-dasharray:1;stroke-dashoffset:1;animation:ssCircle .9s .55s ease-out forwards}
+@keyframes ssCircle{to{stroke-dashoffset:0}}
+.ss-dl b{position:relative;font:400 clamp(30px,5.4vw,66px)/.98 "Gochi Hand","Patrick Hand",cursive;color:#F4B400;-webkit-text-stroke:1.5px #3a2a00;paint-order:stroke fill;text-align:center;transition:text-shadow .3s,transform .3s}
+.ss-dl:hover b,.ss-dl:focus-visible b{text-shadow:0 0 10px rgba(255,214,60,.95),0 0 26px rgba(255,196,0,.85),0 0 48px rgba(255,180,0,.6);transform:scale(1.04)}
+.ss-dl:hover svg path,.ss-dl:focus-visible svg path{stroke:#FFC81F;filter:drop-shadow(0 0 6px rgba(255,214,60,1)) drop-shadow(0 0 16px rgba(255,190,0,.9))}
+.ss-nb-x{position:absolute;top:-16px;right:-16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#222;font:700 20px/1 Fredoka,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:9}
+.ss-crumple-hint{position:absolute;bottom:3%;left:0;right:0;text-align:center;font:400 clamp(14px,1.6vw,19px)/1 "Patrick Hand",cursive;color:#6a7b8c;z-index:3;pointer-events:none}
+
+/* game */
+.ss-game{position:relative;z-index:1;width:100%;height:max(100vh,720px);height:max(100svh,720px);overflow:hidden;touch-action:manipulation}
+.ss-ground{position:absolute;left:0;right:0;bottom:0;top:22%;transform:translateY(105%);transition:transform 1.1s cubic-bezier(.2,.9,.25,1);
+ background-color:#3b3b3e;
+ background-image:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.08),transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23m)' opacity='.35'/%3E%3C/svg%3E");
+ box-shadow:0 -18px 40px 6px rgba(70,90,120,.35)}
+.ss-ground::before{content:"";position:absolute;left:0;right:0;top:-2px;height:22px;background:linear-gradient(180deg,rgba(160,190,220,.55),rgba(59,59,62,0));filter:blur(3px)}
+.ss-game.ss-land .ss-ground{transform:none}
+.ss-stage{position:absolute;inset:0;perspective:1000px;perspective-origin:50% 12%}
+.ss-anchor{position:absolute;left:50%;top:76%;width:0;height:0;transform-style:preserve-3d}
+.ss-plane{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.5,0,.2,1)}
+.ss-board{position:absolute;overflow:visible}
+.ss-board .ss-out{fill:none;stroke:#fbfbf4;stroke-width:6;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.95}
+.ss-game.ss-chalk .ss-board .ss-out{animation:ssDraw .5s ease-out forwards}
+.ss-board .ss-fill{opacity:0;transition:opacity .4s}
+.ss-game.ss-chalk .ss-board .ss-fill{opacity:.9}
+.ss-board .ss-num{opacity:0;font:700 62px/1 Fredoka,sans-serif;fill:#fbfbf4;transform-box:fill-box;transform-origin:center;transition:opacity .35s, transform .45s cubic-bezier(.2,1.6,.4,1);transform:scale(.4)}
+.ss-game.ss-chalk .ss-board .ss-num{opacity:.96;transform:none}
+@keyframes ssDraw{to{stroke-dashoffset:0}}
+.ss-sqhit{cursor:inherit}
+.ss-glow{opacity:0;fill:none;stroke:#fffbd0;stroke-width:16;filter:url(#ss-blur)}
+.ss-target .ss-glow{animation:ssGlow 1.1s ease-in-out infinite}
+.ss-target .ss-fill{animation:ssFillGlow 1.1s ease-in-out infinite}
+@keyframes ssGlow{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes ssFillGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+.ss-done .ss-fill{filter:saturate(1.15) brightness(1.08)}
+
+.ss-tenny{position:absolute;left:50%;top:76%;width:clamp(120px,17vh,190px);aspect-ratio:381/623;transform:translate(-50%,-94%);z-index:4;pointer-events:none}
+.ss-tenny-shadow{position:absolute;left:50%;bottom:-5%;width:70%;height:9%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);filter:blur(2px)}
+.ss-tenny-body{position:absolute;inset:0;transform-origin:50% 100%}
+.ss-tenny-body img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
+.ss-t-hidden .ss-tenny-body{transform:translateY(-140vh)}
+.ss-t-drop .ss-tenny-body{animation:ssDrop 1.25s cubic-bezier(.3,0,.4,1) both}
+.ss-t-drop .ss-tenny-shadow{animation:ssShadowIn 1.25s both}
+.ss-t-idle .ss-tenny-body{animation:ssIdle 2.2s ease-in-out infinite}
+.ss-t-hop .ss-tenny-body{animation:ssHop 1s cubic-bezier(.3,0,.3,1) both}
+.ss-t-twirl .ss-tenny-body{animation:ssTwirl 1s ease-in-out both}
+.ss-t-skip .ss-tenny-body{animation:ssSkip 1s ease-in-out both}
+.ss-t-star .ss-tenny-body{animation:ssStar 1s ease-in-out both}
+.ss-t-hop .ss-tenny-shadow,.ss-t-twirl .ss-tenny-shadow,.ss-t-skip .ss-tenny-shadow,.ss-t-star .ss-tenny-shadow{animation:ssShadowHop 1s both}
+.ss-t-cheer .ss-tenny-body{animation:ssCheer .9s ease-in-out 2 both}
+.ss-t-oops .ss-tenny-body{animation:ssOops .8s ease-in-out both}
+.ss-t-finale .ss-tenny-body{animation:ssFinale 1.6s ease-in-out infinite}
+@keyframes ssDrop{0%{transform:translateY(-140vh) rotate(-10deg)}62%{transform:translateY(0) scale(1.12,.82)}74%{transform:translateY(-6%) scale(.94,1.08)}86%{transform:translateY(0) scale(1.04,.96)}100%{transform:none}}
+@keyframes ssShadowIn{0%,55%{opacity:0;transform:translateX(-50%) scale(.3)}62%,100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes ssIdle{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3%) rotate(-2deg)}50%{transform:translateY(0) scale(1.02,.98)}75%{transform:translateY(-3%) rotate(2deg)}}
+@keyframes ssHop{0%{transform:none}14%{transform:scale(1.12,.84)}50%{transform:translateY(-55%) scale(.94,1.08) rotate(-4deg)}84%{transform:translateY(0) scale(1.14,.84)}100%{transform:none}}
+@keyframes ssTwirl{0%{transform:none}14%{transform:scale(1.1,.86)}50%{transform:translateY(-62%) rotateY(180deg)}84%{transform:translateY(0) rotateY(360deg) scale(1.12,.86)}100%{transform:rotateY(360deg)}}
+@keyframes ssSkip{0%{transform:none}20%{transform:translateY(-28%) rotate(10deg)}40%{transform:translateY(0) rotate(0) scale(1.06,.94)}62%{transform:translateY(-42%) rotate(-10deg)}86%{transform:translateY(0) scale(1.1,.88)}100%{transform:none}}
+@keyframes ssStar{0%{transform:none}14%{transform:scale(1.14,.82)}50%{transform:translateY(-60%) scale(1.18,1.12)}84%{transform:translateY(0) scale(1.12,.86)}100%{transform:none}}
+@keyframes ssShadowHop{0%,100%{transform:translateX(-50%) scale(1);opacity:1}50%{transform:translateX(-50%) scale(.55);opacity:.5}}
+@keyframes ssCheer{0%,100%{transform:none}30%{transform:translateY(-22%) rotate(-6deg)}60%{transform:translateY(0) scale(1.08,.92)}80%{transform:translateY(-8%) rotate(5deg)}}
+@keyframes ssOops{0%,100%{transform:none}20%{transform:rotate(-9deg)}40%{transform:rotate(8deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
+@keyframes ssFinale{0%,100%{transform:none}25%{transform:translateY(-30%) rotate(-8deg) scale(1.05)}50%{transform:translateY(0) scale(1.1,.9)}75%{transform:translateY(-30%) rotate(8deg) rotateY(180deg)}}
+
+.ss-panel{position:absolute;left:50%;top:clamp(14px,3vh,34px);transform:translateX(-50%);width:min(1060px,96vw);max-height:calc(76% - 22vh);overflow:auto;padding:clamp(12px,1.8vw,20px);z-index:6;transition:opacity .35s,transform .35s;scrollbar-width:thin}
+.ss-panel.ss-hide{opacity:0;transform:translate(-50%,-30px);pointer-events:none}
+.ss-qhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.ss-badge{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:700 26px/1 Fredoka,sans-serif;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85)}
+.ss-qtitle{font:700 clamp(18px,2.2vw,26px)/1.05 Fredoka,sans-serif;letter-spacing:.02em}
+.ss-qverse{font:500 clamp(13px,1.4vw,15px)/1.25 Fredoka,sans-serif;opacity:.82;font-style:italic;margin-top:3px}
+.ss-mama{flex:none;margin-left:auto;border:0;background:none;padding:0;width:clamp(70px,8vw,96px);transition:transform .2s}
+.ss-mama img{width:100%;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
+.ss-mama:hover{transform:scale(1.06) rotate(-3deg)}
+.ss-mama.ss-talking img{animation:ssTalk .5s ease-in-out infinite}
+@keyframes ssTalk{0%,100%{transform:none}50%{transform:scale(1.05) rotate(-2deg)}}
+.ss-prompt{font:600 clamp(15px,1.7vw,19px)/1.3 Fredoka,sans-serif;margin:0 0 12px}
+.ss-prompt em{display:block;font-style:normal;font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#FFE14A;margin-bottom:3px}
+.ss-qgrid{display:grid;grid-template-columns:1.15fr 1fr auto 1fr;gap:12px;align-items:stretch}
+.ss-or{align-self:center;font:700 16px/1 Fredoka,sans-serif;opacity:.85}
+.ss-pic{border-radius:14px;overflow:hidden;background:#fff;aspect-ratio:502/246}
+.ss-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ss-situ{display:flex;flex-direction:column;gap:6px}
+.ss-situ small{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+.ss-choice{position:relative;display:flex;flex-direction:column;gap:8px;border:0;text-align:left;padding:8px 8px 12px;border-radius:18px;background:rgba(255,255,255,.12);color:#fff;
+ box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);transition:transform .18s, box-shadow .2s, background .2s, opacity .3s}
+.ss-choice:hover:not(:disabled){transform:translateY(-3px);background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 3px #FFE14A}
+.ss-choice.ss-reading{box-shadow:inset 0 0 0 3px #FFE14A,0 0 24px rgba(255,225,74,.55)}
+.ss-choice span{font:600 clamp(14px,1.45vw,17px)/1.25 Fredoka,sans-serif;padding:0 4px}
+.ss-choice.ss-wrong{opacity:.45;animation:ssShake .45s}
+.ss-choice.ss-right{box-shadow:inset 0 0 0 4px #5BE36C,0 0 30px rgba(91,227,108,.6);background:rgba(91,227,108,.18)}
+.ss-choice:disabled{cursor:inherit}
+.ss-spk{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;background:#FFD21F;display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.ss-spk svg{width:18px;height:18px}
+@keyframes ssShake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(3px)}}
+.ss-pill{position:absolute;left:50%;top:clamp(16px,4vh,40px);transform:translateX(-50%);padding:14px 26px;border-radius:999px;font:700 clamp(18px,2.2vw,26px)/1.1 Fredoka,sans-serif;z-index:6;text-align:center;animation:ssPop .5s cubic-bezier(.2,1.5,.4,1) both;max-width:92vw}
+@keyframes ssPop{from{opacity:0;transform:translate(-50%,-14px) scale(.85)}to{opacity:1;transform:translate(-50%,0)}}
+.ss-round{position:absolute;right:clamp(10px,2vw,24px);bottom:clamp(10px,2vh,22px);z-index:6;font:600 14px/1 Fredoka,sans-serif;padding:10px 14px;border-radius:999px}
+.ss-startbtn{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:7;border:0;border-radius:999px;padding:20px 40px;background:linear-gradient(180deg,#7CF08A,#2FBF4A);color:#063d14;font:700 clamp(24px,3vw,34px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #1E8A33,0 18px 30px rgba(0,60,20,.35);animation:ssPop .5s both, ssBob 2.4s 0.5s ease-in-out infinite}
+.ss-startbtn:active{transform:translate(-50%,calc(-50% + 6px));box-shadow:0 2px 0 #1E8A33}
+.ss-finale{position:absolute;left:50%;top:clamp(20px,6vh,60px);transform:translateX(-50%);z-index:7;padding:24px 30px;text-align:center;width:min(560px,92vw);animation:ssPop .6s both}
+.ss-finale h3{margin:0 0 6px;font:700 clamp(26px,3.4vw,40px)/1.05 Fredoka,sans-serif}
+.ss-finale p{margin:0 0 18px;font:500 17px/1.35 Fredoka,sans-serif;opacity:.9}
+.ss-finale .ss-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.ss-btn2{border:0;border-radius:999px;padding:14px 22px;font:700 18px/1 Fredoka,sans-serif;background:#FFE14A;color:#3a2a00;box-shadow:0 5px 0 #D9A400}
+.ss-btn2.ss-ghost{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.ss-confetti{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.ss-confetti i{position:absolute;top:-4%;width:10px;height:16px;border-radius:2px;animation:ssFall linear forwards}
+@keyframes ssFall{to{transform:translateY(115vh) rotate(720deg)}}
+.ss-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+@media (max-width:760px){
+ .ss-qgrid{grid-template-columns:1fr 1fr;gap:10px}
+ .ss-situ{grid-column:1 / -1}
+ .ss-situ .ss-pic{max-width:420px;width:100%;margin:0 auto}
+ .ss-or{display:none}
+ .ss-play{padding:18px 26px 18px 92px}
+ .ss-panel{max-height:calc(76% - 18vh)}
+ .ss-anchor,.ss-tenny{top:80%}
+}
+@media (prefers-reduced-motion: reduce){
+ .ss-play,.ss-play img,.ss-t-idle .ss-tenny-body,.ss-startbtn{animation:none}
+ .ss-plane{transition-duration:.01s}
+}
+`
+
+// ---------------------------------------------------------------- logo
+function Logo() {
+    const boxRef = useRef<HTMLDivElement>(null)
+    const cardRefs = useRef<(HTMLDivElement | null)[]>([])
+    const sim = useRef(LOGO_CARDS.map(() => ({ s: 0, v: 0, target: 1, y: 0, vy: 0, ty: 0 })))
+    const reduced = useReducedMotion()
+
+    useEffect(() => {
+        // pop the cards in one after another
+        const timers = LOGO_CARDS.map((_, i) => setTimeout(() => {
+            const c = sim.current[i]
+            c.v = 9
+        }, 350 + i * 110))
+        sim.current.forEach((c) => (c.s = 0.001))
+        let raf = 0
+        let last = performance.now()
+        const tick = (now: number) => {
+            const dt = Math.min(0.033, (now - last) / 1000)
+            last = now
+            sim.current.forEach((c, i) => {
+                const el = cardRefs.current[i]
+                if (!el) return
+                // springy scale (bounce) and lift
+                const k = 320, d = 15
+                const started = now - (performance.timeOrigin ? 0 : 0) > 0
+                const tgt = c.s === 0.001 && c.v === 0 ? 0.001 : c.target
+                c.v += (k * (tgt - c.s) - d * c.v) * dt
+                c.s += c.v * dt
+                c.vy += (k * (c.ty - c.y) - d * c.vy) * dt
+                c.y += c.vy * dt
+                el.style.transform = `translateY(${c.y.toFixed(2)}%) scale(${Math.max(0.001, c.s).toFixed(4)})`
+                el.style.zIndex = c.s > 1.04 ? String(Math.round(c.s * 100)) : "1"
+                void started
+            })
+            raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+        // little wave across the letters every few seconds while idle
+        let idle = 0
+        const wave = setInterval(() => {
+            if (reduced || Date.now() - idle < 4000) return
+            sim.current.forEach((c, i) => setTimeout(() => (c.vy -= 70), i * 90))
+        }, 6500)
+        const mark = () => (idle = Date.now())
+        window.addEventListener("pointermove", mark, { passive: true })
+        return () => {
+            cancelAnimationFrame(raf)
+            clearInterval(wave)
+            timers.forEach(clearTimeout)
+            window.removeEventListener("pointermove", mark)
+        }
+    }, [reduced])
+
+    const onMove = (e: React.PointerEvent) => {
+        const box = boxRef.current
+        if (!box) return
+        const bw = box.getBoundingClientRect().width
+        const dist = bw * 0.3
+        cardRefs.current.forEach((el, i) => {
+            if (!el) return
+            const r = el.getBoundingClientRect()
+            const base = r.width / Math.max(0.001, sim.current[i].s)
+            const cx = r.left + r.width / 2
+            const d = Math.abs(e.clientX - cx)
+            const f = Math.max(0, 1 - d / dist)
+            const eased = Math.sin((f * Math.PI) / 2)
+            sim.current[i].target = 1 + 0.42 * eased
+            sim.current[i].ty = -10 * eased
+            const lit = e.clientY > r.top - 60 && e.clientY < r.bottom + 40 && d < base * 0.9
+            el.classList.toggle("ss-lit", lit)
+            el.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`)
+            el.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`)
+        })
+    }
+    const onLeave = () => {
+        sim.current.forEach((c) => {
+            c.target = 1
+            c.ty = 0
+        })
+        cardRefs.current.forEach((el) => el?.classList.remove("ss-lit"))
+    }
+    const pos = (p: { x: number; y: number; w: number; h: number }): React.CSSProperties => ({
+        left: `${((p.x - LOGO_BOX.x) / LOGO_BOX.w) * 100}%`,
+        top: `${((p.y - LOGO_BOX.y) / LOGO_BOX.h) * 100}%`,
+        width: `${(p.w / LOGO_BOX.w) * 100}%`,
+        height: `${(p.h / LOGO_BOX.h) * 100}%`,
+    })
+    return (
+        <h1 className="ss-logo" ref={boxRef as any} onPointerMove={onMove} onPointerLeave={onLeave} onPointerDown={onMove} aria-label="Sunday School" style={{ margin: 0 }}>
+            <img className="ss-sunday" src={LOGO_SUNDAY.src} alt="" style={pos(LOGO_SUNDAY)} draggable={false} />
+            {LOGO_CARDS.map((c, i) => (
+                <div key={c.k} className="ss-card" ref={(el) => (cardRefs.current[i] = el)} style={{ ...pos(c), transform: "scale(0.001)" }}>
+                    <img src={c.src} alt="" draggable={false} style={{ position: "relative" }} />
+                    <div className="ss-spot" style={{ WebkitMaskImage: `url(${c.src})`, maskImage: `url(${c.src})` } as any} />
+                </div>
+            ))}
+        </h1>
+    )
+}
+
+// ---------------------------------------------------------------- notebook
+function linedPaper(w: number, h: number) {
+    const c = document.createElement("canvas")
+    c.width = w
+    c.height = h
+    const g = c.getContext("2d")!
+    g.fillStyle = "#fdfdf8"
+    g.fillRect(0, 0, w, h)
+    const line = h / 22
+    g.strokeStyle = "#b9d6ef"
+    g.lineWidth = Math.max(1, h / 700)
+    for (let y = line * 3.2; y < h - line * 0.4; y += line) {
+        g.beginPath()
+        g.moveTo(0, y)
+        g.lineTo(w, y)
+        g.stroke()
+    }
+    g.strokeStyle = "#9fc8ef"
+    g.lineWidth = Math.max(1.5, h / 450)
+    g.beginPath()
+    g.moveTo(w * 0.11, 0)
+    g.lineTo(w * 0.11, h)
+    g.stroke()
+    return c.toDataURL("image/jpeg", 0.92)
+}
+
+function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => void; origin: DOMRect | null }) {
+    const nbRef = useRef<HTMLDivElement>(null)
+    const leftRef = useRef<HTMLDivElement>(null)
+    const [flip, setFlip] = useState(false)
+    const [opened, setOpened] = useState(false)
+    const [paper, setPaper] = useState("")
+    const [held, setHeld] = useState(false)
+    const [size, setSize] = useState({ w: 0, h: 0 })
+    const [visible, setVisible] = useState(false)
+    const leaveTimer = useRef<any>(0)
+
+    useEffect(() => setPaper(linedPaper(760, 1000)), [])
+    useEffect(() => {
+        if (open) {
+            setVisible(true)
+            const t1 = setTimeout(() => setFlip(true), 420)
+            const t2 = setTimeout(() => setOpened(true), 1250)
+            return () => {
+                clearTimeout(t1)
+                clearTimeout(t2)
+            }
+        }
+        setFlip(false)
+        setOpened(false)
+        const t = setTimeout(() => setVisible(false), 450)
+        return () => clearTimeout(t)
+    }, [open])
+    const roRef = useRef<ResizeObserver | null>(null)
+    const setLeft = useCallback((el: HTMLDivElement | null) => {
+        ;(leftRef as any).current = el
+        roRef.current?.disconnect()
+        if (!el) return
+        const measure = () => setSize({ w: el.offsetWidth, h: el.offsetHeight })
+        measure()
+        roRef.current = new ResizeObserver(measure)
+        roRef.current.observe(el)
+    }, [])
+    useEffect(() => {
+        if (!visible) return
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+        window.addEventListener("keydown", onKey)
+        return () => {
+            window.removeEventListener("keydown", onKey)
+        }
+    }, [visible, onClose])
+
+    if (!visible) return null
+    // grow out of the little notebook button
+    let from = "scale(.2)"
+    if (origin && typeof window !== "undefined") {
+        const cx = origin.left + origin.width / 2 - window.innerWidth / 2
+        const cy = origin.top + origin.height / 2 - window.innerHeight / 2
+        from = `translate(${cx}px, ${cy}px) scale(.18)`
+    }
+    const shown = open
+    const closedShift = flip ? "translateX(0)" : "translateX(-25%)"
+    const line = size.h / 22
+    return (
+        <Portal>
+            <div
+                className={`ss-nb-layer ${shown ? "ss-open" : ""}`}
+                onPointerDown={(e) => e.target === e.currentTarget && onClose()}
+                style={{ cursor: PENCIL } as any}
+            >
+                <div
+                    ref={nbRef}
+                    className="ss-nb"
+                    onPointerEnter={() => clearTimeout(leaveTimer.current)}
+                    onPointerLeave={(e) => {
+                        if (e.pointerType !== "mouse") return
+                        leaveTimer.current = setTimeout(onClose, 900)
+                    }}
+                    style={{ transform: shown ? closedShift : from, opacity: shown ? 1 : 0 }}
+                >
+                    <div className="ss-nb-spread" style={{ opacity: flip ? 1 : 0, transition: "opacity .3s" }} />
+                    <div className="ss-nb-pages" style={{ ["--line" as any]: `${line || 20}px` }}>
+                        <div ref={setLeft} className="ss-page ss-page-l" style={{ opacity: flip ? 1 : 0, transition: "opacity .2s .45s" }}>
+                            {opened && size.w > 0 && (
+                                <>
+                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-10.webp`} width={size.w * 0.42} rotate={-4} peelDirection={135} initialPosition={{ x: -size.w * 0.2, y: -size.h * 0.35 }} finish="gloss" />
+                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-tenny.webp`} width={size.w * 0.5} rotate={2} peelDirection={200} initialPosition={{ x: size.w * 0.02, y: size.h * 0.0 }} finish="matte" />
+                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-commandments.webp`} width={size.w * 0.86} rotate={-2} peelDirection={45} initialPosition={{ x: 0, y: size.h * 0.37 }} finish="holo" />
+                                </>
+                            )}
+                        </div>
+                        <div className="ss-page ss-page-r" style={{ ["--line" as any]: `${line || 20}px` }}>
+                            {paper && size.w > 0 && (
+                                <PaperCrumple
+                                    src={paper}
+                                    alt="Lesson page"
+                                    width={size.w}
+                                    height={size.h}
+                                    sceneHeight={size.h}
+                                    imageFit="cover"
+                                    releaseBehavior="restore"
+                                    paperColor="#fdfdf8"
+                                    draggable={false}
+                                    shadow={false}
+                                    onStateChange={(s) => setHeld(s === "holding" || s === "crumpled")}
+                                    style={{ position: "absolute", inset: 0, height: "100%" }}
+                                />
+                            )}
+                            <div className="ss-lesson-title" style={{ opacity: held ? 0 : 1 }}>Lesson</div>
+                            <a
+                                className="ss-dl"
+                                href={LESSON_PDF}
+                                download={LESSON_FILENAME}
+                                target="_blank"
+                                rel="noopener"
+                                style={{ opacity: held ? 0 : 1, pointerEvents: held ? "none" : "auto" }}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                    // cross-origin files ignore the download attribute, so fetch it as a blob
+                                    e.preventDefault()
+                                    fetch(LESSON_PDF)
+                                        .then((r) => r.blob())
+                                        .then((b) => {
+                                            const u = URL.createObjectURL(b)
+                                            const a = document.createElement("a")
+                                            a.href = u
+                                            a.download = LESSON_FILENAME
+                                            document.body.appendChild(a)
+                                            a.click()
+                                            a.remove()
+                                            setTimeout(() => URL.revokeObjectURL(u), 4000)
+                                        })
+                                        .catch(() => window.open(LESSON_PDF, "_blank"))
+                                }}
+                            >
+                                <svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+                                    <path pathLength={1} d="M150 14 C 236 10, 292 52, 290 104 C 288 158, 222 190, 146 188 C 66 186, 10 152, 12 100 C 14 52, 70 16, 160 18 C 196 20, 226 28, 246 40" />
+                                </svg>
+                                <b>Download<br />Lesson</b>
+                            </a>
+                            <div className="ss-crumple-hint" style={{ opacity: held ? 0 : 1 }}>psst… press and hold the paper</div>
+                        </div>
+                    </div>
+                    <div className={`ss-cover ${flip ? "ss-flip" : ""}`} style={{ visibility: opened ? "hidden" : "visible" }}>
+                        <div className="ss-cover-f">
+                            <img src={`${WEEK}/art/notebook-cover.webp`} alt="" />
+                        </div>
+                        <div className="ss-cover-b" />
+                    </div>
+                    {opened && (
+                        <button className="ss-nb-x" onClick={onClose} aria-label="Close notebook">
+                            {"✕"}
+                        </button>
+                    )}
+                </div>
+            </div>
+        </Portal>
+    )
+}
+
+// ---------------------------------------------------------------- Tenny (stand-in until the green-screen clips arrive)
+type TennyAction = "hidden" | "drop" | "idle" | "hop" | "twirl" | "skip" | "star" | "cheer" | "oops" | "finale"
+const HOPS: TennyAction[] = ["hop", "skip", "star", "twirl", "hop", "skip", "twirl", "star", "hop", "star"]
+
+function Tenny({ action, actionKey }: { action: TennyAction; actionKey: number }) {
+    return (
+        <div className={`ss-tenny ss-t-${action}`} key={actionKey} aria-hidden="true">
+            <div className="ss-tenny-shadow" />
+            <div className="ss-tenny-body">
+                <img src={`${WEEK}/art/stickers/sticker-tenny.webp`} alt="" draggable={false} />
+            </div>
+        </div>
+    )
+}
+
+// ---------------------------------------------------------------- hopscotch board
+function Board({ target, reached, onTap }: { target: number; reached: number; onTap: (n: number) => void }) {
+    const pad = 30
+    const minX = -160, maxX = 160, minY = -680 - pad, maxY = 60 + pad + 120
+    return (
+        <svg className="ss-board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ left: minX, top: minY, width: maxX - minX, height: maxY - minY }}>
+            <defs>
+                <filter id="ss-chalkf" x="-10%" y="-10%" width="120%" height="120%">
+                    <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3" result="n" />
+                    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d" />
+                    <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="9" result="g" />
+                    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.35" result="ga" />
+                    <feComposite in="d" in2="ga" operator="in" />
+                </filter>
+                <filter id="ss-blur" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="7" />
+                </filter>
+            </defs>
+            {BOARD.map((b, i) => {
+                const x = b.x - SQ / 2, y = b.y - SQ / 2
+                const isT = target === b.n
+                return (
+                    <g key={b.n} className={`ss-sqhit ${isT ? "ss-target" : ""} ${reached >= b.n ? "ss-done" : ""}`} onClick={() => isT && onTap(b.n)} role={isT ? "button" : undefined} aria-label={isT ? `Hop to ${b.n}` : undefined}>
+                        <rect className="ss-glow" x={x - 4} y={y - 4} width={SQ + 8} height={SQ + 8} rx="6" />
+                        <rect className="ss-fill" x={x + 9} y={y + 9} width={SQ - 18} height={SQ - 18} fill={b.color} filter="url(#ss-chalkf)" style={{ transitionDelay: `${0.25 + i * 0.12}s` }} />
+                        <rect className="ss-out" pathLength={1} x={x} y={y} width={SQ} height={SQ} filter="url(#ss-chalkf)" style={{ animationDelay: `${i * 0.12}s` }} />
+                        <text className="ss-num" x={b.x} y={b.y + 22} textAnchor="middle" filter="url(#ss-chalkf)" style={{ transitionDelay: `${0.35 + i * 0.12}s`, fontSize: b.n === 10 ? 52 : 62 }}>
+                            {b.n}
+                        </text>
+                        {/* bigger invisible tap area */}
+                        <rect x={x - 10} y={y - 10} width={SQ + 20} height={SQ + 20} fill="transparent" />
+                    </g>
+                )
+            })}
+        </svg>
+    )
+}
+
+function Speaker() {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="#111" />
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#111" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </svg>
+    )
+}
+
+// ---------------------------------------------------------------- the game
+type Phase = "waiting" | "landing" | "ready" | "question" | "solved" | "hopping" | "finale"
+
+function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
+    const ref = useRef<HTMLDivElement>(null)
+    const [landed, setLanded] = useState(false)
+    const [chalk, setChalk] = useState(false)
+    const [phase, setPhase] = useState<Phase>("waiting")
+    const [manifest, setManifest] = useState<Manifest | null>(null)
+    const [round, setRound] = useState(0)
+    const [n, setN] = useState(1) // commandment being asked / square being earned
+    const [at, setAt] = useState(0) // square Tenny stands on (0 = start)
+    const [tAction, setTAction] = useState<TennyAction>("hidden")
+    const [tKey, setTKey] = useState(0)
+    const [order, setOrder] = useState<("correct" | "wrong")[]>(["correct", "wrong"])
+    const [wrongPicked, setWrongPicked] = useState(false)
+    const [rightPicked, setRightPicked] = useState(false)
+    const [reading, setReading] = useState<string>("")
+    const [talking, setTalking] = useState(false)
+    const [confetti, setConfetti] = useState(0)
+    const pendingStart = useRef(false)
+    const introsHeard = useRef<Set<number>>(new Set())
+    const reduced = useReducedMotion()
+
+    const act = useCallback((a: TennyAction) => {
+        setTAction(a)
+        setTKey((k) => k + 1)
+    }, [])
+
+    useEffect(() => {
+        fetch(`${GAME}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
+        const r = parseInt(localStorage.getItem(ROUND_KEY) || "0", 10)
+        setRound(isNaN(r) ? 0 : r % 4)
+    }, [])
+
+    // the page "lands": blacktop slides up, chalk draws, Tenny drops from the sky
+    useEffect(() => {
+        const el = ref.current
+        if (!el) return
+        const io = new IntersectionObserver(
+            (ents) => {
+                if (ents.some((e) => e.isIntersecting && e.intersectionRatio > 0.35)) {
+                    io.disconnect()
+                    setLanded(true)
+                    setTimeout(() => setChalk(true), reduced ? 0 : 700)
+                    setTimeout(() => {
+                        setPhase("landing")
+                        act("drop")
+                    }, reduced ? 100 : 2100)
+                    setTimeout(() => {
+                        act("idle")
+                        setPhase("ready")
+                    }, reduced ? 300 : 3400)
+                }
+            },
+            { threshold: [0, 0.35, 0.6] }
+        )
+        io.observe(el)
+        return () => io.disconnect()
+    }, [act, reduced])
+
+    // the yellow button at the top asks us to start
+    const phaseRef = useRef<Phase>("waiting")
+    phaseRef.current = phase
+    useEffect(() => {
+        if (!startSignal) return
+        ref.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
+        if (phaseRef.current === "ready" && manifest) setTimeout(() => phaseRef.current === "ready" && begin(), 700)
+        else if (phaseRef.current === "waiting" || phaseRef.current === "landing") pendingStart.current = true
+    }, [startSignal, reduced])
+    useEffect(() => {
+        if (phase === "ready" && pendingStart.current && manifest) {
+            pendingStart.current = false
+            begin()
+        }
+    }, [phase, manifest])
+
+    const C = manifest?.commandments[n - 1]
+    const V = VERSIONS[round]
+    const S = C?.scenarios[V]
+
+    const ask = (num: number) => {
+        const cm = manifest?.commandments[num - 1]
+        if (!cm) return
+        const sc = cm.scenarios[V]
+        const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
+        setOrder(ord)
+        setWrongPicked(false)
+        setRightPicked(false)
+        setPhase("question")
+        act("idle")
+        // preload the next question's pictures
+        if (num < 10) ["situation", "choice-correct", "choice-wrong"].forEach((k) => (new Image().src = scene(num + 1, V, k)))
+        const withIntro = cm.intro && !introsHeard.current.has(num)
+        if (withIntro) introsHeard.current.add(num)
+        setTalking(true)
+        voice
+            .play([
+                { src: vo(cm.title), gap: 150 },
+                { src: vo(cm.verse), gap: 250 },
+                ...(withIntro ? [{ src: vo(cm.intro), gap: 250 }] : []),
+                { src: vo(sc.prompt), gap: 250, onStart: () => setReading("") },
+                { src: vo(ord[0] === "correct" ? sc.choiceCorrect : sc.choiceWrong), gap: 350, onStart: () => setReading(ord[0]) },
+                { src: vo(ord[1] === "correct" ? sc.choiceCorrect : sc.choiceWrong), onStart: () => setReading(ord[1]) },
+            ])
+            .finally(() => {
+                setReading("")
+                setTalking(false)
+            })
+    }
+
+    const begin = () => {
+        voice.unlock()
+        setN(1)
+        setAt(0)
+        ask(1)
+    }
+
+    const replay = () => {
+        if (!C || !S) return
+        setTalking(true)
+        voice
+            .play([
+                { src: vo(S.prompt), gap: 250, onStart: () => setReading("") },
+                { src: vo(order[0] === "correct" ? S.choiceCorrect : S.choiceWrong), gap: 350, onStart: () => setReading(order[0]) },
+                { src: vo(order[1] === "correct" ? S.choiceCorrect : S.choiceWrong), onStart: () => setReading(order[1]) },
+            ])
+            .finally(() => {
+                setReading("")
+                setTalking(false)
+            })
+    }
+    const sayChoice = (k: "correct" | "wrong") => {
+        if (!S) return
+        setTalking(true)
+        voice.play([{ src: vo(k === "correct" ? S.choiceCorrect : S.choiceWrong), onStart: () => setReading(k) }]).finally(() => {
+            setReading("")
+            setTalking(false)
+        })
+    }
+
+    const pick = (k: "correct" | "wrong") => {
+        if (!C || !manifest || rightPicked) return
+        voice.stop()
+        setReading("")
+        if (k === "wrong") {
+            sfx("buzz", 0.55)
+            setWrongPicked(true)
+            act("oops")
+            const w = manifest.wrongAnswer[Math.floor(Math.random() * manifest.wrongAnswer.length)]
+            setTalking(true)
+            setTimeout(() => voice.play([{ src: vo(w) }]).finally(() => {
+                setTalking(false)
+                act("idle")
+            }), 450)
+            return
+        }
+        sfx("ding", 0.75)
+        setRightPicked(true)
+        act("cheer")
+        setTalking(true)
+        setTimeout(() => {
+            voice
+                .play([{ src: vo(C.correct), gap: 300 }, ...(C.reassurance ? [{ src: vo(C.reassurance) }] : [])])
+                .then((done) => {
+                    setTalking(false)
+                    if (!done) return
+                    act("idle")
+                    setPhase("solved")
+                })
+        }, 650)
+        // let kids hop right away if they don't want to wait for Big Mama
+        setTimeout(() => setPhase((p) => (p === "question" ? "solved" : p)), 2600)
+    }
+
+    const hopTo = (sq: number) => {
+        if (phase !== "solved" || sq !== n) return
+        voice.stop()
+        setTalking(false)
+        setPhase("hopping")
+        act(sq === 10 ? "star" : HOPS[(sq - 1) % HOPS.length])
+        // move the camera mid-air
+        setTimeout(() => setAt(sq), reduced ? 0 : 230)
+        setTimeout(() => {
+            if (sq === 10) {
+                setPhase("finale")
+                act("finale")
+                setConfetti((c) => c + 1)
+                sfx("ding-double", 0.8)
+                const next = (round + 1) % 4
+                localStorage.setItem(ROUND_KEY, String(next))
+                return
+            }
+            setN(sq + 1)
+            ask(sq + 1)
+        }, reduced ? 300 : 1150)
+    }
+
+    const playAgain = (nextRound: boolean) => {
+        voice.unlock()
+        const r = nextRound ? (round + 1) % 4 : round
+        setRound(r)
+        localStorage.setItem(ROUND_KEY, String(r))
+        setAt(0)
+        setN(1)
+        act("hop")
+        setTimeout(() => {
+            const cm = manifest?.commandments[0]
+            if (!cm) return
+            // re-run ask with the new round's version
+            const sc = cm.scenarios[VERSIONS[r]]
+            const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
+            setOrder(ord)
+            setWrongPicked(false)
+            setRightPicked(false)
+            setPhase("question")
+            act("idle")
+            setTalking(true)
+            voice
+                .play([
+                    { src: vo(cm.title), gap: 150 },
+                    { src: vo(cm.verse), gap: 250 },
+                    { src: vo(sc.prompt), gap: 250 },
+                    { src: vo(ord[0] === "correct" ? sc.choiceCorrect : sc.choiceWrong), gap: 350, onStart: () => setReading(ord[0]) },
+                    { src: vo(ord[1] === "correct" ? sc.choiceCorrect : sc.choiceWrong), onStart: () => setReading(ord[1]) },
+                ])
+                .finally(() => {
+                    setReading("")
+                    setTalking(false)
+                })
+        }, 900)
+    }
+
+    // camera: put the square Tenny stands on at the anchor point, and creep forward as he climbs
+    const spot = at === 0 ? START : BOARD[at - 1]
+    const zoom = (typeof window !== "undefined" && window.innerWidth < 760 ? 1.35 : 1.9) + at * 0.05
+    const planeTransform = `scale(${zoom}) rotateX(60deg) rotateZ(22deg) translate(${-spot.x}px, ${-spot.y}px)`
+    const boardColor = BOARD[(n - 1) % 10].color
+
+    const confettiPieces = useMemo(() => {
+        if (!confetti) return []
+        const cols = ["#FFE14A", "#2DBE4E", "#1E9BE9", "#F2463C", "#F05BB5", "#8E44C8", "#F7B500"]
+        return Array.from({ length: 90 }, (_, i) => ({
+            left: Math.random() * 100,
+            delay: Math.random() * 0.8,
+            dur: 2.4 + Math.random() * 2,
+            color: cols[i % cols.length],
+            rot: Math.random() * 360,
+        }))
+    }, [confetti])
+
+    return (
+        <section ref={ref} className={`ss-game ${landed ? "ss-land" : ""} ${chalk ? "ss-chalk" : ""}`} aria-label="Hop to It, Tenny! game">
+            <div className="ss-ground" />
+            <div className="ss-stage">
+                <div className="ss-anchor">
+                    <div className="ss-plane" style={{ transform: planeTransform }}>
+                        <Board target={phase === "solved" ? n : -1} reached={at} onTap={hopTo} />
+                    </div>
+                </div>
+            </div>
+            <Tenny action={tAction} actionKey={tKey} />
+
+            {phase === "ready" && (
+                <button className="ss-startbtn" onClick={begin}>
+                    Let's play!
+                </button>
+            )}
+
+            {C && S && (phase === "question" || (phase === "hopping" && false)) && (
+                <div className="ss-panel ss-glass" role="dialog" aria-label={`Commandment ${n}`}>
+                    <div className="ss-qhead">
+                        <div className="ss-badge" style={{ background: boardColor }}>{n}</div>
+                        <div>
+                            <div className="ss-qtitle">{C.name}</div>
+                            <div className="ss-qverse">{C.verse.text}</div>
+                        </div>
+                        <button className={`ss-mama ${talking ? "ss-talking" : ""}`} onClick={replay} aria-label="Hear Big Mama read it again">
+                            <img src={`${WEEK}/art/big-mama-sound-button.webp`} alt="" />
+                        </button>
+                    </div>
+                    <p className="ss-prompt">
+                        <em>{S.name}</em>
+                        {S.prompt.text}
+                    </p>
+                    <div className="ss-qgrid">
+                        <div className="ss-situ">
+                            <div className="ss-pic">
+                                <img src={scene(n, V, "situation")} alt="" />
+                            </div>
+                        </div>
+                        {order.map((k, i) => {
+                            const clip = k === "correct" ? S.choiceCorrect : S.choiceWrong
+                            const cls = [
+                                "ss-choice",
+                                reading === k ? "ss-reading" : "",
+                                k === "wrong" && wrongPicked ? "ss-wrong" : "",
+                                k === "correct" && rightPicked ? "ss-right" : "",
+                            ].join(" ")
+                            return (
+                                <React.Fragment key={k}>
+                                    {i === 1 && <div className="ss-or">Or…</div>}
+                                    <button className={cls} disabled={(k === "wrong" && wrongPicked) || rightPicked} onClick={() => pick(k)}>
+                                        <div className="ss-pic">
+                                            <img src={scene(n, V, k === "correct" ? "choice-correct" : "choice-wrong")} alt="" />
+                                        </div>
+                                        <span>{clip.text}</span>
+                                        <i
+                                            className="ss-spk"
+                                            role="button"
+                                            aria-label="Hear this answer"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                sayChoice(k)
+                                            }}
+                                        >
+                                            <Speaker />
+                                        </i>
+                                    </button>
+                                </React.Fragment>
+                            )
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {phase === "solved" && (
+                <div className="ss-pill ss-glass" key={`pill-${n}`}>
+                    {n === 10 ? "Last one! Tap the glowing 10!" : `Yay! Tap the glowing ${n} to hop!`}
+                </div>
+            )}
+
+            {phase === "finale" && (
+                <div className="ss-finale ss-glass">
+                    <h3>You hopped all ten!</h3>
+                    <p>Tenny says thank you for helping him choose God's way. Round {round + 1} of 4 is done!</p>
+                    <div className="ss-row">
+                        <button className="ss-btn2" onClick={() => playAgain(true)}>
+                            Play Round {((round + 1) % 4) + 1}
+                        </button>
+                        <button className="ss-btn2 ss-ghost" onClick={() => playAgain(false)}>
+                            Play this round again
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {(phase === "question" || phase === "solved" || phase === "hopping") && (
+                <div className="ss-round ss-glass">Round {round + 1} of 4</div>
+            )}
+
+            {confettiPieces.length > 0 && (
+                <div className="ss-confetti" key={confetti}>
+                    {confettiPieces.map((p, i) => (
+                        <i key={i} style={{ left: `${p.left}%`, background: p.color, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s`, transform: `rotate(${p.rot}deg)` }} />
+                    ))}
+                </div>
+            )}
+        </section>
+    )
+}
+
+// ---------------------------------------------------------------- page
+/**
+ * @framerSupportedLayoutWidth any
+ * @framerSupportedLayoutHeight auto
+ */
+export default function SundaySchool() {
+    useFonts()
+    const session = useSession()
+    const voice = useMemo(() => new Voice(), [])
+    const [startSignal, setStartSignal] = useState(0)
+    const [nbOpen, setNbOpen] = useState(false)
+    const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
+    const nbBtn = useRef<HTMLButtonElement>(null)
+    const hoverTimer = useRef<any>(0)
+    const inside = session === "in"
+
+    const openNotebook = () => {
+        setNbOrigin(nbBtn.current?.getBoundingClientRect() || null)
+        setNbOpen(true)
+    }
+    const closeNotebook = useCallback(() => setNbOpen(false), [])
+
+    useEffect(() => () => voice.stop(), [voice])
+
+    return (
+        <div className={`ss-root ${inside ? "ss-in" : ""}`}>
+            <style>{CSS}</style>
+            <Portal>
+                <div className={`ss-bg ${session === "out" ? "ss-blur" : ""}`} aria-hidden="true">
+                    <img src={SKY_IMG} alt="" />
+                    <video src={SKY_VIDEO} autoPlay muted loop playsInline poster={SKY_IMG} />
+                </div>
+            </Portal>
+
+            {session === "out" && (
+                <div className="ss-login-hide-title">
+                    <MagicLogin redirectUrl={REDIRECT} />
+                </div>
+            )}
+
+            {inside && (
+                <>
+                    <div className="ss-wrap">
+                        <Logo />
+
+                        <section className="ss-feature ss-glass" aria-label="This week's release">
+                            <div className="ss-feature-head">
+                                <span className="ss-chip">This week</span>
+                                <h2>The Ten Commandments</h2>
+                                <span className="ss-feature-sub">Music video</span>
+                            </div>
+                            <div className="ss-video">
+                                <iframe
+                                    src={`https://www.youtube.com/embed/${YOUTUBE_ID}?rel=0&playsinline=1`}
+                                    title="The Ten Commandments music video"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                    referrerPolicy="strict-origin-when-cross-origin"
+                                    allowFullScreen
+                                />
+                            </div>
+                        </section>
+
+                        <div className="ss-actions">
+                            <button
+                                className="ss-play"
+                                onClick={() => {
+                                    voice.unlock()
+                                    setStartSignal((s) => s + 1)
+                                }}
+                            >
+                                <img src={`${WEEK}/art/stickers/sticker-tenny.webp`} alt="" />
+                                Play Hop to It, Tenny!
+                                <small>Help Tenny hop to 10</small>
+                            </button>
+                            <button
+                                ref={nbBtn}
+                                className="ss-nbbtn"
+                                onPointerEnter={(e) => {
+                                    if (e.pointerType !== "mouse") return
+                                    clearTimeout(hoverTimer.current)
+                                    hoverTimer.current = setTimeout(openNotebook, 160)
+                                }}
+                                onPointerLeave={() => clearTimeout(hoverTimer.current)}
+                                onClick={openNotebook}
+                                aria-label="Open the lesson notebook"
+                            >
+                                <img src={`${WEEK}/art/notebook-cover.webp`} alt="" />
+                                <span>Lesson Plan</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <Game startSignal={startSignal} voice={voice} />
+                    <Notebook open={nbOpen} onClose={closeNotebook} origin={nbOrigin} />
+                </>
+            )}
+        </div>
+    )
+}
