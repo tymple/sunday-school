@@ -5,6 +5,7 @@
 import * as React from "react"
 import { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
+import { RenderTarget } from "framer"
 import MagicLogin from "../Auth/MagicLogin.tsx"
 import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
@@ -1082,6 +1083,19 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
  * @framerSupportedLayoutHeight auto
  */
 export default function SundaySchool() {
+    // In the Framer editor, show a still placeholder (the real page uses fixed full-screen layers)
+    if (RenderTarget.current() === RenderTarget.canvas || RenderTarget.current() === RenderTarget.thumbnail) {
+        return (
+            <div style={{ width: "100%", minHeight: 900, background: `url(${SKY_IMG}) center/cover`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24, fontFamily: "Inter, sans-serif", color: "#fff" }}>
+                <img src={`${CDN}/brand/logo.png`} alt="Sunday School" style={{ width: "min(640px, 80%)" }} />
+                <div style={{ background: "rgba(13,20,36,.5)", padding: "12px 20px", borderRadius: 14, fontSize: 18 }}>Sunday School page: preview or publish to see it live (login, video, game, notebook)</div>
+            </div>
+        )
+    }
+    return <SundaySchoolPage />
+}
+
+function SundaySchoolPage() {
     useFonts()
     const session = useSession()
     const voice = useMemo(() => new Voice(), [])
