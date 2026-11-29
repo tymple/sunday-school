@@ -8,6 +8,6 @@ Files the Sunday School page on tymple.com loads (served through jsDelivr, pinne
   - `art/` — notebook cover, inside-page reference, peelable stickers, Tenny reference sheet, Big Mama sound button
   - `game/` — "Hop to It, Tenny!"
     - `vo/` — Big Mama voice-over (`manifest.json` lists every clip and its text). Rounds: A, B, C, D; each runs commandments 1 to 10.
-    - `scenes/` — `cNN_V_situation.jpg`, `cNN_V_choice-correct.jpg`, `cNN_V_choice-wrong.jpg` (from the illustrated booklet)
+    - `scenes/` — `cNN_V_situation.webp`, `cNN_V_choice-correct.webp`, `cNN_V_choice-wrong.webp` (from the illustrated booklet, upscaled 4x with Real-ESRGAN then saved 1200 px wide)
     - `sfx/` — ding and buzz (made for this project, no license needed)
   - `lesson/` — lesson plan PDF (placeholder until the real one is ready)
