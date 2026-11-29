@@ -1,0 +1,1014 @@
+{
+  "game": "Hop to It, Tenny!",
+  "voice": "Big Mama",
+  "format": "mp3/<file>.mp3 (web), wav/<file>.wav (masters)",
+  "commandments": [
+    {
+      "number": 1,
+      "id": "c01",
+      "name": "PUT GOD FIRST",
+      "title": {
+        "file": "c01/c01_title.mp3",
+        "text": "Put god first",
+        "seconds": 1.5
+      },
+      "verse": {
+        "file": "c01/c01_verse.mp3",
+        "text": "“Thou shalt have no other gods before me.” — Exodus 20:3",
+        "seconds": 3.14
+      },
+      "correct": {
+        "file": "c01/c01_correct.mp3",
+        "text": "That’s right, baby! Enjoy those good things, but keep God first. Yes, even before the cookies!",
+        "seconds": 7.7
+      },
+      "scenarios": {
+        "A": {
+          "name": "The robot wish",
+          "prompt": {
+            "file": "c01/c01_A_prompt.mp3",
+            "text": "Baby, Tenny wants that new robot something fierce! His friend says, “Ask your robot poster to answer your prayers!” Now, what should Tenny say?",
+            "seconds": 8.91
+          },
+          "choiceCorrect": {
+            "file": "c01/c01_A_choice-correct.mp3",
+            "text": "“I sure do like robots, but I pray to God.”",
+            "seconds": 3.32
+          },
+          "choiceWrong": {
+            "file": "c01/c01_A_choice-wrong.mp3",
+            "text": "“Oh, mighty robot poster! Hear my beeps! BEEP BEEP!”",
+            "seconds": 4.5
+          }
+        },
+        "B": {
+          "name": "The lucky sock",
+          "prompt": {
+            "file": "c01/c01_B_prompt.mp3",
+            "text": "Well, look what turned up! Tenny found his favorite sock just in time for a big day. What should he do?",
+            "seconds": 6.16
+          },
+          "choiceCorrect": {
+            "file": "c01/c01_B_choice-correct.mp3",
+            "text": "Say, “Thank You, God! Now let me put on my favorite socks.”",
+            "seconds": 3.69
+          },
+          "choiceWrong": {
+            "file": "c01/c01_B_choice-wrong.mp3",
+            "text": "Say, “Watch over me today, Captain Stinky! I’m counting on you!”",
+            "seconds": 4.07
+          }
+        },
+        "C": {
+          "name": "The cookie king",
+          "prompt": {
+            "file": "c01/c01_C_prompt.mp3",
+            "text": "Now, Big Mama appreciates a good cookie. But somebody told Tenny cookies ought to be the most important thing in his whole life! What should he say?",
+            "seconds": 8.7
+          },
+          "choiceCorrect": {
+            "file": "c01/c01_C_choice-correct.mp3",
+            "text": "“I love cookies, but God comes first.”",
+            "seconds": 2.82
+          },
+          "choiceWrong": {
+            "file": "c01/c01_C_choice-wrong.mp3",
+            "text": "“All hail the chocolate-chip king! Bring forth the milk!”",
+            "seconds": 4.12
+          }
+        },
+        "D": {
+          "name": "The famous singer",
+          "prompt": {
+            "file": "c01/c01_D_prompt.mp3",
+            "text": "Tenny’s favorite singer has a shiny microphone, fancy shoes—and now they’re saying, “You should worship ME!” What should Tenny say?",
+            "seconds": 9.43
+          },
+          "choiceCorrect": {
+            "file": "c01/c01_D_choice-correct.mp3",
+            "text": "“I like your songs, but I worship God.”",
+            "seconds": 3.13
+          },
+          "choiceWrong": {
+            "file": "c01/c01_D_choice-wrong.mp3",
+            "text": "“Well, those shoes ARE sparkly. Okay!”",
+            "seconds": 3.32
+          }
+        }
+      }
+    },
+    {
+      "number": 2,
+      "id": "c02",
+      "name": "WORSHIP GOD, NOT IDOLS",
+      "title": {
+        "file": "c02/c02_title.mp3",
+        "text": "Worship god, not idols",
+        "seconds": 2.49
+      },
+      "verse": {
+        "file": "c02/c02_verse.mp3",
+        "text": "“Thou shalt not make unto thee any graven image…” — Exodus 20:4",
+        "seconds": 3.6
+      },
+      "intro": {
+        "file": "c02/c02_intro.mp3",
+        "text": "An idol is something people make and worship as a god. Now, you can make a picture or play with your toys, sweetheart. We just don’t worship them.",
+        "seconds": 8.78
+      },
+      "correct": {
+        "file": "c02/c02_correct.mp3",
+        "text": "You’ve got it, sugar! We can enjoy the things we make. We give our worship to God.",
+        "seconds": 5.74
+      },
+      "scenarios": {
+        "A": {
+          "name": "The banana statue",
+          "prompt": {
+            "file": "c02/c02_A_prompt.mp3",
+            "text": "Tenny made a banana out of clay. Didn’t even bruise it! Then his friend says, “Let’s bow down and worship it!” What should Tenny say?",
+            "seconds": 8.79
+          },
+          "choiceCorrect": {
+            "file": "c02/c02_A_choice-correct.mp3",
+            "text": "“Let’s enjoy what we made and worship God.”",
+            "seconds": 2.87
+          },
+          "choiceWrong": {
+            "file": "c02/c02_A_choice-wrong.mp3",
+            "text": "“Oh, great banana! You are very a-peeling!”",
+            "seconds": 4.02
+          }
+        },
+        "B": {
+          "name": "The block tower",
+          "prompt": {
+            "file": "c02/c02_B_prompt.mp3",
+            "text": "Look at that tower Tenny built! Almost tall enough to bump Big Mama’s hair. What should he do?",
+            "seconds": 6.25
+          },
+          "choiceCorrect": {
+            "file": "c02/c02_B_choice-correct.mp3",
+            "text": "Be proud of his work and remember it’s a tower, not a god.",
+            "seconds": 4.12
+          },
+          "choiceWrong": {
+            "file": "c02/c02_B_choice-wrong.mp3",
+            "text": "Bow down and say, “Oh, great tower! Please bring us snack time!”",
+            "seconds": 5.11
+          }
+        },
+        "C": {
+          "name": "The golden duck",
+          "prompt": {
+            "file": "c02/c02_C_prompt.mp3",
+            "text": "Somebody hands Tenny a shiny golden duck and says, “This is your new god.” Well now. What should Tenny say?",
+            "seconds": 8.07
+          },
+          "choiceCorrect": {
+            "file": "c02/c02_C_choice-correct.mp3",
+            "text": "“It’s a pretty decoration, but it isn’t God.”",
+            "seconds": 3.23
+          },
+          "choiceWrong": {
+            "file": "c02/c02_C_choice-wrong.mp3",
+            "text": "“Whatever you say, Your Quackness! Lead the way!”",
+            "seconds": 3.17
+          }
+        },
+        "D": {
+          "name": "The sock puppet",
+          "prompt": {
+            "file": "c02/c02_D_prompt.mp3",
+            "text": "Tenny made a sock puppet with two big eyes and a wiggly mouth. Now his friend wants to pray to it! What should Tenny say?",
+            "seconds": 8.0
+          },
+          "choiceCorrect": {
+            "file": "c02/c02_D_choice-correct.mp3",
+            "text": "“Our puppet is for playing. We pray to God.”",
+            "seconds": 3.53
+          },
+          "choiceWrong": {
+            "file": "c02/c02_D_choice-wrong.mp3",
+            "text": "“Dear Mr. Fuzzy Fingers, please answer our prayers!”",
+            "seconds": 3.76
+          }
+        }
+      }
+    },
+    {
+      "number": 3,
+      "id": "c03",
+      "name": "USE GOD’S NAME WITH RESPECT",
+      "title": {
+        "file": "c03/c03_title.mp3",
+        "text": "Use god’s name with respect",
+        "seconds": 2.96
+      },
+      "verse": {
+        "file": "c03/c03_verse.mp3",
+        "text": "“Thou shalt not take the name of the LORD thy God in vain…” — Exodus 20:7",
+        "seconds": 4.14
+      },
+      "correct": {
+        "file": "c03/c03_correct.mp3",
+        "text": "That’s right! We say God’s name with love and respect. We don’t use it to hurt folks or get our own way.",
+        "seconds": 8.35
+      },
+      "scenarios": {
+        "A": {
+          "name": "The toppled tower",
+          "prompt": {
+            "file": "c03/c03_A_prompt.mp3",
+            "text": "CRASH! There goes Tenny’s block tower. Oh, baby, he worked hard on that! What should he do?",
+            "seconds": 6.05
+          },
+          "choiceCorrect": {
+            "file": "c03/c03_A_choice-correct.mp3",
+            "text": "Say, “Oh, pickles!” Take a breath and build it again.",
+            "seconds": 3.1
+          },
+          "choiceWrong": {
+            "file": "c03/c03_A_choice-wrong.mp3",
+            "text": "Shout God’s name as an angry insult.",
+            "seconds": 3.19
+          }
+        },
+        "B": {
+          "name": "The pretend message",
+          "prompt": {
+            "file": "c03/c03_B_prompt.mp3",
+            "text": "Tenny has his eye on the biggest cupcake on the plate. The one with all that frosting. What should he do?",
+            "seconds": 6.52
+          },
+          "choiceCorrect": {
+            "file": "c03/c03_B_choice-correct.mp3",
+            "text": "Ask politely if he can have it, and accept the answer.",
+            "seconds": 3.28
+          },
+          "choiceWrong": {
+            "file": "c03/c03_B_choice-wrong.mp3",
+            "text": "Say, “God told me that giant cupcake belongs to ME!”",
+            "seconds": 3.66
+          }
+        },
+        "C": {
+          "name": "The silly song",
+          "prompt": {
+            "file": "c03/c03_C_prompt.mp3",
+            "text": "Tenny’s making up a silly song, and he needs something funny to sing about. What should he choose?",
+            "seconds": 6.22
+          },
+          "choiceCorrect": {
+            "file": "c03/c03_C_choice-correct.mp3",
+            "text": "A dancing noodle doing the spaghetti shuffle!",
+            "seconds": 2.73
+          },
+          "choiceWrong": {
+            "file": "c03/c03_C_choice-wrong.mp3",
+            "text": "A mean joke that uses God’s name as the punch line.",
+            "seconds": 3.32
+          }
+        },
+        "D": {
+          "name": "The game rule",
+          "prompt": {
+            "file": "c03/c03_D_prompt.mp3",
+            "text": "Tenny wants to go first. Last time he wanted to go first, too! What should he say?",
+            "seconds": 5.61
+          },
+          "choiceCorrect": {
+            "file": "c03/c03_D_choice-correct.mp3",
+            "text": "“Let’s take turns choosing who starts.”",
+            "seconds": 2.49
+          },
+          "choiceWrong": {
+            "file": "c03/c03_D_choice-wrong.mp3",
+            "text": "“God says I go first! Every time! Forever and ever!”",
+            "seconds": 4.29
+          }
+        }
+      }
+    },
+    {
+      "number": 4,
+      "id": "c04",
+      "name": "REMEMBER THE SABBATH AND KEEP IT HOLY",
+      "title": {
+        "file": "c04/c04_title.mp3",
+        "text": "Remember the sabbath and keep it holy",
+        "seconds": 2.55
+      },
+      "verse": {
+        "file": "c04/c04_verse.mp3",
+        "text": "“Remember the sabbath day, to keep it holy.” — Exodus 20:8",
+        "seconds": 2.58
+      },
+      "correct": {
+        "file": "c04/c04_correct.mp3",
+        "text": "Yes, baby! Make time for God and make time to rest. That busy little body needs both.",
+        "seconds": 7.26
+      },
+      "scenarios": {
+        "A": {
+          "name": "The busy robot",
+          "prompt": {
+            "file": "c04/c04_A_prompt.mp3",
+            "text": "It’s the family’s day for rest and worship, and Tenny has planned a hundred chores! Baby, even his LIST needs a nap. What should he do?",
+            "seconds": 9.02
+          },
+          "choiceCorrect": {
+            "file": "c04/c04_A_choice-correct.mp3",
+            "text": "Pause those chores and make time for God and rest.",
+            "seconds": 4.69
+          },
+          "choiceWrong": {
+            "file": "c04/c04_A_choice-wrong.mp3",
+            "text": "Shout, “Rest is canceled! Activate super-speed cleaning feet!”",
+            "seconds": 4.77
+          }
+        },
+        "B": {
+          "name": "The game that never ends",
+          "prompt": {
+            "file": "c04/c04_B_prompt.mp3",
+            "text": "Tenny’s family is ready to worship together. But he wants one more game. And one more. And ONE more! What should he do?",
+            "seconds": 9.04
+          },
+          "choiceCorrect": {
+            "file": "c04/c04_B_choice-correct.mp3",
+            "text": "Save his game and join his family.",
+            "seconds": 2.78
+          },
+          "choiceWrong": {
+            "file": "c04/c04_B_choice-wrong.mp3",
+            "text": "Say, “I’ll be there after level nine MILLION!”",
+            "seconds": 3.61
+          }
+        },
+        "C": {
+          "name": "The packed schedule",
+          "prompt": {
+            "file": "c04/c04_C_prompt.mp3",
+            "text": "Tenny has packed his rest day so full, there isn’t any room to rest! What should he do?",
+            "seconds": 6.2
+          },
+          "choiceCorrect": {
+            "file": "c04/c04_C_choice-correct.mp3",
+            "text": "Save some activities for another day.",
+            "seconds": 2.7
+          },
+          "choiceWrong": {
+            "file": "c04/c04_C_choice-wrong.mp3",
+            "text": "Add juggling lessons at lunch! “I can rest while I catch these sandwiches!”",
+            "seconds": 4.83
+          }
+        },
+        "D": {
+          "name": "The quiet moment",
+          "prompt": {
+            "file": "c04/c04_D_prompt.mp3",
+            "text": "Everything is peaceful on the family’s worship day. Tenny finally has a quiet little moment. What should he do?",
+            "seconds": 6.78
+          },
+          "choiceCorrect": {
+            "file": "c04/c04_D_choice-correct.mp3",
+            "text": "Thank God and enjoy some rest.",
+            "seconds": 2.61
+          },
+          "choiceWrong": {
+            "file": "c04/c04_D_choice-wrong.mp3",
+            "text": "Shout, “Quick! Somebody find me seventeen things to do!”",
+            "seconds": 3.92
+          }
+        }
+      }
+    },
+    {
+      "number": 5,
+      "id": "c05",
+      "name": "HONOR YOUR FATHER AND MOTHER",
+      "title": {
+        "file": "c05/c05_title.mp3",
+        "text": "Honor your father and mother",
+        "seconds": 2.27
+      },
+      "verse": {
+        "file": "c05/c05_verse.mp3",
+        "text": "“Honour thy father and thy mother…” — Exodus 20:12",
+        "seconds": 2.82
+      },
+      "correct": {
+        "file": "c05/c05_correct.mp3",
+        "text": "That’s it, sweetheart! Kind words, listening ears, and helping hands—that’s how we show honor.",
+        "seconds": 7.66
+      },
+      "scenarios": {
+        "A": {
+          "name": "The toy mountain",
+          "prompt": {
+            "file": "c05/c05_A_prompt.mp3",
+            "text": "Tenny’s parent asked him to put away his toys. And there are toys EVERYWHERE. I think one just looked at me! What should he do?",
+            "seconds": 8.83
+          },
+          "choiceCorrect": {
+            "file": "c05/c05_A_choice-correct.mp3",
+            "text": "Start putting them away, one toy at a time.",
+            "seconds": 3.74
+          },
+          "choiceWrong": {
+            "file": "c05/c05_A_choice-wrong.mp3",
+            "text": "Throw a blanket over them and say, “What toys? That’s a mountain!”",
+            "seconds": 3.65
+          }
+        },
+        "B": {
+          "name": "The dinner call",
+          "prompt": {
+            "file": "c05/c05_B_prompt.mp3",
+            "text": "Tenny’s grown-up calls, “Dinner’s ready!” But Tenny is right in the middle of playing. What should he do?",
+            "seconds": 6.48
+          },
+          "choiceCorrect": {
+            "file": "c05/c05_B_choice-correct.mp3",
+            "text": "Say, “Coming! Thank you!” and head to the table.",
+            "seconds": 3.61
+          },
+          "choiceWrong": {
+            "file": "c05/c05_B_choice-wrong.mp3",
+            "text": "Say, “Sorry! These ears are out of batteries!”",
+            "seconds": 3.65
+          }
+        },
+        "C": {
+          "name": "The grocery bags",
+          "prompt": {
+            "file": "c05/c05_C_prompt.mp3",
+            "text": "Tenny sees his parent carrying grocery bags. One bag is slipping, and here come the oranges! What should he do?",
+            "seconds": 6.84
+          },
+          "choiceCorrect": {
+            "file": "c05/c05_C_choice-correct.mp3",
+            "text": "Ask, “Can I help carry something light?”",
+            "seconds": 2.45
+          },
+          "choiceWrong": {
+            "file": "c05/c05_C_choice-wrong.mp3",
+            "text": "Say, “Sorry! My hands are on vacation. They’ll be back Thursday!”",
+            "seconds": 4.55
+          }
+        },
+        "D": {
+          "name": "The big disagreement",
+          "prompt": {
+            "file": "c05/c05_D_prompt.mp3",
+            "text": "Tenny doesn’t like a family rule. He has some BIG feelings about it, too. How should he handle that?",
+            "seconds": 6.81
+          },
+          "choiceCorrect": {
+            "file": "c05/c05_D_choice-correct.mp3",
+            "text": "Explain how he feels respectfully, then listen.",
+            "seconds": 4.05
+          },
+          "choiceWrong": {
+            "file": "c05/c05_D_choice-wrong.mp3",
+            "text": "Make a raspberry noise after every single word his parent says! PTHHH!",
+            "seconds": 8.11
+          }
+        }
+      }
+    },
+    {
+      "number": 6,
+      "id": "c06",
+      "name": "DO NOT MURDER—VALUE AND PROTECT LIFE",
+      "title": {
+        "file": "c06/c06_title.mp3",
+        "text": "Do not murder—value and protect life",
+        "seconds": 3.32
+      },
+      "verse": {
+        "file": "c06/c06_verse.mp3",
+        "text": "“Thou shalt not kill.” — Exodus 20:13",
+        "seconds": 1.62
+      },
+      "intro": {
+        "file": "c06/c06_intro.mp3",
+        "text": "Every person’s life matters, baby. This commandment tells us not to take another person’s life. These little stories help us practice caring for people and choosing safe actions, even when we’re upset.",
+        "seconds": 13.03
+      },
+      "correct": {
+        "file": "c06/c06_correct.mp3",
+        "text": "That’s a caring choice, baby. It’s okay to feel angry. We keep people safe and ask for help when we need it.",
+        "seconds": 8.51
+      },
+      "scenarios": {
+        "A": {
+          "name": "The line cutter",
+          "prompt": {
+            "file": "c06/c06_A_prompt.mp3",
+            "text": "Now, Tenny has been waiting his turn, and somebody steps right in front of him! What should he do?",
+            "seconds": 5.62
+          },
+          "choiceCorrect": {
+            "file": "c06/c06_A_choice-correct.mp3",
+            "text": "Say, “I was waiting here,” and ask a grown-up for help if he needs it.",
+            "seconds": 4.29
+          },
+          "choiceWrong": {
+            "file": "c06/c06_A_choice-wrong.mp3",
+            "text": "Turn himself into a bulldozer and shove them out of the way!",
+            "seconds": 3.44
+          }
+        },
+        "B": {
+          "name": "The flying block",
+          "prompt": {
+            "file": "c06/c06_B_prompt.mp3",
+            "text": "Tenny’s tower fell down, and he is MAD. He’s holding a block in his hand. What should he do next?",
+            "seconds": 6.79
+          },
+          "choiceCorrect": {
+            "file": "c06/c06_B_choice-correct.mp3",
+            "text": "Put the block down and take a slow, deep breath.",
+            "seconds": 5.03
+          },
+          "choiceWrong": {
+            "file": "c06/c06_B_choice-wrong.mp3",
+            "text": "Throw it at his friend and yell, “Incoming!”",
+            "seconds": 4.02
+          }
+        },
+        "C": {
+          "name": "The playground tumble",
+          "prompt": {
+            "file": "c06/c06_C_prompt.mp3",
+            "text": "Oh! A child just fell on the playground near Tenny. What should he do?",
+            "seconds": 4.57
+          },
+          "choiceCorrect": {
+            "file": "c06/c06_C_choice-correct.mp3",
+            "text": "Stop and get a grown-up to help.",
+            "seconds": 2.33
+          },
+          "choiceWrong": {
+            "file": "c06/c06_C_choice-wrong.mp3",
+            "text": "Jump right over them and shout, “Obstacle course!”",
+            "seconds": 3.34
+          }
+        },
+        "D": {
+          "name": "The angry feet",
+          "prompt": {
+            "file": "c06/c06_D_prompt.mp3",
+            "text": "Tenny lost the game, and now he feels like kicking somebody. What should he do with those angry feelings?",
+            "seconds": 7.1
+          },
+          "choiceCorrect": {
+            "file": "c06/c06_D_choice-correct.mp3",
+            "text": "Step back, take a breath, and ask for a break.",
+            "seconds": 4.89
+          },
+          "choiceWrong": {
+            "file": "c06/c06_D_choice-wrong.mp3",
+            "text": "Say, “Super-kicker feet, take over!” and start kicking.",
+            "seconds": 3.99
+          }
+        }
+      }
+    },
+    {
+      "number": 7,
+      "id": "c07",
+      "name": "KEEP MARRIAGE PROMISES",
+      "title": {
+        "file": "c07/c07_title.mp3",
+        "text": "Keep marriage promises",
+        "seconds": 2.32
+      },
+      "verse": {
+        "file": "c07/c07_verse.mp3",
+        "text": "“Thou shalt not commit adultery.” — Exodus 20:14",
+        "seconds": 2.33
+      },
+      "intro": {
+        "file": "c07/c07_intro.mp3",
+        "text": "This commandment is about married grown-ups being faithful to their husband or wife. Tenny’s got some make-believe stories for us. Let’s help him choose what happens next.",
+        "seconds": 10.61
+      },
+      "correct": {
+        "file": "c07/c07_correct.mp3",
+        "text": "That’s right, sweetheart. Marriage promises deserve faithfulness and care.",
+        "seconds": 5.32
+      },
+      "reassurance": {
+        "file": "c07/c07_reassurance.mp3",
+        "text": "And remember, baby: grown-ups are responsible for their own marriage choices. That is never a child’s job.",
+        "seconds": 6.86
+      },
+      "scenarios": {
+        "A": {
+          "name": "The storybook promise",
+          "prompt": {
+            "file": "c07/c07_A_prompt.mp3",
+            "text": "Tenny is finishing a story about two married grown-ups. He needs an ending, sweetheart. Which one should he choose?",
+            "seconds": 7.48
+          },
+          "choiceCorrect": {
+            "file": "c07/c07_A_choice-correct.mp3",
+            "text": "“They kept their marriage promises and treated each other with care.”",
+            "seconds": 6.89
+          },
+          "choiceWrong": {
+            "file": "c07/c07_A_choice-wrong.mp3",
+            "text": "“They folded their promises into a paper airplane and tossed them out the window!”",
+            "seconds": 4.13
+          }
+        },
+        "B": {
+          "name": "The wedding puppets",
+          "prompt": {
+            "file": "c07/c07_B_prompt.mp3",
+            "text": "Two grown-up puppets are getting married in Tenny’s show. Everybody’s dressed up, and I hear there’s cake! What should their marriage promise mean?",
+            "seconds": 8.69
+          },
+          "choiceCorrect": {
+            "file": "c07/c07_B_choice-correct.mp3",
+            "text": "“We will be faithful to each other.”",
+            "seconds": 2.18
+          },
+          "choiceWrong": {
+            "file": "c07/c07_B_choice-wrong.mp3",
+            "text": "“This promise expires as soon as we finish the wedding cake!”",
+            "seconds": 3.24
+          }
+        },
+        "C": {
+          "name": "The silly advice",
+          "prompt": {
+            "file": "c07/c07_C_prompt.mp3",
+            "text": "In Tenny’s story, somebody tells a married character, “You can secretly have another sweetheart!” What should Tenny help that character say?",
+            "seconds": 9.11
+          },
+          "choiceCorrect": {
+            "file": "c07/c07_C_choice-correct.mp3",
+            "text": "“No. I will be faithful to my husband or wife.”",
+            "seconds": 3.47
+          },
+          "choiceWrong": {
+            "file": "c07/c07_C_choice-wrong.mp3",
+            "text": "“Good idea! Hand me a giant fake mustache so nobody knows it’s me!”",
+            "seconds": 4.82
+          }
+        },
+        "D": {
+          "name": "The promise machine",
+          "prompt": {
+            "file": "c07/c07_D_prompt.mp3",
+            "text": "Tenny built a pretend machine that prints advice for married grown-ups. What message should come out?",
+            "seconds": 5.91
+          },
+          "choiceCorrect": {
+            "file": "c07/c07_D_choice-correct.mp3",
+            "text": "“Be faithful and keep your marriage promises.”",
+            "seconds": 3.09
+          },
+          "choiceWrong": {
+            "file": "c07/c07_D_choice-wrong.mp3",
+            "text": "“Promises only count on Tuesdays! BEEP!”",
+            "seconds": 3.45
+          }
+        }
+      }
+    },
+    {
+      "number": 8,
+      "id": "c08",
+      "name": "DO NOT STEAL",
+      "title": {
+        "file": "c08/c08_title.mp3",
+        "text": "Do not steal",
+        "seconds": 1.61
+      },
+      "verse": {
+        "file": "c08/c08_verse.mp3",
+        "text": "“Thou shalt not steal.” — Exodus 20:15",
+        "seconds": 1.55
+      },
+      "correct": {
+        "file": "c08/c08_correct.mp3",
+        "text": "You’ve got it! If it belongs to somebody else, ask first—and wait for their yes, baby.",
+        "seconds": 7.04
+      },
+      "scenarios": {
+        "A": {
+          "name": "The amazing crayon",
+          "prompt": {
+            "file": "c08/c08_A_prompt.mp3",
+            "text": "Tenny’s friend has a glitter crayon. That thing sparkles clear across the room! Tenny wants to use it. What should he do?",
+            "seconds": 7.84
+          },
+          "choiceCorrect": {
+            "file": "c08/c08_A_choice-correct.mp3",
+            "text": "Ask, “May I borrow your crayon?”",
+            "seconds": 2.56
+          },
+          "choiceWrong": {
+            "file": "c08/c08_A_choice-wrong.mp3",
+            "text": "Slip it in his pocket and say, “Special sparkle delivery—for ME!”",
+            "seconds": 4.46
+          }
+        },
+        "B": {
+          "name": "The lonely cookie",
+          "prompt": {
+            "file": "c08/c08_B_prompt.mp3",
+            "text": "Somebody saved a cookie for later, and Tenny has spotted it. Sitting there on that little plate. What should he do?",
+            "seconds": 7.12
+          },
+          "choiceCorrect": {
+            "file": "c08/c08_B_choice-correct.mp3",
+            "text": "Leave their cookie alone and ask for his own snack.",
+            "seconds": 3.92
+          },
+          "choiceWrong": {
+            "file": "c08/c08_B_choice-wrong.mp3",
+            "text": "Eat it and say, “It looked lonely! I gave it a home in my tummy!”",
+            "seconds": 4.83
+          }
+        },
+        "C": {
+          "name": "The playground truck",
+          "prompt": {
+            "file": "c08/c08_C_prompt.mp3",
+            "text": "Tenny finds a toy truck on the playground, but he doesn’t know who left it. What should he do?",
+            "seconds": 5.88
+          },
+          "choiceCorrect": {
+            "file": "c08/c08_C_choice-correct.mp3",
+            "text": "Take it to a grown-up who can help find its owner.",
+            "seconds": 2.87
+          },
+          "choiceWrong": {
+            "file": "c08/c08_C_choice-wrong.mp3",
+            "text": "Say, “Finders keepers! Welcome to Tenny’s Garage!”",
+            "seconds": 3.57
+          }
+        },
+        "D": {
+          "name": "The shop sticker",
+          "prompt": {
+            "file": "c08/c08_D_prompt.mp3",
+            "text": "Tenny sees a sticker at the store that he really wants. What should he do?",
+            "seconds": 4.62
+          },
+          "choiceCorrect": {
+            "file": "c08/c08_D_choice-correct.mp3",
+            "text": "Ask his grown-up if they can buy it.",
+            "seconds": 2.06
+          },
+          "choiceWrong": {
+            "file": "c08/c08_D_choice-wrong.mp3",
+            "text": "Hide it under his shirt and say, “Nothing to see here! I’m just a sparkly person!”",
+            "seconds": 5.72
+          }
+        }
+      }
+    },
+    {
+      "number": 9,
+      "id": "c09",
+      "name": "TELL THE TRUTH ABOUT OTHERS",
+      "title": {
+        "file": "c09/c09_title.mp3",
+        "text": "Tell the truth about others",
+        "seconds": 2.24
+      },
+      "verse": {
+        "file": "c09/c09_verse.mp3",
+        "text": "“Thou shalt not bear false witness against thy neighbour.” — Exodus 20:16",
+        "seconds": 3.74
+      },
+      "intro": {
+        "file": "c09/c09_intro.mp3",
+        "text": "That means tell the truth, baby. (recorded extra; not in booklet)",
+        "seconds": 2.27
+      },
+      "correct": {
+        "file": "c09/c09_correct.mp3",
+        "text": "That’s right, baby! Tell what really happened. We don’t make up trouble about people or let them take our blame.",
+        "seconds": 7.62
+      },
+      "scenarios": {
+        "A": {
+          "name": "The spilled juice",
+          "prompt": {
+            "file": "c09/c09_A_prompt.mp3",
+            "text": "Whoops! Tenny spilled the juice. Now somebody’s asking who did it. What should he say?",
+            "seconds": 6.54
+          },
+          "choiceCorrect": {
+            "file": "c09/c09_A_choice-correct.mp3",
+            "text": "“I spilled it. I’m sorry! I’ll help clean it up.”",
+            "seconds": 3.85
+          },
+          "choiceWrong": {
+            "file": "c09/c09_A_choice-wrong.mp3",
+            "text": "“Hmm. A mysterious puddle! We’d better investigate everybody else!”",
+            "seconds": 4.98
+          }
+        },
+        "B": {
+          "name": "The broken truck",
+          "prompt": {
+            "file": "c09/c09_B_prompt.mp3",
+            "text": "Tenny accidentally broke a toy truck. Oh, sweetheart. Accidents happen—but what should he do next?",
+            "seconds": 7.54
+          },
+          "choiceCorrect": {
+            "file": "c09/c09_B_choice-correct.mp3",
+            "text": "Tell what happened and ask how he can help.",
+            "seconds": 2.92
+          },
+          "choiceWrong": {
+            "file": "c09/c09_B_choice-wrong.mp3",
+            "text": "Point at his friend and say, “Those elbows look mighty suspicious!”",
+            "seconds": 4.37
+          }
+        },
+        "C": {
+          "name": "The snack mystery",
+          "prompt": {
+            "file": "c09/c09_C_prompt.mp3",
+            "text": "Tenny ate the last cracker, but somebody thinks his friend took it. Tenny knows the truth! What should he do?",
+            "seconds": 6.88
+          },
+          "choiceCorrect": {
+            "file": "c09/c09_C_choice-correct.mp3",
+            "text": "Speak up and say, “Actually, I ate it.”",
+            "seconds": 2.87
+          },
+          "choiceWrong": {
+            "file": "c09/c09_C_choice-wrong.mp3",
+            "text": "Nod and say, “Yes, yes. A very crunchy suspect.”",
+            "seconds": 4.18
+          }
+        },
+        "D": {
+          "name": "The made-up story",
+          "prompt": {
+            "file": "c09/c09_D_prompt.mp3",
+            "text": "Tenny wants to make everybody laugh. Which kind of story should he tell?",
+            "seconds": 4.17
+          },
+          "choiceCorrect": {
+            "file": "c09/c09_D_choice-correct.mp3",
+            "text": "A silly make-believe story that everybody knows is pretend.",
+            "seconds": 3.54
+          },
+          "choiceWrong": {
+            "file": "c09/c09_D_choice-wrong.mp3",
+            "text": "A made-up story about his friend cheating—and tell everybody it really happened.",
+            "seconds": 4.84
+          }
+        }
+      }
+    },
+    {
+      "number": 10,
+      "id": "c10",
+      "name": "DO NOT COVET—PRACTICE GRATITUDE",
+      "title": {
+        "file": "c10/c10_title.mp3",
+        "text": "Do not covet—practice gratitude",
+        "seconds": 3.51
+      },
+      "verse": {
+        "file": "c10/c10_verse.mp3",
+        "text": "“Thou shalt not covet…” — Exodus 20:17",
+        "seconds": 1.73
+      },
+      "intro": {
+        "file": "c10/c10_intro.mp3",
+        "text": "It’s okay to admire something somebody else has, sugar. Coveting is when “I like that” turns into “I must have THEIRS!” Let’s practice being thankful and celebrating other people.",
+        "seconds": 14.13
+      },
+      "correct": {
+        "file": "c10/c10_correct.mp3",
+        "text": "Yes, sweetheart! We can be happy for somebody else and thankful for what we have. Now, that’s something to celebrate!",
+        "seconds": 8.51
+      },
+      "scenarios": {
+        "A": {
+          "name": "The speedy scooter",
+          "prompt": {
+            "file": "c10/c10_A_prompt.mp3",
+            "text": "Tenny’s friend has a brand-new scooter. Wheels shining and everything! What should Tenny do?",
+            "seconds": 6.32
+          },
+          "choiceCorrect": {
+            "file": "c10/c10_A_choice-correct.mp3",
+            "text": "Say, “That looks fun!” and enjoy playing with his friend.",
+            "seconds": 3.3
+          },
+          "choiceWrong": {
+            "file": "c10/c10_A_choice-wrong.mp3",
+            "text": "Grumble, “Nobody should have a scooter unless I get THAT one!”",
+            "seconds": 4.56
+          }
+        },
+        "B": {
+          "name": "The enormous cupcake",
+          "prompt": {
+            "file": "c10/c10_B_prompt.mp3",
+            "text": "Tenny looks at his cupcake. Then he looks at his friend’s cupcake. He thinks that one’s bigger! What should he do?",
+            "seconds": 7.02
+          },
+          "choiceCorrect": {
+            "file": "c10/c10_B_choice-correct.mp3",
+            "text": "Enjoy his own delicious treat.",
+            "seconds": 2.54
+          },
+          "choiceWrong": {
+            "file": "c10/c10_B_choice-wrong.mp3",
+            "text": "Pull out a ruler and shout, “Nobody move! Emergency cupcake investigation!”",
+            "seconds": 5.16
+          }
+        },
+        "C": {
+          "name": "The cool shoes",
+          "prompt": {
+            "file": "c10/c10_C_prompt.mp3",
+            "text": "Tenny’s friend has shoes that light up with every step. Blink, blink, blink! What should Tenny do?",
+            "seconds": 6.19
+          },
+          "choiceCorrect": {
+            "file": "c10/c10_C_choice-correct.mp3",
+            "text": "Say, “I like your shoes!” and enjoy dancing in his own.",
+            "seconds": 4.94
+          },
+          "choiceWrong": {
+            "file": "c10/c10_C_choice-wrong.mp3",
+            "text": "Sit down and say, “These feet refuse to play until I get YOUR shoes!”",
+            "seconds": 5.69
+          }
+        },
+        "D": {
+          "name": "The birthday present",
+          "prompt": {
+            "file": "c10/c10_D_prompt.mp3",
+            "text": "Tenny’s at his friend’s birthday party, and they just opened a toy he REALLY likes. What should he do?",
+            "seconds": 6.62
+          },
+          "choiceCorrect": {
+            "file": "c10/c10_D_choice-correct.mp3",
+            "text": "Be happy for his friend and enjoy the party.",
+            "seconds": 3.87
+          },
+          "choiceWrong": {
+            "file": "c10/c10_D_choice-wrong.mp3",
+            "text": "Announce, “I’m moving my birthday to right NOW! Hand it over!”",
+            "seconds": 4.35
+          }
+        }
+      }
+    }
+  ],
+  "wrongAnswer": [
+    {
+      "file": "wrong-answer/wrong_01.mp3",
+      "text": "Oh no, try again, baby.",
+      "seconds": 2.34
+    },
+    {
+      "file": "wrong-answer/wrong_02.mp3",
+      "text": "No, that's not it, baby. Try again.",
+      "seconds": 3.39
+    },
+    {
+      "file": "wrong-answer/wrong_03.mp3",
+      "text": "Why don't you try again?",
+      "seconds": 1.61
+    },
+    {
+      "file": "wrong-answer/wrong_04.mp3",
+      "text": "No, that's not it. Think again.",
+      "seconds": 3.19
+    },
+    {
+      "file": "wrong-answer/wrong_05.mp3",
+      "text": "That's not right. Think again, baby.",
+      "seconds": 2.3
+    },
+    {
+      "file": "wrong-answer/wrong_06.mp3",
+      "text": "No, baby. Try again.",
+      "seconds": 2.47
+    },
+    {
+      "file": "wrong-answer/wrong_07.mp3",
+      "text": "I don't think that's right. Try again.",
+      "seconds": 3.15
+    }
+  ]
+}
