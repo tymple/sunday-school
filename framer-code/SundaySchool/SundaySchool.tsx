@@ -235,9 +235,24 @@ function Portal({ children }: { children: React.ReactNode }) {
 }
 
 // One voice track at a time. play() resolves when the list finishes (false if interrupted).
+let SOUND_OFF = false
 class Voice {
     el: HTMLAudioElement | null = null
     token = 0
+    muted = false
+    busy = false
+    waiters: (() => void)[] = []
+    setMuted(m: boolean) {
+        this.muted = m
+        SOUND_OFF = m
+        if (m) this.el?.pause()
+        else {
+            if (this.busy && this.el && this.el.paused) this.el.play().catch(() => {})
+            const w = this.waiters
+            this.waiters = []
+            w.forEach((f) => f())
+        }
+    }
     ensure() {
         if (!this.el) {
             this.el = new Audio()
@@ -256,10 +271,14 @@ class Voice {
     }
     stop() {
         this.token++
+        this.busy = false
         if (this.el) {
             this.el.pause()
             this.el.onended = null
         }
+        const w = this.waiters
+        this.waiters = []
+        w.forEach((f) => f())
     }
     async play(items: { src: string; onStart?: () => void; gap?: number }[]) {
         this.stop()
@@ -267,15 +286,19 @@ class Voice {
         const a = this.ensure()
         for (const it of items) {
             if (!it.src) continue
+            // muted = paused: wait here until Big Mama is turned back on
+            if (this.muted) await new Promise<void>((r) => this.waiters.push(r))
             if (t !== this.token) return false
             it.onStart?.()
+            this.busy = true
             const ok = await new Promise<boolean>((res) => {
                 a.onended = () => res(true)
                 a.onerror = () => res(true)
                 a.src = it.src
                 a.currentTime = 0
-                a.play().catch(() => res(true))
+                if (!this.muted) a.play().catch(() => res(true))
             })
+            this.busy = false
             if (!ok || t !== this.token) return false
             if (it.gap) await new Promise((r) => setTimeout(r, it.gap))
         }
@@ -283,6 +306,7 @@ class Voice {
     }
 }
 const sfx = (name: string, volume = 0.7) => {
+    if (SOUND_OFF) return
     try {
         const a = new Audio(`${GAME}/sfx/${name}.mp3`)
         a.volume = volume
@@ -338,7 +362,7 @@ const CSS = `
 
 /* glass card + video */
 .ss-glass{position:relative;background:rgba(13,20,36,.42);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid rgba(255,255,255,.22);border-radius:28px;box-shadow:0 20px 60px rgba(10,25,60,.25)}
-.ss-feature{width:min(980px,94vw,calc((100vh - var(--logoW) * 0.5604 - 330px) * 1.7778 + 40px));width:min(980px,94vw,calc((100svh - var(--logoW) * 0.5604 - 330px) * 1.7778 + 40px));padding:clamp(10px,1.4vh,18px)}
+.ss-feature{width:min(820px,54vw,calc((100vh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));width:min(820px,56vw,calc((100svh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));padding:clamp(10px,1.4vh,18px)}
 .ss-feature-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:0 6px 10px}
 .ss-chip{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:#FFE14A;color:#3a2a00;padding:7px 11px;border-radius:999px}
 .ss-feature h2{margin:0;font:700 clamp(22px,3vw,32px)/1.1 Fredoka,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -347,7 +371,23 @@ const CSS = `
 .ss-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 
 /* action row */
-.ss-actions{display:flex;gap:clamp(18px,4vw,56px);align-items:center;justify-content:center;flex-wrap:wrap;width:min(980px,94vw)}
+.ss-mainrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(10px,2vw,34px);width:min(1500px,98vw)}
+.ss-mainrow .ss-feature{justify-self:center}
+.ss-tplay{justify-self:end;position:relative;border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit}
+.ss-tplay-frame{--th:clamp(170px,min(26vh,19vw),320px);position:relative;display:block;height:var(--th);width:calc(var(--th) * 1.0625);overflow:hidden;filter:drop-shadow(0 10px 14px rgba(20,40,80,.28));transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.ss-tplay-frame video{position:absolute;height:calc(var(--th) * 1.625);width:auto;left:calc(var(--th) * -0.125);top:calc(var(--th) * -0.625)}
+.ss-tplay-ring{position:absolute;left:calc(var(--th) * 0.2);top:calc(var(--th) * 0.328);width:calc(var(--th) * 0.15);height:calc(var(--th) * 0.15);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 3px rgba(255,214,60,.9),0 0 18px 6px rgba(255,190,0,.7);animation:ssRing 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes ssRing{0%,100%{opacity:.35;transform:translate(-50%,-50%) scale(.9)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}}
+.ss-tplay:hover .ss-tplay-frame,.ss-tplay:focus-visible .ss-tplay-frame{transform:translateY(-4px) scale(1.04)}
+.ss-cloud{position:absolute;left:12%;top:-4%;transform:translate(-10%,-60%) scale(.6);opacity:0;pointer-events:none;white-space:nowrap;background:#fff;color:#1d4f8a;font:700 clamp(17px,1.6vw,22px)/1 Fredoka,sans-serif;padding:16px 22px;border-radius:40px;box-shadow:0 10px 24px rgba(20,60,120,.25);transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1);z-index:3}
+.ss-cloud::before,.ss-cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.ss-cloud::before{width:34px;height:34px;left:18px;top:-14px;box-shadow:30px -6px 0 6px #fff,62px 2px 0 -2px #fff}
+.ss-cloud::after{width:14px;height:14px;left:8px;bottom:-16px;box-shadow:-8px 12px 0 -3px #fff}
+.ss-tplay:hover .ss-cloud,.ss-tplay:focus-visible .ss-cloud{opacity:1;transform:translate(-10%,-60%) scale(1)}
+@media (hover:none){.ss-cloud{opacity:1;transform:translate(-10%,-60%) scale(1)}}
+.ss-tplay:focus{outline:none}
+.ss-tplay:focus-visible{outline:3px solid #FFE14A;outline-offset:6px;border-radius:16px}
+.ss-oldactions{display:flex;gap:clamp(18px,4vw,56px);align-items:center;justify-content:center;flex-wrap:wrap;width:min(980px,94vw)}
 .ss-playwrap{position:relative;display:flex;align-items:flex-end;gap:0;border:0;background:none;padding:0;font:inherit;color:inherit}
 .ss-playwrap video,.ss-playwrap .ss-tposter{height:clamp(120px,16vh,168px);width:auto;display:block;margin-right:-26px;position:relative;z-index:2;filter:drop-shadow(0 8px 10px rgba(20,40,80,.25));pointer-events:none}
 .ss-play{position:relative;display:flex;align-items:center;gap:16px;padding:0 14px 0 46px;height:clamp(74px,9vh,88px);border-radius:999px;margin-bottom:10px;
@@ -366,7 +406,8 @@ const CSS = `
 @keyframes ssBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @keyframes ssWave{0%,100%{rotate:-6deg}50%{rotate:6deg}}
 .ss-nbbtn{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font:600 17px/1 Fredoka,sans-serif}
-.ss-nbbtn img{width:clamp(84px,9vh,112px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
+.ss-mainrow .ss-nbbtn{justify-self:start}
+.ss-nbbtn img{width:clamp(130px,17vh,220px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
 .ss-nbbtn:hover img{transform:rotate(-9deg) translateY(-4px) scale(1.06);filter:drop-shadow(0 18px 22px rgba(10,25,60,.4))}
 .ss-nbbtn span{text-shadow:0 2px 8px rgba(0,0,0,.35)}
 .ss-nbbtn:focus,.ss-playwrap:focus{outline:none}
@@ -408,8 +449,8 @@ const CSS = `
  background-image:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.08),transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23m)' opacity='.35'/%3E%3C/svg%3E");
  box-shadow:0 -18px 40px 6px rgba(70,90,120,.35)}
 .ss-ground::before{content:"";position:absolute;left:0;right:0;top:-2px;height:22px;background:linear-gradient(180deg,rgba(160,190,220,.55),rgba(59,59,62,0));filter:blur(3px)}
-.ss-game.ss-land .ss-stage{position:absolute;inset:0;perspective:400px;perspective-origin:50% calc(45% + 186px);overflow:hidden}
-.ss-anchor{position:absolute;left:50%;top:74%;width:0;height:0;transform-style:preserve-3d}
+.ss-stage{position:absolute;inset:0;perspective:400px;perspective-origin:50% calc(50% + 186px);overflow:hidden}
+.ss-anchor{position:absolute;left:50%;top:80%;width:0;height:0;transform-style:preserve-3d}
 .ss-plane{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
 .ss-groundcv{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1s}
 .ss-game.ss-land .ss-groundcv{opacity:1}
@@ -431,23 +472,10 @@ const CSS = `
 @keyframes ssFillGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
 .ss-done .ss-fill{filter:saturate(1.15) brightness(1.08)}
 
-.ss-tenny{position:absolute;left:50%;top:74%;width:clamp(120px,17vh,190px);aspect-ratio:381/623;transform:translate(-50%,-94%);z-index:4;pointer-events:none}
-.ss-tenny-shadow{position:absolute;left:50%;bottom:-5%;width:70%;height:9%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);filter:blur(2px)}
-.ss-tenny-body{position:absolute;inset:0;transform-origin:50% 100%}
-.ss-tenny-body img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
-.ss-t-hidden .ss-tenny-body{transform:translateY(-140vh)}
-.ss-t-drop .ss-tenny-body{animation:ssDrop 1.25s cubic-bezier(.3,0,.4,1) both}
-.ss-t-drop .ss-tenny-shadow{animation:ssShadowIn 1.25s both}
-.ss-t-idle .ss-tenny-body{animation:ssIdle 2.2s ease-in-out infinite}
-.ss-t-hop .ss-tenny-body{animation:ssHop 1s cubic-bezier(.3,0,.3,1) both}
-.ss-t-twirl .ss-tenny-body{animation:ssTwirl 1s ease-in-out both}
-.ss-t-skip .ss-tenny-body{animation:ssSkip 1s ease-in-out both}
-.ss-t-star .ss-tenny-body{animation:ssStar 1s ease-in-out both}
-.ss-t-hop .ss-tenny-shadow,.ss-t-twirl .ss-tenny-shadow,.ss-t-skip .ss-tenny-shadow,.ss-t-star .ss-tenny-shadow{animation:ssShadowHop 1s both}
-.ss-t-cheer .ss-tenny-body{animation:ssCheer .9s ease-in-out 2 both}
-.ss-t-oops .ss-tenny-body{animation:ssOops .8s ease-in-out both}
-.ss-t-finale .ss-tenny-body{animation:ssFinale 1.6s ease-in-out infinite}
-@keyframes ssDrop{0%{transform:translateY(-140vh) rotate(-10deg)}62%{transform:translateY(0) scale(1.12,.82)}74%{transform:translateY(-6%) scale(.94,1.08)}86%{transform:translateY(0) scale(1.04,.96)}100%{transform:none}}
+.ss-tenny{position:absolute;left:50%;top:80%;height:clamp(240px,36vh,400px);aspect-ratio:420/520;transform:translate(-50%,-94.23%);z-index:4;pointer-events:none}
+.ss-tenny video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .08s}
+.ss-tenny.ss-tap{pointer-events:auto;cursor:pointer}
+.ss-tenny-shadow{position:absolute;left:50%;top:92.5%;width:34%;height:5%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);filter:blur(2px);transition:opacity .3s}
 @keyframes ssShadowIn{0%,55%{opacity:0;transform:translateX(-50%) scale(.3)}62%,100%{opacity:1;transform:translateX(-50%) scale(1)}}
 @keyframes ssIdle{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3%) rotate(-2deg)}50%{transform:translateY(0) scale(1.02,.98)}75%{transform:translateY(-3%) rotate(2deg)}}
 @keyframes ssHop{0%{transform:none}14%{transform:scale(1.12,.84)}50%{transform:translateY(-55%) scale(.94,1.08) rotate(-4deg)}84%{transform:translateY(0) scale(1.14,.84)}100%{transform:none}}
@@ -459,20 +487,23 @@ const CSS = `
 @keyframes ssOops{0%,100%{transform:none}20%{transform:rotate(-9deg)}40%{transform:rotate(8deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
 @keyframes ssFinale{0%,100%{transform:none}25%{transform:translateY(-30%) rotate(-8deg) scale(1.05)}50%{transform:translateY(0) scale(1.1,.9)}75%{transform:translateY(-30%) rotate(8deg) rotateY(180deg)}}
 
-.ss-panel{position:absolute;left:50%;top:clamp(14px,3vh,34px);transform:translateX(-50%);width:min(1060px,96vw);max-height:calc(76% - 22vh);overflow:auto;padding:clamp(12px,1.8vw,20px);z-index:6;transition:opacity .35s,transform .35s;scrollbar-width:thin}
+.ss-panel{--ph:clamp(66px,calc(50vh - 300px),165px);position:absolute;left:50%;top:clamp(12px,2vw,22px);transform:translateX(-50%);width:min(1060px,calc(100vw - 150px));max-height:calc(50% - 34px);overflow:auto;padding:clamp(10px,1.4vw,16px) clamp(12px,1.6vw,20px);z-index:6;transition:opacity .35s,transform .35s;scrollbar-width:thin}
 .ss-panel.ss-hide{opacity:0;transform:translate(-50%,-30px);pointer-events:none}
-.ss-qhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.ss-qhead{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .ss-badge{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:700 26px/1 Fredoka,sans-serif;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85)}
 .ss-qtitle{font:700 clamp(18px,2.2vw,26px)/1.05 Fredoka,sans-serif;letter-spacing:.02em}
 .ss-qverse{font:500 clamp(13px,1.4vw,15px)/1.25 Fredoka,sans-serif;opacity:.82;font-style:italic;margin-top:3px}
-.ss-mama{flex:none;margin-left:auto;border:0;background:none;padding:0;width:clamp(70px,8vw,96px);transition:transform .2s}
+.ss-mama{flex:none;margin-left:auto;border:0;background:none;padding:0;width:clamp(62px,6.5vw,86px);transition:transform .2s}
 .ss-mama img{width:100%;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
 .ss-mama:hover{transform:scale(1.06) rotate(-3deg)}
 .ss-mama.ss-talking img{animation:ssTalk .5s ease-in-out infinite}
 @keyframes ssTalk{0%,100%{transform:none}50%{transform:scale(1.05) rotate(-2deg)}}
-.ss-prompt{font:600 clamp(15px,1.7vw,19px)/1.3 Fredoka,sans-serif;margin:0 0 12px}
+.ss-prompt{font:600 clamp(14px,1.5vw,18px)/1.28 Fredoka,sans-serif;margin:0 0 10px}
 .ss-prompt em{display:block;font-style:normal;font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#FFE14A;margin-bottom:3px}
-.ss-qgrid{display:grid;grid-template-columns:1.15fr 1fr auto 1fr;gap:12px;align-items:stretch}
+.ss-qgrid{display:flex;gap:12px;align-items:stretch;justify-content:center}
+.ss-qgrid .ss-pic{height:var(--ph);width:auto;aspect-ratio:502/246}
+.ss-qgrid .ss-choice{width:calc(var(--ph) * 2.04 + 16px)}
+.ss-qgrid .ss-choice span{font-size:clamp(13px,1.3vw,16px)}
 .ss-or{align-self:center;font:700 16px/1 Fredoka,sans-serif;opacity:.85}
 .ss-pic{border-radius:14px;overflow:hidden;background:#fff;aspect-ratio:502/246}
 .ss-pic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -492,8 +523,13 @@ const CSS = `
 .ss-pill{position:absolute;left:50%;top:clamp(16px,4vh,40px);transform:translateX(-50%);padding:14px 26px;border-radius:999px;font:700 clamp(18px,2.2vw,26px)/1.1 Fredoka,sans-serif;z-index:6;text-align:center;animation:ssPop .5s cubic-bezier(.2,1.5,.4,1) both;max-width:92vw}
 @keyframes ssPop{from{opacity:0;transform:translate(-50%,-14px) scale(.85)}to{opacity:1;transform:translate(-50%,0)}}
 .ss-round{position:absolute;right:clamp(10px,2vw,24px);bottom:clamp(10px,2vh,22px);z-index:6;font:600 14px/1 Fredoka,sans-serif;padding:10px 14px;border-radius:999px}
-.ss-startbtn{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:7;border:0;border-radius:999px;padding:20px 40px;background:linear-gradient(180deg,#7CF08A,#2FBF4A);color:#063d14;font:700 clamp(24px,3vw,34px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #1E8A33,0 18px 30px rgba(0,60,20,.35);animation:ssPop .5s both, ssBob 2.4s 0.5s ease-in-out infinite}
-.ss-startbtn:active{transform:translate(-50%,calc(-50% + 6px));box-shadow:0 2px 0 #1E8A33}
+.ss-gbtn{position:absolute;top:clamp(12px,2vw,22px);z-index:8;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(13,20,36,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.2);transition:transform .2s;padding:0}
+.ss-gbtn:hover{transform:scale(1.08)}
+.ss-gbtn svg{width:24px;height:24px}
+.ss-gback{left:clamp(12px,2vw,22px)}
+.ss-gsound{right:clamp(12px,2vw,22px)}
+.ss-gsound.ss-off{background:rgba(160,40,40,.55)}
+.ss-oldstart{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:7;border:0;border-radius:999px;padding:20px 40px;background:linear-gradient(180deg,#7CF08A,#2FBF4A);color:#063d14;font:700 clamp(24px,3vw,34px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #1E8A33,0 18px 30px rgba(0,60,20,.35);animation:ssPop .5s both, ssBob 2.4s 0.5s ease-in-out infinite}
 .ss-finale{position:absolute;left:50%;top:clamp(20px,6vh,60px);transform:translateX(-50%);z-index:7;padding:24px 30px;text-align:center;width:min(560px,92vw);animation:ssPop .6s both}
 .ss-finale h3{margin:0 0 6px;font:700 clamp(26px,3.4vw,40px)/1.05 Fredoka,sans-serif}
 .ss-finale p{margin:0 0 18px;font:500 17px/1.35 Fredoka,sans-serif;opacity:.9}
@@ -506,15 +542,33 @@ const CSS = `
 .ss-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 @media (max-width:760px){
- .ss-qgrid{grid-template-columns:1fr 1fr;gap:10px}
- .ss-situ{grid-column:1 / -1}
- .ss-situ .ss-pic{max-width:420px;width:100%;margin:0 auto}
+ .ss-mainrow{grid-template-columns:1fr;justify-items:center;gap:22px}
+ .ss-mainrow .ss-feature{order:1;width:94vw}
+ .ss-mainrow .ss-nbbtn{order:2;justify-self:center}
+ .ss-tplay{order:3;justify-self:center}
+ .ss-tplay-frame{--th:min(62vw,300px)}
+ .ss-cloud{left:56%;top:6%;font-size:16px;padding:12px 16px}
+ .ss-tplay{margin-top:26px}
+ .ss-stage{perspective-origin:38% calc(61% + 186px)}
+ .ss-anchor,.ss-tenny{top:89%;left:38%}
+ .ss-tenny{height:clamp(200px,27vh,300px)}
+ .ss-panel{top:70px;width:94vw;max-height:calc(61% - 80px);padding:10px 12px}
+ .ss-qtitle{font-size:17px}
+ .ss-qverse{font-size:12px}
+ .ss-prompt{font-size:14px;margin-bottom:8px}
+ .ss-badge{width:38px;height:38px;font-size:21px}
+ .ss-mama{width:58px}
+ .ss-qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .ss-qgrid .ss-situ{grid-column:1 / -1}
+ .ss-qgrid .ss-pic{height:auto;width:100%}
+ .ss-qgrid .ss-situ .ss-pic{width:auto;height:min(15vh,120px);margin:0 auto}
+ .ss-qgrid .ss-choice{width:auto;padding:6px 6px 8px}
+ .ss-qgrid .ss-choice span{font-size:13px}
+ .ss-spk{width:28px;height:28px;top:8px;right:8px}
  .ss-or{display:none}
- .ss-panel{max-height:calc(76% - 18vh)}
- .ss-anchor,.ss-tenny{top:80%}
 }
 @media (prefers-reduced-motion: reduce){
- .ss-play::before,.ss-t-idle .ss-tenny-body,.ss-startbtn{animation:none}
+ .ss-play::before,.ss-startbtn,.ss-tplay-ring{animation:none}
 }
 `
 
@@ -848,17 +902,58 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
     )
 }
 
-// ---------------------------------------------------------------- Tenny (stand-in until the green-screen clips arrive)
-type TennyAction = "hidden" | "drop" | "idle" | "hop" | "twirl" | "skip" | "star" | "cheer" | "oops" | "finale"
-const HOPS: TennyAction[] = ["hop", "skip", "star", "twirl", "hop", "skip", "twirl", "star", "hop", "star"]
+// ---------------------------------------------------------------- Tenny (3D puppet clips, keyed to see-through video)
+// Every clip shares one 420x520 canvas with Tenny's feet at (210, 490), so clips swap without a jump.
+const CLIPS = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@dd88e98/ten-commandments/game/tenny/clips"
+const HOP_FOR_SQUARE = ["hop-bunny", "hop-skip", "hop-star", "hop-twirl", "hop-scissor", "hop-onefoot", "hop-heelclick", "hop-tuck", "hop-bunny", "hop-ballet"]
+// seconds into each hop clip when his feet leave and touch the ground (measured from the clips)
+const AIR: Record<string, [number, number]> = {
+    "hop-bunny": [1.42, 2.42], "hop-skip": [1.33, 2.67], "hop-star": [1.33, 2.83], "hop-twirl": [1.17, 2.83], "hop-scissor": [1.08, 2.33],
+    "hop-onefoot": [1.2, 2.4], "hop-heelclick": [1.0, 2.5], "hop-tuck": [1.0, 2.17], "hop-ballet": [1.33, 2.92],
+}
+const CLIP_NAMES = ["drop", "idle", "thinking", "wave", "cheer", "oops", ...Array.from(new Set(HOP_FOR_SQUARE))]
+const LOOPING = new Set(["idle", "thinking", "finale", "wave"])
+type TennyAction = string // "hidden" | clip name | "finale"
+const clipOf = (a: TennyAction) => (a === "finale" ? "cheer" : a)
 
-function Tenny({ action, actionKey }: { action: TennyAction; actionKey: number }) {
+function TennyClips({ action, actionKey, onDone, onTap, tappable }: { action: TennyAction; actionKey: number; onDone: (a: TennyAction) => void; onTap?: () => void; tappable?: boolean }) {
+    const vids = useRef<Record<string, HTMLVideoElement | null>>({})
+    const doneRef = useRef(onDone)
+    doneRef.current = onDone
+    useEffect(() => {
+        const cur = clipOf(action)
+        Object.entries(vids.current).forEach(([k, v]) => {
+            if (!v) return
+            if (k === cur) {
+                v.loop = LOOPING.has(action)
+                try {
+                    v.currentTime = 0
+                } catch {}
+                v.play().catch(() => {})
+            } else v.pause()
+        })
+    }, [action, actionKey])
+    const cur = clipOf(action)
     return (
-        <div className={`ss-tenny ss-t-${action}`} key={actionKey} aria-hidden="true">
-            <div className="ss-tenny-shadow" />
-            <div className="ss-tenny-body">
-                <img src={`${WEEK}/art/stickers/sticker-tenny.webp`} alt="" draggable={false} />
-            </div>
+        <div className={`ss-tenny ${tappable ? "ss-tap" : ""}`} aria-hidden={tappable ? undefined : true} role={tappable ? "button" : undefined} aria-label={tappable ? "Start the game" : undefined} onClick={tappable ? onTap : undefined}>
+            <div className="ss-tenny-shadow" style={{ opacity: action === "hidden" ? 0 : 1 }} />
+            {CLIP_NAMES.map((n) => (
+                <video
+                    key={n}
+                    ref={(el) => (vids.current[n] = el)}
+                    muted
+                    playsInline
+                    preload="auto"
+                    poster={n === "idle" ? `${CLIPS}/idle-first.webp` : undefined}
+                    style={{ opacity: action !== "hidden" && n === cur ? 1 : 0 }}
+                    onEnded={() => {
+                        if (n === clipOf(action) && !LOOPING.has(action)) doneRef.current(action)
+                    }}
+                >
+                    <source src={`${CLIPS}/${n}.mov`} type='video/quicktime; codecs="hvc1"' />
+                    <source src={`${CLIPS}/${n}.webm`} type="video/webm" />
+                </video>
+            ))}
         </div>
     )
 }
@@ -923,6 +1018,8 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     const [n, setN] = useState(1) // commandment being asked / square being earned
     const [at, setAt] = useState(0) // square Tenny stands on (0 = start)
     const [tAction, setTAction] = useState<TennyAction>("hidden")
+    const [bmMuted, setBmMuted] = useState(false)
+    const camDur = useRef(1000)
     const [tKey, setTKey] = useState(0)
     const [order, setOrder] = useState<("correct" | "wrong")[]>(["correct", "wrong"])
     const [wrongPicked, setWrongPicked] = useState(false)
@@ -934,6 +1031,8 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     const introsHeard = useRef<Set<number>>(new Set())
     const reduced = useReducedMotion()
 
+    const phaseRef = useRef<Phase>("waiting")
+    phaseRef.current = phase
     const act = useCallback((a: TennyAction) => {
         setTAction(a)
         setTKey((k) => k + 1)
@@ -959,10 +1058,13 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                         setPhase("landing")
                         act("drop")
                     }, reduced ? 100 : 2100)
+                    // if the drop clip can't play, don't leave him stuck in the sky
                     setTimeout(() => {
-                        act("idle")
-                        setPhase("ready")
-                    }, reduced ? 300 : 3400)
+                        if (phaseRef.current === "landing") {
+                            act("idle")
+                            setPhase("ready")
+                        }
+                    }, reduced ? 300 : 7000)
                 }
             },
             { threshold: [0, 0.35, 0.6] }
@@ -972,8 +1074,6 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     }, [act, reduced])
 
     // the yellow button at the top asks us to start
-    const phaseRef = useRef<Phase>("waiting")
-    phaseRef.current = phase
     useEffect(() => {
         if (!startSignal) return
         ref.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
@@ -1000,7 +1100,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         setWrongPicked(false)
         setRightPicked(false)
         setPhase("question")
-        act("idle")
+        act("thinking")
         // preload the next question's pictures
         if (num < 10) ["situation", "choice-correct", "choice-wrong"].forEach((k) => (new Image().src = scene(num + 1, V, k)))
         const withIntro = cm.intro && !introsHeard.current.has(num)
@@ -1063,10 +1163,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
             act("oops")
             const w = manifest.wrongAnswer[Math.floor(Math.random() * manifest.wrongAnswer.length)]
             setTalking(true)
-            setTimeout(() => voice.play([{ src: vo(w) }]).finally(() => {
-                setTalking(false)
-                act("idle")
-            }), 450)
+            setTimeout(() => voice.play([{ src: vo(w) }]).finally(() => setTalking(false)), 450)
             return
         }
         sfx("ding", 0.75)
@@ -1079,7 +1176,6 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                 .then((done) => {
                     setTalking(false)
                     if (!done) return
-                    act("idle")
                     setPhase("solved")
                 })
         }, 650)
@@ -1092,10 +1188,16 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         voice.stop()
         setTalking(false)
         setPhase("hopping")
-        act(sq === 10 ? "star" : HOPS[(sq - 1) % HOPS.length])
-        // move the camera mid-air
-        setTimeout(() => setAt(sq), reduced ? 0 : 230)
+        const clip = HOP_FOR_SQUARE[sq - 1]
+        const [t0, t1] = AIR[clip] || [0.3, 1.3]
+        act(clip)
+        // the camera glides while his feet are off the ground
         setTimeout(() => {
+            camDur.current = reduced ? 1 : Math.max(500, (t1 - t0) * 1000)
+            setAt(sq)
+        }, reduced ? 0 : t0 * 1000)
+        setTimeout(() => {
+            camDur.current = 1000
             if (sq === 10) {
                 track("game_complete", { round: round + 1 })
                 setPhase("finale")
@@ -1108,7 +1210,28 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
             }
             setN(sq + 1)
             ask(sq + 1)
-        }, reduced ? 300 : 1150)
+        }, reduced ? 300 : (t1 + 0.5) * 1000)
+    }
+
+    const onTennyDone = (a: TennyAction) => {
+        if (a === "drop") {
+            act("idle")
+            if (phaseRef.current === "landing") setPhase("ready")
+        } else if (a === "oops" || a === "cheer") act(phaseRef.current === "question" ? "thinking" : "idle")
+    }
+
+    const toggleBigMama = () => {
+        const m = !bmMuted
+        setBmMuted(m)
+        voice.setMuted(m)
+        track("voice_mute", { muted: m })
+    }
+
+    const goBack = () => {
+        voice.stop()
+        setTalking(false)
+        setReading("")
+        window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" })
     }
 
     const playAgain = (nextRound: boolean) => {
@@ -1119,7 +1242,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         localStorage.setItem(ROUND_KEY, String(r))
         setAt(0)
         setN(1)
-        act("hop")
+        act("idle")
         setTimeout(() => {
             const cm = manifest?.commandments[0]
             if (!cm) return
@@ -1187,7 +1310,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         const from = { ...camRef.current }
         const to = target
         if (from.z === to.z && from.sx === to.sx && from.sy === to.sy) return draw()
-        const dur = reduced ? 1 : 1000
+        const dur = reduced ? 1 : camDur.current
         const t0 = performance.now()
         let raf = 0
         const step = (now: number) => {
@@ -1225,13 +1348,19 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                     </div>
                 </div>
             </div>
-            <Tenny action={tAction} actionKey={tKey} />
+            <TennyClips action={tAction} actionKey={tKey} onDone={onTennyDone} tappable={phase === "ready"} onTap={begin} />
 
-            {phase === "ready" && (
-                <button className="ss-startbtn" onClick={begin}>
-                    Let's play!
-                </button>
-            )}
+            <button className="ss-gbtn ss-gback" onClick={goBack} aria-label="Back to the top">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button className={`ss-gbtn ss-gsound ${bmMuted ? "ss-off" : ""}`} onClick={toggleBigMama} aria-label={bmMuted ? "Turn Big Mama back on" : "Pause Big Mama"} title={bmMuted ? "Sound on" : "Sound off"}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
+                    {bmMuted ? <path d="M16.5 9.5l5 5m0-5l-5 5" /> : (<><path d="M16 8.5a5 5 0 0 1 0 7" /><path d="M18.5 6a8.5 8.5 0 0 1 0 12" /></>)}
+                </svg>
+            </button>
+
+            {phase === "ready" && <div className="ss-pill ss-glass">Tap Tenny to play!</div>}
 
             {C && S && (phase === "question" || (phase === "hopping" && false)) && (
                 <div className="ss-panel ss-glass" role="dialog" aria-label={`Commandment ${n}`}>
@@ -1241,7 +1370,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                             <div className="ss-qtitle">{C.name}</div>
                             <div className="ss-qverse">{C.verse.text}</div>
                         </div>
-                        <button className={`ss-mama ${talking ? "ss-talking" : ""}`} onClick={replay} aria-label="Hear Big Mama read it again">
+                        <button className={`ss-mama ${talking && !bmMuted ? "ss-talking" : ""}`} onClick={() => (bmMuted ? toggleBigMama() : replay())} aria-label={bmMuted ? "Turn Big Mama back on" : "Hear Big Mama read it again"}>
                             <img src={`${WEEK}/art/big-mama-sound-button.webp`} alt="" />
                         </button>
                     </div>
@@ -1419,150 +1548,6 @@ function SundayLogin() {
     )
 }
 
-// Background song: starts on its own when the browser allows it, otherwise on the first tap/click/key.
-// It goes quiet while the YouTube video plays and drops low during the game (so Big Mama is clear).
-function useMusic(active: boolean) {
-    const audioRef = useRef<HTMLAudioElement | null>(null)
-    const [on, setOn] = useState(true) // the child's choice (mute button)
-    const [playing, setPlaying] = useState(false)
-    const videoPlaying = useRef(false)
-    const inGame = useRef(false)
-    const onRef = useRef(on)
-    onRef.current = on
-    const fade = useRef(0)
-    const stopRef = useRef<() => void>(() => {})
-    const setTarget = useCallback(() => {
-        const a = audioRef.current
-        if (!a) return
-        const want = !onRef.current || videoPlaying.current ? 0 : inGame.current ? 0.08 : 0.45
-        cancelAnimationFrame(fade.current)
-        const start = a.volume, t0 = performance.now()
-        if (want > 0 && a.paused) a.play().then(() => setPlaying(true)).catch(() => {})
-        const step = (now: number) => {
-            const p = Math.min(1, (now - t0) / 600)
-            a.volume = Math.max(0, Math.min(1, start + (want - start) * p))
-            if (p < 1) fade.current = requestAnimationFrame(step)
-            else if (want === 0) a.pause()
-        }
-        fade.current = requestAnimationFrame(step)
-    }, [])
-    useEffect(() => {
-        if (!active) return
-        const a = new Audio(SONG)
-        a.loop = true
-        a.volume = 0.45
-        a.preload = "auto"
-        audioRef.current = a
-        const tryPlay = () => {
-            if (!onRef.current || videoPlaying.current) return
-            a.play().then(() => setPlaying(true)).catch(() => {})
-        }
-        tryPlay()
-        const kick = (e: Event) => {
-            const tg = e.target as HTMLElement | null
-            if (tg && tg.closest && tg.closest(".ss-playwrap, .ss-video, .ss-music")) return
-            if (a.paused) tryPlay()
-        }
-        const evs = ["pointerdown", "keydown", "touchstart"]
-        evs.forEach((e) => window.addEventListener(e, kick, { passive: true }))
-        // YouTube player events (no overlay, just listening to the player's own messages)
-        const onMsg = (e: MessageEvent) => {
-            if (typeof e.origin !== "string" || !e.origin.includes("youtube.com")) return
-            let d: any = e.data
-            try {
-                if (typeof d === "string") d = JSON.parse(d)
-            } catch {
-                return
-            }
-            const st = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined
-            if (typeof st !== "number") return
-            if (st === 1 || st === 3) {
-                track("video_play", {}, true)
-                stopRef.current()
-            }
-        }
-        window.addEventListener("message", onMsg)
-        // clicking into the YouTube player moves focus into its frame
-        const onBlur = () => setTimeout(() => {
-            const el = document.activeElement
-            if (el && el.tagName === "IFRAME" && el.closest(".ss-video")) {
-                track("video_play", {}, true)
-                stopRef.current()
-            }
-        }, 0)
-        window.addEventListener("blur", onBlur)
-        // duck under the game
-        let io: IntersectionObserver | null = null
-        const watch = setInterval(() => {
-            const g = document.querySelector(".ss-game")
-            if (!g || io) return
-            io = new IntersectionObserver((ents) => {
-                const v = ents.some((x) => x.isIntersecting && x.intersectionRatio > 0.5)
-                if (v !== inGame.current) {
-                    inGame.current = v
-                    setTarget()
-                }
-            }, { threshold: [0, 0.5, 1] })
-            io.observe(g)
-            clearInterval(watch)
-        }, 300)
-        return () => {
-            evs.forEach((e) => window.removeEventListener(e, kick))
-            window.removeEventListener("message", onMsg)
-            window.removeEventListener("blur", onBlur)
-            clearInterval(watch)
-            io?.disconnect()
-            a.pause()
-            audioRef.current = null
-        }
-    }, [active, setTarget])
-    const toggle = () => {
-        const next = !onRef.current
-        track("music_toggle", { on: next })
-        onRef.current = next
-        setOn(next)
-        setTarget()
-    }
-    const stop = useCallback(() => {
-        if (!onRef.current) return
-        onRef.current = false
-        setOn(false)
-        setTarget()
-    }, [setTarget])
-    stopRef.current = stop
-    return { on: on && playing, toggle, stop }
-}
-
-function MusicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
-    return (
-        <button className={`ss-music ${on ? "ss-on" : ""}`} onClick={toggle} aria-label={on ? "Turn music off" : "Turn music on"} title={on ? "Music off" : "Music on"}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
-                {on ? (
-                    <>
-                        <path className="ss-wave" d="M16 8.5a5 5 0 0 1 0 7" />
-                        <path className="ss-wave" d="M18.5 6a8.5 8.5 0 0 1 0 12" />
-                    </>
-                ) : (
-                    <path d="M16.5 9.5l5 5m0-5l-5 5" />
-                )}
-            </svg>
-        </button>
-    )
-}
-
-// Tenny waving (green-screen clip keyed to a see-through loop). Safari plays the HEVC file, others the WebM.
-function TennyLoop() {
-    const reduced = useReducedMotion()
-    if (reduced) return <img className="ss-tposter" src={`${TENNY_WAVE}-poster.webp`} alt="" />
-    return (
-        <video autoPlay muted loop playsInline poster={`${TENNY_WAVE}-poster.webp`} aria-hidden="true">
-            <source src={`${TENNY_WAVE}.mov`} type='video/quicktime; codecs="hvc1"' />
-            <source src={`${TENNY_WAVE}.webm`} type="video/webm" />
-        </video>
-    )
-}
-
 function SundaySchoolPage() {
     useFonts()
     const session = useSession()
@@ -1575,7 +1560,31 @@ function SundaySchoolPage() {
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
     }, [session])
-    const music = useMusic(inside)
+    useEffect(() => {
+        if (!inside) return
+        const onMsg = (e: MessageEvent) => {
+            if (typeof e.origin !== "string" || !e.origin.includes("youtube.com")) return
+            let d: any = e.data
+            try {
+                if (typeof d === "string") d = JSON.parse(d)
+            } catch {
+                return
+            }
+            const st = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined
+            if (st === 1) track("video_play", {}, true)
+        }
+        const onBlur = () =>
+            setTimeout(() => {
+                const el = document.activeElement
+                if (el && el.tagName === "IFRAME" && el.closest(".ss-video")) track("video_play", {}, true)
+            }, 0)
+        window.addEventListener("message", onMsg)
+        window.addEventListener("blur", onBlur)
+        return () => {
+            window.removeEventListener("message", onMsg)
+            window.removeEventListener("blur", onBlur)
+        }
+    }, [inside])
 
     const openNotebook = () => {
         track("notebook_open")
@@ -1600,11 +1609,28 @@ function SundaySchoolPage() {
 
             {inside && (
                 <>
-                    <MusicButton on={music.on} toggle={music.toggle} />
                     <div className="ss-wrap">
                         <Logo />
 
-                        <section className="ss-feature ss-glass" aria-label="This week's release">
+                        <div className="ss-mainrow">
+                            <button
+                                className="ss-tplay"
+                                aria-label="Play Hop to It, Tenny!"
+                                onClick={() => {
+                                    voice.unlock()
+                                    setStartSignal((s) => s + 1)
+                                }}
+                            >
+                                <span className="ss-tplay-frame">
+                                    <video autoPlay muted loop playsInline poster={`${CLIPS}/controller-first.webp`} aria-hidden="true">
+                                        <source src={`${CLIPS}/controller.mov`} type='video/quicktime; codecs="hvc1"' />
+                                        <source src={`${CLIPS}/controller.webm`} type="video/webm" />
+                                    </video>
+                                    <i className="ss-tplay-ring" aria-hidden="true" />
+                                </span>
+                                <span className="ss-cloud" aria-hidden="true">Hop with Tenny!</span>
+                            </button>
+                            <section className="ss-feature ss-glass" aria-label="This week's release">
                             <div className="ss-feature-head">
                                 <span className="ss-chip">This week</span>
                                 <h2>The Ten Commandments</h2>
@@ -1614,7 +1640,7 @@ function SundaySchoolPage() {
                                 <iframe
                                     src={`https://www.youtube.com/embed/${YOUTUBE_ID}?rel=0&playsinline=1&enablejsapi=1${typeof window !== "undefined" ? `&origin=${encodeURIComponent(window.location.origin)}` : ""}`}
                                     onLoad={(e) => {
-                                        // ask the player to send its play/pause events (used to pause the music)
+                                        // ask the player to send its play/pause events (counted on the admin page)
                                         const w = (e.currentTarget as HTMLIFrameElement).contentWindow
                                         const hello = () => w?.postMessage(JSON.stringify({ event: "listening", id: "ss-yt", channel: "widget" }), "*")
                                         hello()
@@ -1628,31 +1654,7 @@ function SundaySchoolPage() {
                                 />
                             </div>
                         </section>
-
-                        <div className="ss-actions">
-                            <button
-                                className="ss-playwrap"
-                                aria-label="Play Hop to It, Tenny!"
-                                onClick={() => {
-                                    music.stop()
-                                    voice.unlock()
-                                    setStartSignal((s) => s + 1)
-                                }}
-                            >
-                                <TennyLoop />
-                                <span className="ss-play">
-                                    <b>PLAY</b>
-                                    <i aria-hidden="true">
-                                        <svg viewBox="0 0 24 24"><path d="M6 3.5v17l15-8.5z" fill="#fff" stroke="#fff" strokeWidth="2" strokeLinejoin="round" /></svg>
-                                    </i>
-                                </span>
-                            </button>
-                            <button
-                                ref={nbBtn}
-                                className="ss-nbbtn"
-                                onClick={openNotebook}
-                                aria-label="Open the lesson notebook"
-                            >
+                            <button ref={nbBtn} className="ss-nbbtn" onClick={openNotebook} aria-label="Open the lesson notebook">
                                 <img src={`${WEEK}/art/notebook-cover.webp`} alt="" />
                                 <span>Lesson Plan</span>
                             </button>
