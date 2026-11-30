@@ -2,6 +2,8 @@
 // Reads public.sunday_school_stats(p_days) (Super Admins only). Events come from tymple.com/sunday.
 import * as React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+// same database client Admin.tsx uses
+import { supabase } from "https://framer.com/m/Supabase-XF1OWS.js@Fd4y9TpKlvtR3IsmcSvR"
 
 type Totals = {
     visits: number
@@ -194,7 +196,7 @@ export default function SundayAdmin() {
     const [showTable, setShowTable] = useState(false)
 
     const load = useCallback(async () => {
-        const sb = (window as any).supabase
+        const sb: any = supabase || (window as any).supabase
         if (!sb?.rpc) {
             setErr("Couldn't reach the database. Refresh the page.")
             return
