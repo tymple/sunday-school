@@ -53,11 +53,11 @@ const BOARD: { n: number; x: number; y: number; color: string }[] = [
     { n: 9, x: 50, y: -500, color: "#1E9BE9" },
     { n: 10, x: 0, y: -600, color: "#F6B81B" },
 ]
-const START = { x: -140, y: 20 }
+const START = { x: 0, y: 135 }
 // Camera for the ground and board (CSS 3D for the board, a canvas painted with the same math for the ground)
 const CAM_D = 400 // perspective in px
 const CAM_TILT = (65 * Math.PI) / 180
-const BOARD_TURN = (22 * Math.PI) / 180
+const BOARD_TURN = (70 * Math.PI) / 180
 const TEX_WORLD = 240 // ground px covered by one 512px asphalt tile
 const ease = (() => {
     // cubic-bezier(.5,0,.2,1)
@@ -74,7 +74,7 @@ const ease = (() => {
     }
 })()
 type Cam = { z: number; sx: number; sy: number }
-const planeCss = (c: Cam) => `scale3d(${c.z}, ${c.z}, ${c.z}) rotateX(65deg) rotateZ(22deg) translate(${-c.sx}px, ${-c.sy}px)`
+const planeCss = (c: Cam) => `scale3d(${c.z}, ${c.z}, ${c.z}) rotateX(65deg) rotateZ(70deg) translate(${-c.sx}px, ${-c.sy}px)`
 
 // Paints the asphalt in perspective, one screen row at a time (rows of a flat floor are horizontal lines).
 function paintGround(cv: HTMLCanvasElement, img: HTMLImageElement | null, cam: Cam, ox: number, oy: number, ay: number) {
@@ -142,6 +142,20 @@ type Manifest = { commandments: Commandment[]; wrongAnswer: Clip[] }
 
 const vo = (c?: Clip | null) => (c ? `${GAME}/vo/${c.file}` : "")
 const scene = (n: number, v: string, kind: string) => `${GAME}/scenes/c${String(n).padStart(2, "0")}_${v}_${kind}.webp`
+
+// ---------------------------------------------------------------- confetti (same as the rest of tymple.com)
+const TYMPLE_CONFETTI_CODE = `U2FsdGVkX19nWlRiQ5M/sOL/y3Efq+PCSOYhQubYFJhXIbtjy4zMlvqSLFPVpWf1toRbLmNND6kRSRWBJjrZuOw6JxmZSzjC2HIzULChJW268dBFPgpCZ/aF4MGBCqHi37S1nuVrp8lLMDbQiP3ZoSg4bsvoipa6q+RCQd4PKvRCREWdCzmS9e3dz691LY8DWonLDdSIbTgmTTY8sCP4QJve0DxcDDRwNizuUXhdm+RNKYhkZfHmB/1BxrRyhWOn+a40BlT7pp/8Pnzon4DWf6cj1BLvTv4VEzsLK/9IOQv0cajHHA9reY4pXXC1pYnS8aBnCRRb4t5YCrLj3IhluTX70HnCtn7BH/AXLqshV//uNVDNe0mB6R0NKTqoueWsntE175kqqq+yrYQHauNT+LIrnSLDngPssmsH0z8v+Qz/EeKdmcquVPmVQr+xNMhTikrMv/zX9zRSI43iLksZddEQYsqppfYeT2AEqaqJsQlHjH3X1ZJP3O+CZaXr5B/3i6KVOjHj/KqF1cgVX+Gd24bCRlQjUMxEgr9CGoGu1kyFD9rf+g+6kpvXznz85u+62c+ZhTd1OnH7WYOKu2cD5Zt+FVEEEtOfT4sFg7AK2EswZrCGfaif0XwPiC2pWGTmZCyxz1XQv90lPn1KyYcgKdNsGPPoa2yC2QIpiBz67jkw1VwZLDiob9kva9ZCbrDehnW817q1utqA/f6y9B1ws4kPlQPv+WlD9TvbjpHz+x5kFmQXYIhca/NlZyTRNJYDbPE4T/N/Cq8Y56rErtKV4YeLYMKoybflCLvZM/4psq4Q6tI8OlYGElydfJO6aFnH`
+function fireTympleConfetti() {
+    try {
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+        document.querySelectorAll('script[data-tymple-confetti="sunday"]').forEach((e) => e.remove())
+        const s = document.createElement("script")
+        s.src = `https://run.confettipage.com/here.js?t=${Date.now()}`
+        s.setAttribute("data-confetticode", TYMPLE_CONFETTI_CODE)
+        s.setAttribute("data-tymple-confetti", "sunday")
+        document.body.appendChild(s)
+    } catch {}
+}
 
 // ---------------------------------------------------------------- analytics
 // One row per thing that happens, read on tymple.com/admin > Macro Edits > Growth > Sunday School.
@@ -346,7 +360,7 @@ const CSS = `
 .ss-music svg{width:24px;height:24px}
 .ss-music.ss-on svg .ss-wave{animation:ssWaveIcon 1.2s ease-in-out infinite;transform-origin:center}
 @keyframes ssWaveIcon{0%,100%{opacity:.5}50%{opacity:1}}
-.ss-wrap{--logoW:min(520px,80vw,38vh);--gap:clamp(12px,2.2vh,26px);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:clamp(14px,2.4vh,30px) 16px 40px;gap:var(--gap)}
+.ss-wrap{--logoW:min(520px,80vw,38vh);--gap:clamp(12px,2.2vh,26px);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;min-height:100vh;min-height:100svh;padding:clamp(14px,2.4vh,30px) 16px 40px;gap:var(--gap)}
 
 /* logo */
 .ss-logo{position:relative;width:var(--logoW);aspect-ratio:${LOGO_BOX.w}/${LOGO_BOX.h};user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -362,7 +376,7 @@ const CSS = `
 
 /* glass card + video */
 .ss-glass{position:relative;background:rgba(13,20,36,.42);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid rgba(255,255,255,.22);border-radius:28px;box-shadow:0 20px 60px rgba(10,25,60,.25)}
-.ss-feature{width:min(820px,54vw,calc((100vh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));width:min(820px,56vw,calc((100svh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));padding:clamp(10px,1.4vh,18px)}
+.ss-feature{width:min(820px,46vw,calc((100vh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));width:min(820px,46vw,calc((100svh - var(--logoW) * 0.5604 - 150px) * 1.7778 + 30px));padding:clamp(10px,1.4vh,18px)}
 .ss-feature-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:0 6px 10px}
 .ss-chip{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:#FFE14A;color:#3a2a00;padding:7px 11px;border-radius:999px}
 .ss-feature h2{margin:0;font:700 clamp(22px,3vw,32px)/1.1 Fredoka,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -371,10 +385,10 @@ const CSS = `
 .ss-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 
 /* action row */
-.ss-mainrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(10px,2vw,34px);width:min(1500px,98vw)}
+.ss-mainrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(10px,2vw,34px);width:min(1500px,98vw)}
 .ss-mainrow .ss-feature{justify-self:center}
 .ss-tplay{justify-self:end;position:relative;border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit}
-.ss-tplay-frame{--th:clamp(170px,min(26vh,19vw),320px);position:relative;display:block;height:var(--th);width:calc(var(--th) * 1.0625);overflow:hidden;filter:drop-shadow(0 10px 14px rgba(20,40,80,.28));transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.ss-tplay-frame{--th:clamp(255px,min(39vh,27vw),480px);position:relative;display:block;height:var(--th);width:calc(var(--th) * 1.0625);overflow:hidden;filter:drop-shadow(0 10px 14px rgba(20,40,80,.28));transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
 .ss-tplay-frame video{position:absolute;height:calc(var(--th) * 1.625);width:auto;left:calc(var(--th) * -0.125);top:calc(var(--th) * -0.625)}
 .ss-tplay-ring{position:absolute;left:calc(var(--th) * 0.2);top:calc(var(--th) * 0.328);width:calc(var(--th) * 0.15);height:calc(var(--th) * 0.15);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 3px rgba(255,214,60,.9),0 0 18px 6px rgba(255,190,0,.7);animation:ssRing 1.6s ease-in-out infinite;pointer-events:none}
 @keyframes ssRing{0%,100%{opacity:.35;transform:translate(-50%,-50%) scale(.9)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}}
@@ -407,7 +421,7 @@ const CSS = `
 @keyframes ssWave{0%,100%{rotate:-6deg}50%{rotate:6deg}}
 .ss-nbbtn{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font:600 17px/1 Fredoka,sans-serif}
 .ss-mainrow .ss-nbbtn{justify-self:start}
-.ss-nbbtn img{width:clamp(130px,17vh,220px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
+.ss-nbbtn img{width:clamp(180px,26vh,320px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
 .ss-nbbtn:hover img{transform:rotate(-9deg) translateY(-4px) scale(1.06);filter:drop-shadow(0 18px 22px rgba(10,25,60,.4))}
 .ss-nbbtn span{text-shadow:0 2px 8px rgba(0,0,0,.35)}
 .ss-nbbtn:focus,.ss-playwrap:focus{outline:none}
@@ -545,8 +559,9 @@ const CSS = `
  .ss-mainrow{grid-template-columns:1fr;justify-items:center;gap:22px}
  .ss-mainrow .ss-feature{order:1;width:94vw}
  .ss-mainrow .ss-nbbtn{order:2;justify-self:center}
+ .ss-nbbtn img{width:min(56vw,260px)}
  .ss-tplay{order:3;justify-self:center}
- .ss-tplay-frame{--th:min(62vw,300px)}
+ .ss-tplay-frame{--th:min(88vw,440px)}
  .ss-cloud{left:56%;top:6%;font-size:16px;padding:12px 16px}
  .ss-tplay{margin-top:26px}
  .ss-stage{perspective-origin:38% calc(61% + 186px)}
@@ -911,7 +926,7 @@ const AIR: Record<string, [number, number]> = {
     "hop-bunny": [1.42, 2.42], "hop-skip": [1.33, 2.67], "hop-star": [1.33, 2.83], "hop-twirl": [1.17, 2.83], "hop-scissor": [1.08, 2.33],
     "hop-onefoot": [1.2, 2.4], "hop-heelclick": [1.0, 2.5], "hop-tuck": [1.0, 2.17], "hop-ballet": [1.33, 2.92],
 }
-const CLIP_NAMES = ["drop", "idle", "thinking", "wave", "cheer", "oops", ...Array.from(new Set(HOP_FOR_SQUARE))]
+const CLIP_NAMES = ["idle", "thinking", "wave", "cheer", "oops", ...Array.from(new Set(HOP_FOR_SQUARE))]
 const LOOPING = new Set(["idle", "thinking", "finale", "wave"])
 type TennyAction = string // "hidden" | clip name | "finale"
 const clipOf = (a: TennyAction) => (a === "finale" ? "cheer" : a)
@@ -988,7 +1003,7 @@ function Board({ target, reached, onTap }: { target: number; reached: number; on
                         </text>
                         <rect className="ss-grainov" x={x} y={y} width={SQ} height={SQ} fill="url(#ss-grain)" style={{ mixBlendMode: "multiply", transitionDelay: `${0.25 + i * 0.1}s` }} pointerEvents="none" />
                         {/* bigger invisible tap area */}
-                        <rect x={x - 10} y={y - 10} width={SQ + 20} height={SQ + 20} fill="transparent" />
+                        <rect x={x - 22} y={y - 22} width={SQ + 44} height={SQ + 44} fill="transparent" />
                     </g>
                 )
             })}
@@ -1054,17 +1069,9 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                     io.disconnect()
                     setLanded(true)
                     setTimeout(() => setChalk(true), reduced ? 0 : 700)
-                    setTimeout(() => {
-                        setPhase("landing")
-                        act("drop")
-                    }, reduced ? 100 : 2100)
-                    // if the drop clip can't play, don't leave him stuck in the sky
-                    setTimeout(() => {
-                        if (phaseRef.current === "landing") {
-                            act("idle")
-                            setPhase("ready")
-                        }
-                    }, reduced ? 300 : 7000)
+                    // Tenny is already on the blacktop, waving, while the chalk draws
+                    act("wave")
+                    setPhase("ready")
                 }
             },
             { threshold: [0, 0.35, 0.6] }
@@ -1202,7 +1209,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                 track("game_complete", { round: round + 1 })
                 setPhase("finale")
                 act("finale")
-                setConfetti((c) => c + 1)
+                fireTympleConfetti()
                 sfx("ding-double", 0.8)
                 const next = (round + 1) % 4
                 localStorage.setItem(ROUND_KEY, String(next))
@@ -1348,7 +1355,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
                     </div>
                 </div>
             </div>
-            <TennyClips action={tAction} actionKey={tKey} onDone={onTennyDone} tappable={phase === "ready"} onTap={begin} />
+            <TennyClips action={tAction} actionKey={tKey} onDone={onTennyDone} tappable={phase === "ready" || phase === "solved"} onTap={() => (phase === "ready" ? begin() : hopTo(n))} />
 
             <button className="ss-gbtn ss-gback" onClick={goBack} aria-label="Back to the top">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -1421,7 +1428,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
 
             {phase === "solved" && (
                 <div className="ss-pill ss-glass" key={`pill-${n}`}>
-                    {n === 10 ? "Last one! Tap the glowing 10!" : `Yay! Tap the glowing ${n} to hop!`}
+                    {n === 10 ? "Last one! Tap the glowing 10 (or Tenny) to hop!" : `Yay! Tap the glowing ${n} (or Tenny) to hop!`}
                 </div>
             )}
 
