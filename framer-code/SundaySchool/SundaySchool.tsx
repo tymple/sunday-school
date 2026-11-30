@@ -6,7 +6,7 @@ import * as React from "react"
 import { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
 import { RenderTarget } from "framer"
-import MagicLogin from "../Auth/MagicLogin.tsx"
+import { SpecularButton } from "../Auth/MagicLogin.tsx"
 import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 
@@ -17,6 +17,7 @@ const GAME = `${WEEK}/game`
 const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"
 const YOUTUBE_ID = "MheHPCtmi7g" // placeholder video until the real release is up
 const LESSON_PDF = `${WEEK}/lesson/ten-commandments-lesson-placeholder.pdf`
+const SONG = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@dca2374/brand/music/sunday-school-song.mp3"
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
@@ -260,7 +261,22 @@ const CSS = `
 .ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
-.ss-login-hide-title > div > div:first-child{display:none !important}
+.ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,28px);padding:20px;font-family:Inter,system-ui,sans-serif}
+.ss-login-logo{width:min(380px,78vw);filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
+.ss-login-card{position:relative;width:min(360px,90vw);padding:28px 28px 26px;border-radius:26px;background:rgba(9,17,34,.66);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(6,18,44,.35);display:flex;flex-direction:column;gap:20px}
+.ss-login-card label{color:rgba(255,255,255,.92);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.ss-login-field{position:relative;display:flex;align-items:center}
+.ss-login-card input{width:100%;padding:10px 40px 10px 0;border:none;border-bottom:1.5px solid rgba(255,255,255,.55);font:500 18px/1.3 Inter,system-ui,sans-serif;font-style:italic;outline:none;background:transparent;color:#fff;box-sizing:border-box;transition:border-color .2s}
+.ss-login-card input::placeholder{color:rgba(255,255,255,.72);opacity:1}
+.ss-login-card input:focus{border-bottom-color:#D7F49A}
+.ss-login-card input:-webkit-autofill{-webkit-text-fill-color:#fff !important;-webkit-box-shadow:0 0 0 1000px transparent inset !important;transition:background-color 600000s 0s !important}
+.ss-login-msg{margin:0;padding:11px 14px;border-radius:14px;background:rgba(215,244,154,.14);color:#EAFBC6;font-size:15px;font-weight:600;display:flex;gap:10px;align-items:center}
+.ss-login-err{margin:0;color:#FFD0D0;font-size:14px}
+.ss-music{position:fixed;right:clamp(12px,2vw,22px);top:clamp(12px,2vw,22px);z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(13,20,36,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.2);transition:transform .2s}
+.ss-music:hover{transform:scale(1.08)}
+.ss-music svg{width:24px;height:24px}
+.ss-music.ss-on svg .ss-wave{animation:ssWaveIcon 1.2s ease-in-out infinite;transform-origin:center}
+@keyframes ssWaveIcon{0%,100%{opacity:.5}50%{opacity:1}}
 .ss-wrap{--logoW:min(520px,80vw,38vh);--gap:clamp(12px,2.2vh,26px);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:clamp(14px,2.4vh,30px) 16px 40px;gap:var(--gap)}
 
 /* logo */
@@ -1241,6 +1257,190 @@ export default function SundaySchool() {
     return <SundaySchoolPage />
 }
 
+function SundayLogin() {
+    const [email, setEmail] = useState("")
+    const [sending, setSending] = useState(false)
+    const [sent, setSent] = useState(false)
+    const [err, setErr] = useState("")
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    const send = async () => {
+        if (!valid || sending) return
+        const sb = (window as any).supabase
+        if (!sb?.auth) return setErr("Please try again in a moment.")
+        setSending(true)
+        setErr("")
+        const inApp = typeof navigator !== "undefined" && navigator.userAgent.includes("TympleMobile")
+        const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: inApp ? "tymple://auth/callback" : REDIRECT } })
+        setSending(false)
+        if (error) setErr(error.message)
+        else setSent(true)
+    }
+    return (
+        <div className="ss-login">
+            <img className="ss-login-logo" src={`${CDN}/brand/logo.png`} alt="Sunday School" />
+            <div className="ss-login-card">
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label htmlFor="ss-email">Email</label>
+                    <div className="ss-login-field">
+                        <input
+                            id="ss-email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && send()}
+                        />
+                        {valid && (
+                            <svg style={{ position: "absolute", right: 0 }} width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" stroke="#D7F49A" strokeWidth="1.8" />
+                                <path d="M7.5 12.5l3 3 6-6" stroke="#D7F49A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        )}
+                    </div>
+                </div>
+                <SpecularButton
+                    onClick={send}
+                    radius={14}
+                    lineColor="#ffffff"
+                    baseColor="#8a94a6"
+                    thickness={2.6}
+                    intensity={1.4}
+                    shineSize={14}
+                    glow={1.3}
+                    idleIntensity={0.5}
+                    tintOpacity={0}
+                    style={{ width: "100%", padding: "15px 14px", borderRadius: 14, border: "none", backgroundColor: "rgba(255,255,255,.06)", color: "white", fontSize: 18, fontWeight: 700, letterSpacing: "0.02em", cursor: "pointer", fontFamily: "Inter, sans-serif", fontStyle: "italic", boxShadow: "none", display: "block", lineHeight: "normal" }}
+                >
+                    {sending ? "Sending..." : "I need Sunday!"}
+                </SpecularButton>
+                {sent && (
+                    <p className="ss-login-msg" role="status">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D7F49A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                            <path d="M4 7l8 6 8-6" />
+                        </svg>
+                        Check your email to continue
+                    </p>
+                )}
+                {err && <p className="ss-login-err">{err}</p>}
+            </div>
+        </div>
+    )
+}
+
+// Background song: starts on its own when the browser allows it, otherwise on the first tap/click/key.
+// It goes quiet while the YouTube video plays and drops low during the game (so Big Mama is clear).
+function useMusic(active: boolean) {
+    const audioRef = useRef<HTMLAudioElement | null>(null)
+    const [on, setOn] = useState(true) // the child's choice (mute button)
+    const [playing, setPlaying] = useState(false)
+    const videoPlaying = useRef(false)
+    const inGame = useRef(false)
+    const onRef = useRef(on)
+    onRef.current = on
+    const fade = useRef(0)
+    const setTarget = useCallback(() => {
+        const a = audioRef.current
+        if (!a) return
+        const want = !onRef.current || videoPlaying.current ? 0 : inGame.current ? 0.08 : 0.45
+        cancelAnimationFrame(fade.current)
+        const start = a.volume, t0 = performance.now()
+        if (want > 0 && a.paused) a.play().then(() => setPlaying(true)).catch(() => {})
+        const step = (now: number) => {
+            const p = Math.min(1, (now - t0) / 600)
+            a.volume = Math.max(0, Math.min(1, start + (want - start) * p))
+            if (p < 1) fade.current = requestAnimationFrame(step)
+            else if (want === 0) a.pause()
+        }
+        fade.current = requestAnimationFrame(step)
+    }, [])
+    useEffect(() => {
+        if (!active) return
+        const a = new Audio(SONG)
+        a.loop = true
+        a.volume = 0.45
+        a.preload = "auto"
+        audioRef.current = a
+        const tryPlay = () => {
+            if (!onRef.current || videoPlaying.current) return
+            a.play().then(() => setPlaying(true)).catch(() => {})
+        }
+        tryPlay()
+        const kick = () => {
+            if (a.paused) tryPlay()
+        }
+        const evs = ["pointerdown", "keydown", "touchstart"]
+        evs.forEach((e) => window.addEventListener(e, kick, { passive: true }))
+        // YouTube player events (no overlay, just listening to the player's own messages)
+        const onMsg = (e: MessageEvent) => {
+            if (typeof e.origin !== "string" || !e.origin.includes("youtube.com")) return
+            let d: any = e.data
+            try {
+                if (typeof d === "string") d = JSON.parse(d)
+            } catch {
+                return
+            }
+            const st = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined
+            if (typeof st !== "number") return
+            const now = st === 1 || st === 3
+            if (now !== videoPlaying.current) {
+                videoPlaying.current = now
+                setTarget()
+            }
+        }
+        window.addEventListener("message", onMsg)
+        // duck under the game
+        let io: IntersectionObserver | null = null
+        const watch = setInterval(() => {
+            const g = document.querySelector(".ss-game")
+            if (!g || io) return
+            io = new IntersectionObserver((ents) => {
+                const v = ents.some((x) => x.isIntersecting && x.intersectionRatio > 0.5)
+                if (v !== inGame.current) {
+                    inGame.current = v
+                    setTarget()
+                }
+            }, { threshold: [0, 0.5, 1] })
+            io.observe(g)
+            clearInterval(watch)
+        }, 300)
+        return () => {
+            evs.forEach((e) => window.removeEventListener(e, kick))
+            window.removeEventListener("message", onMsg)
+            clearInterval(watch)
+            io?.disconnect()
+            a.pause()
+            audioRef.current = null
+        }
+    }, [active, setTarget])
+    const toggle = () => {
+        const next = !onRef.current
+        onRef.current = next
+        setOn(next)
+        setTarget()
+    }
+    return { on: on && playing, toggle }
+}
+
+function MusicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
+    return (
+        <button className={`ss-music ${on ? "ss-on" : ""}`} onClick={toggle} aria-label={on ? "Turn music off" : "Turn music on"} title={on ? "Music off" : "Music on"}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
+                {on ? (
+                    <>
+                        <path className="ss-wave" d="M16 8.5a5 5 0 0 1 0 7" />
+                        <path className="ss-wave" d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                    </>
+                ) : (
+                    <path d="M16.5 9.5l5 5m0-5l-5 5" />
+                )}
+            </svg>
+        </button>
+    )
+}
+
 function SundaySchoolPage() {
     useFonts()
     const session = useSession()
@@ -1250,6 +1450,7 @@ function SundaySchoolPage() {
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const nbBtn = useRef<HTMLButtonElement>(null)
     const inside = session === "in"
+    const music = useMusic(inside)
 
     const openNotebook = () => {
         setNbOrigin(nbBtn.current?.getBoundingClientRect() || null)
@@ -1269,14 +1470,11 @@ function SundaySchoolPage() {
                 </div>
             </Portal>
 
-            {session === "out" && (
-                <div className="ss-login-hide-title">
-                    <MagicLogin redirectUrl={REDIRECT} />
-                </div>
-            )}
+            {session === "out" && <SundayLogin />}
 
             {inside && (
                 <>
+                    <MusicButton on={music.on} toggle={music.toggle} />
                     <div className="ss-wrap">
                         <Logo />
 
@@ -1288,7 +1486,15 @@ function SundaySchoolPage() {
                             </div>
                             <div className="ss-video">
                                 <iframe
-                                    src={`https://www.youtube.com/embed/${YOUTUBE_ID}?rel=0&playsinline=1`}
+                                    src={`https://www.youtube.com/embed/${YOUTUBE_ID}?rel=0&playsinline=1&enablejsapi=1${typeof window !== "undefined" ? `&origin=${encodeURIComponent(window.location.origin)}` : ""}`}
+                                    onLoad={(e) => {
+                                        // ask the player to send its play/pause events (used to pause the music)
+                                        const w = (e.currentTarget as HTMLIFrameElement).contentWindow
+                                        const hello = () => w?.postMessage(JSON.stringify({ event: "listening", id: "ss-yt", channel: "widget" }), "*")
+                                        hello()
+                                        setTimeout(hello, 800)
+                                        setTimeout(() => w?.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"], id: "ss-yt", channel: "widget" }), "*"), 1000)
+                                    }}
                                     title="The Ten Commandments music video"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                     referrerPolicy="strict-origin-when-cross-origin"
