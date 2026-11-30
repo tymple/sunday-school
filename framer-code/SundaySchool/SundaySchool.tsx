@@ -143,6 +143,41 @@ type Manifest = { commandments: Commandment[]; wrongAnswer: Clip[] }
 const vo = (c?: Clip | null) => (c ? `${GAME}/vo/${c.file}` : "")
 const scene = (n: number, v: string, kind: string) => `${GAME}/scenes/c${String(n).padStart(2, "0")}_${v}_${kind}.webp`
 
+// ---------------------------------------------------------------- analytics
+// One row per thing that happens, read on tymple.com/admin > Macro Edits > Growth > Sunday School.
+// Fire-and-forget: a failed insert never affects the page.
+function sessionId() {
+    try {
+        let s = sessionStorage.getItem("ss-sid")
+        if (!s) {
+            s = Math.random().toString(36).slice(2) + Date.now().toString(36)
+            sessionStorage.setItem("ss-sid", s)
+        }
+        return s
+    } catch {
+        return "nostore-" + Math.random().toString(36).slice(2, 12)
+    }
+}
+function deviceKind() {
+    const w = window.innerWidth
+    const touch = (navigator.maxTouchPoints || 0) > 0
+    return w < 600 ? "phone" : touch && w < 1100 ? "tablet" : "desktop"
+}
+const tracked = new Set<string>()
+function track(event: string, detail: Record<string, any> = {}, once = false) {
+    try {
+        if (once) {
+            if (tracked.has(event)) return
+            tracked.add(event)
+        }
+        const sb = (window as any).supabase
+        if (!sb?.from) return
+        sb.from("sunday_events")
+            .insert({ session_id: sessionId(), event, detail, device: deviceKind() })
+            .then(() => {}, () => {})
+    } catch {}
+}
+
 // ---------------------------------------------------------------- shared helpers
 function useFonts() {
     useEffect(() => {
@@ -760,6 +795,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                 onClick={(e) => {
                                     // cross-origin files ignore the download attribute, so fetch it as a blob
                                     e.preventDefault()
+                                    track("lesson_download")
                                     fetch(LESSON_PDF)
                                         .then((r) => r.blob())
                                         .then((b) => {
@@ -986,6 +1022,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     }
 
     const begin = () => {
+        track("game_start", { round: round + 1 })
         voice.unlock()
         setN(1)
         setAt(0)
@@ -1017,6 +1054,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
 
     const pick = (k: "correct" | "wrong") => {
         if (!C || !manifest || rightPicked) return
+        track("answer", { n, v: V, correct: k === "correct" })
         voice.stop()
         setReading("")
         if (k === "wrong") {
@@ -1059,6 +1097,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         setTimeout(() => setAt(sq), reduced ? 0 : 230)
         setTimeout(() => {
             if (sq === 10) {
+                track("game_complete", { round: round + 1 })
                 setPhase("finale")
                 act("finale")
                 setConfetti((c) => c + 1)
@@ -1073,6 +1112,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     }
 
     const playAgain = (nextRound: boolean) => {
+        track("game_start", { round: (nextRound ? (round + 1) % 4 : round) + 1, again: true })
         voice.unlock()
         const r = nextRound ? (round + 1) % 4 : round
         setRound(r)
@@ -1320,7 +1360,10 @@ function SundayLogin() {
         const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: inApp ? "tymple://auth/callback" : REDIRECT } })
         setSending(false)
         if (error) setErr(error.message)
-        else setSent(true)
+        else {
+            track("login_request")
+            setSent(true)
+        }
     }
     return (
         <div className="ss-login">
@@ -1433,13 +1476,19 @@ function useMusic(active: boolean) {
             }
             const st = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined
             if (typeof st !== "number") return
-            if (st === 1 || st === 3) stopRef.current()
+            if (st === 1 || st === 3) {
+                track("video_play", {}, true)
+                stopRef.current()
+            }
         }
         window.addEventListener("message", onMsg)
         // clicking into the YouTube player moves focus into its frame
         const onBlur = () => setTimeout(() => {
             const el = document.activeElement
-            if (el && el.tagName === "IFRAME" && el.closest(".ss-video")) stopRef.current()
+            if (el && el.tagName === "IFRAME" && el.closest(".ss-video")) {
+                track("video_play", {}, true)
+                stopRef.current()
+            }
         }, 0)
         window.addEventListener("blur", onBlur)
         // duck under the game
@@ -1469,6 +1518,7 @@ function useMusic(active: boolean) {
     }, [active, setTarget])
     const toggle = () => {
         const next = !onRef.current
+        track("music_toggle", { on: next })
         onRef.current = next
         setOn(next)
         setTarget()
@@ -1522,9 +1572,13 @@ function SundaySchoolPage() {
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const nbBtn = useRef<HTMLButtonElement>(null)
     const inside = session === "in"
+    useEffect(() => {
+        if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
+    }, [session])
     const music = useMusic(inside)
 
     const openNotebook = () => {
+        track("notebook_open")
         setNbOrigin(nbBtn.current?.getBoundingClientRect() || null)
         setNbOpen(true)
     }
