@@ -264,7 +264,7 @@ const CSS = `
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
 .ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,28px);padding:20px;font-family:Inter,system-ui,sans-serif}
 .ss-login-logo{width:min(380px,78vw);filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
-.ss-login-card{position:relative;width:min(360px,90vw);padding:28px 28px 26px;border-radius:26px;background:rgba(9,17,34,.66);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(6,18,44,.35);display:flex;flex-direction:column;gap:20px}
+.ss-login-card{position:relative;box-sizing:border-box;width:min(380px,92vw);padding:28px 28px 26px;border-radius:26px;background:rgba(9,17,34,.66);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(6,18,44,.35);display:flex;flex-direction:column;gap:20px}
 .ss-login-card label{color:rgba(255,255,255,.92);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .ss-login-field{position:relative;display:flex;align-items:center}
 .ss-login-card input{width:100%;padding:10px 40px 10px 0;border:none;border-bottom:1.5px solid rgba(255,255,255,.55);font:500 18px/1.3 Inter,system-ui,sans-serif;font-style:italic;outline:none;background:transparent;color:#fff;box-sizing:border-box;transition:border-color .2s}
@@ -273,6 +273,15 @@ const CSS = `
 .ss-login-card input:-webkit-autofill{-webkit-text-fill-color:#fff !important;-webkit-box-shadow:0 0 0 1000px transparent inset !important;transition:background-color 600000s 0s !important}
 .ss-login-msg{margin:0;padding:11px 14px;border-radius:14px;background:rgba(215,244,154,.14);color:#EAFBC6;font-size:15px;font-weight:600;display:flex;gap:10px;align-items:center}
 .ss-login-err{margin:0;color:#FFD0D0;font-size:14px}
+@media (max-width:600px){
+ .ss-login{gap:22px;padding:16px}
+ .ss-login-logo{width:88vw}
+ .ss-login-card{width:92vw;padding:30px 24px 28px;gap:24px;border-radius:28px}
+ .ss-login-card label{font-size:15px}
+ .ss-login-card input{font-size:21px;padding:12px 40px 12px 0}
+ .ss-login-card .specular-button{font-size:22px !important;padding:20px 14px !important}
+ .ss-login-msg{font-size:17px}
+}
 .ss-music{position:fixed;right:clamp(12px,2vw,22px);top:clamp(12px,2vw,22px);z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(13,20,36,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.2);transition:transform .2s}
 .ss-music:hover{transform:scale(1.08)}
 .ss-music svg{width:24px;height:24px}
@@ -325,6 +334,8 @@ const CSS = `
 .ss-nbbtn img{width:clamp(84px,9vh,112px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
 .ss-nbbtn:hover img{transform:rotate(-9deg) translateY(-4px) scale(1.06);filter:drop-shadow(0 18px 22px rgba(10,25,60,.4))}
 .ss-nbbtn span{text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.ss-nbbtn:focus,.ss-playwrap:focus{outline:none}
+.ss-nbbtn:focus-visible,.ss-playwrap:focus-visible{outline:3px solid #FFE14A;outline-offset:6px;border-radius:12px}
 
 /* notebook overlay */
 .ss-nb-layer{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(10,20,45,.0);transition:background .35s;pointer-events:none}
@@ -338,13 +349,13 @@ const CSS = `
  background-image:linear-gradient(90deg,transparent 11%,#9fc8ef 11%,#9fc8ef 11.4%,transparent 11.4%),repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--line) - 1px),#b9d6ef calc(var(--line) - 1px),#b9d6ef var(--line));
  background-position:0 0,0 calc(var(--line) * 2.2)}
 .ss-page-l{border-radius:8px 2px 2px 8px;box-shadow:inset -14px 0 22px -12px rgba(0,0,0,.35)}
-.ss-page-r{border-radius:2px 8px 8px 2px;box-shadow:inset 14px 0 22px -12px rgba(0,0,0,.35);background:#ecebe3}
+.ss-page-r{border-radius:2px 8px 8px 2px;box-shadow:inset 14px 0 22px -12px rgba(0,0,0,.35)}
 .ss-cover{position:absolute;top:0;bottom:0;right:0;width:50%;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.45,.05,.25,1);z-index:5;pointer-events:none}
 .ss-cover.ss-flip{transform:rotateY(-178deg)}
 .ss-cover-f,.ss-cover-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden}
 .ss-cover-f img{width:100%;height:100%;object-fit:fill;display:block}
-.ss-cover-b{transform:rotateY(180deg);background:#fdfdf8}
-.ss-lesson-title{position:absolute;left:0;right:0;top:4%;text-align:center;font:400 clamp(28px,4.4vw,52px)/1 "Gochi Hand","Patrick Hand",cursive;color:#151515;pointer-events:none;z-index:3;transition:opacity .2s}
+.ss-cover-b{transform:rotateY(180deg);background:#161616}
+.ss-lesson-title{position:absolute;left:11%;right:0;text-align:center;font:400 32px/1 "Gochi Hand","Patrick Hand",cursive;color:#151515;pointer-events:none;z-index:3;transition:opacity .2s}
 .ss-dl{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%) rotate(-4deg);width:74%;aspect-ratio:1.45;display:flex;align-items:center;justify-content:center;text-decoration:none;z-index:4;transition:opacity .2s}
 .ss-dl svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ss-dl svg path{fill:none;stroke:#F4B400;stroke-width:5;stroke-linecap:round;transition:filter .3s,stroke .3s;stroke-dasharray:1;stroke-dashoffset:1;animation:ssCircle .9s .55s ease-out forwards}
@@ -353,7 +364,7 @@ const CSS = `
 .ss-dl:hover b,.ss-dl:focus-visible b{text-shadow:0 0 10px rgba(255,214,60,.95),0 0 26px rgba(255,196,0,.85),0 0 48px rgba(255,180,0,.6);transform:scale(1.04)}
 .ss-dl:hover svg path,.ss-dl:focus-visible svg path{stroke:#FFC81F;filter:drop-shadow(0 0 6px rgba(255,214,60,1)) drop-shadow(0 0 16px rgba(255,190,0,.9))}
 .ss-nb-x{position:absolute;top:-16px;right:-16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#222;font:700 20px/1 Fredoka,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:9}
-.ss-crumple-hint{position:absolute;bottom:3%;left:0;right:0;text-align:center;font:400 clamp(14px,1.6vw,19px)/1 "Patrick Hand",cursive;color:#6a7b8c;z-index:3;pointer-events:none}
+.ss-crumple-hint{position:absolute;left:11%;right:0;text-align:center;font:400 16px/1 "Patrick Hand",cursive;color:#6a7b8c;z-index:3;pointer-events:none}
 
 /* game */
 .ss-game{position:relative;z-index:1;width:100%;height:max(100vh,720px);height:max(100svh,720px);overflow:hidden;touch-action:manipulation}
@@ -615,7 +626,35 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
     const [size, setSize] = useState({ w: 0, h: 0 })
     const [visible, setVisible] = useState(false)
 
-    useEffect(() => setPaper(linedPaper(760, 1000)), [])
+    // paper image drawn at the page's exact shape so its ruled lines match the words placed on them
+    useEffect(() => {
+        if (size.w > 0) setPaper(linedPaper(Math.round(size.w * 2), Math.round(size.h * 2)))
+    }, [size.w, size.h])
+    // snap "Lesson" and the hint onto the ruled lines using the font's real baseline
+    const titleRef = useRef<HTMLDivElement>(null)
+    const hintRef = useRef<HTMLDivElement>(null)
+    const [nudge, setNudge] = useState({ t: 0, h: 0 })
+    useEffect(() => {
+        if (!opened || !size.h) return
+        let dead = false
+        const measure = () => {
+            const ln = size.h / 22
+            const base = (el: HTMLElement | null) => {
+                if (!el) return 0
+                const s = document.createElement("span")
+                s.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline"
+                el.appendChild(s)
+                const y = s.getBoundingClientRect().top - (el.parentElement as HTMLElement).getBoundingClientRect().top
+                s.remove()
+                return y
+            }
+            setNudge((n) => ({ t: n.t + (ln * 3.2 - base(titleRef.current)), h: n.h + (ln * 20.2 - base(hintRef.current)) }))
+        }
+        ;(document as any).fonts?.ready?.then(() => !dead && requestAnimationFrame(measure))
+        return () => {
+            dead = true
+        }
+    }, [opened, size.h])
     useEffect(() => {
         if (open) {
             setVisible(true)
@@ -662,7 +701,6 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
         from = `translate(${cx}px, ${cy}px) scale(.18)`
     }
     const shown = open
-    const closedShift = flip ? "translateX(0)" : "translateX(-25%)"
     const line = size.h / 22
     return (
         <Portal>
@@ -674,7 +712,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                 <div
                     ref={nbRef}
                     className="ss-nb"
-                    style={{ transform: shown ? closedShift : from, opacity: shown ? 1 : 0 }}
+                    style={{ transform: shown ? "none" : from, opacity: shown ? 1 : 0 }}
                 >
                     <div className={`ss-nb-spread ${opened ? "ss-spread-open" : ""}`} />
                     <div className="ss-nb-pages" style={{ ["--line" as any]: `${line || 20}px` }}>
@@ -700,17 +738,17 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                     alt="Lesson page"
                                     width={size.w}
                                     height={size.h}
-                                    sceneHeight={size.h}
+                                    sceneHeight={size.h + 48}
                                     imageFit="cover"
                                     releaseBehavior="restore"
                                     paperColor="#fdfdf8"
                                     draggable={false}
                                     shadow={false}
                                     onStateChange={(s) => setHeld(s === "holding" || s === "crumpled")}
-                                    style={{ position: "absolute", inset: 0, height: "100%" }}
+                                    style={{ position: "absolute", left: -24, top: -24, width: size.w + 48, height: size.h + 48 }}
                                 />
                             )}
-                            <div className="ss-lesson-title" style={{ opacity: held ? 0 : 1 }}>Lesson</div>
+                            <div ref={titleRef} className="ss-lesson-title" style={{ opacity: held ? 0 : 1, fontSize: line * 1.7, top: line * 3.2 - line * 1.7 * 0.84 + nudge.t }}>Lesson</div>
                             <a
                                 className="ss-dl"
                                 href={LESSON_PDF}
@@ -742,7 +780,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                 </svg>
                                 <b>Download<br />Lesson</b>
                             </a>
-                            <div className="ss-crumple-hint" style={{ opacity: held ? 0 : 1 }}>psst… press and hold the paper</div>
+                            <div ref={hintRef} className="ss-crumple-hint" style={{ opacity: held ? 0 : 1, fontSize: line * 0.82, top: line * 20.2 - line * 0.82 * 0.8 + nudge.h }}>psst… press and hold the paper</div>
                         </div>
                     </div>
                     <div className={`ss-cover ${flip ? "ss-flip" : ""}`} style={{ visibility: coverGone ? "hidden" : "visible" }}>
@@ -1349,6 +1387,7 @@ function useMusic(active: boolean) {
     const onRef = useRef(on)
     onRef.current = on
     const fade = useRef(0)
+    const stopRef = useRef<() => void>(() => {})
     const setTarget = useCallback(() => {
         const a = audioRef.current
         if (!a) return
@@ -1376,7 +1415,9 @@ function useMusic(active: boolean) {
             a.play().then(() => setPlaying(true)).catch(() => {})
         }
         tryPlay()
-        const kick = () => {
+        const kick = (e: Event) => {
+            const tg = e.target as HTMLElement | null
+            if (tg && tg.closest && tg.closest(".ss-playwrap, .ss-video, .ss-music")) return
             if (a.paused) tryPlay()
         }
         const evs = ["pointerdown", "keydown", "touchstart"]
@@ -1392,13 +1433,15 @@ function useMusic(active: boolean) {
             }
             const st = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined
             if (typeof st !== "number") return
-            const now = st === 1 || st === 3
-            if (now !== videoPlaying.current) {
-                videoPlaying.current = now
-                setTarget()
-            }
+            if (st === 1 || st === 3) stopRef.current()
         }
         window.addEventListener("message", onMsg)
+        // clicking into the YouTube player moves focus into its frame
+        const onBlur = () => setTimeout(() => {
+            const el = document.activeElement
+            if (el && el.tagName === "IFRAME" && el.closest(".ss-video")) stopRef.current()
+        }, 0)
+        window.addEventListener("blur", onBlur)
         // duck under the game
         let io: IntersectionObserver | null = null
         const watch = setInterval(() => {
@@ -1417,6 +1460,7 @@ function useMusic(active: boolean) {
         return () => {
             evs.forEach((e) => window.removeEventListener(e, kick))
             window.removeEventListener("message", onMsg)
+            window.removeEventListener("blur", onBlur)
             clearInterval(watch)
             io?.disconnect()
             a.pause()
@@ -1429,7 +1473,14 @@ function useMusic(active: boolean) {
         setOn(next)
         setTarget()
     }
-    return { on: on && playing, toggle }
+    const stop = useCallback(() => {
+        if (!onRef.current) return
+        onRef.current = false
+        setOn(false)
+        setTarget()
+    }, [setTarget])
+    stopRef.current = stop
+    return { on: on && playing, toggle, stop }
 }
 
 function MusicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
@@ -1529,6 +1580,7 @@ function SundaySchoolPage() {
                                 className="ss-playwrap"
                                 aria-label="Play Hop to It, Tenny!"
                                 onClick={() => {
+                                    music.stop()
                                     voice.unlock()
                                     setStartSignal((s) => s + 1)
                                 }}
