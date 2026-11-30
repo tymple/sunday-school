@@ -1663,7 +1663,6 @@ function SundaySchoolPage() {
                         </section>
                             <button ref={nbBtn} className="ss-nbbtn" onClick={openNotebook} aria-label="Open the lesson notebook">
                                 <img src={`${WEEK}/art/notebook-cover.webp`} alt="" />
-                                <span>Lesson Plan</span>
                             </button>
                         </div>
                     </div>
