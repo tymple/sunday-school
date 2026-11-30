@@ -18,6 +18,7 @@ const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-co
 const YOUTUBE_ID = "MheHPCtmi7g" // placeholder video until the real release is up
 const LESSON_PDF = `${WEEK}/lesson/ten-commandments-lesson-placeholder.pdf`
 const SONG = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@dca2374/brand/music/sunday-school-song.mp3"
+const TENNY_WAVE = `https://cdn.jsdelivr.net/gh/tymple/sunday-school@807c76d/ten-commandments/game/tenny/tenny-wave`
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
@@ -303,12 +304,21 @@ const CSS = `
 
 /* action row */
 .ss-actions{display:flex;gap:clamp(18px,4vw,56px);align-items:center;justify-content:center;flex-wrap:wrap;width:min(980px,94vw)}
-.ss-play{position:relative;border:0;padding:18px 32px 18px 104px;border-radius:999px;background:linear-gradient(180deg,#FFE658 0%,#FFC21A 100%);color:#4a2600;
- font:700 clamp(20px,2.4vw,28px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #D98A00,0 18px 30px rgba(120,70,0,.35);transform:translateY(0);transition:transform .15s,box-shadow .15s;animation:ssBob 2.6s ease-in-out infinite}
-.ss-play:hover{transform:translateY(-3px) rotate(-1.5deg)}
-.ss-play:active{transform:translateY(6px);box-shadow:0 2px 0 #D98A00,0 8px 16px rgba(120,70,0,.3)}
-.ss-play small{display:block;font:600 14px/1.2 Fredoka,sans-serif;opacity:.75;margin-top:6px;letter-spacing:.02em}
-.ss-play img{position:absolute;left:14px;bottom:-6px;height:118%;transform-origin:50% 100%;animation:ssWave 2.6s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.ss-playwrap{position:relative;display:flex;align-items:flex-end;gap:0;border:0;background:none;padding:0;font:inherit;color:inherit}
+.ss-playwrap video,.ss-playwrap .ss-tposter{height:clamp(120px,16vh,168px);width:auto;display:block;margin-right:-26px;position:relative;z-index:2;filter:drop-shadow(0 8px 10px rgba(20,40,80,.25));pointer-events:none}
+.ss-play{position:relative;display:flex;align-items:center;gap:16px;padding:0 14px 0 46px;height:clamp(74px,9vh,88px);border-radius:999px;margin-bottom:10px;
+ background:linear-gradient(180deg,#FFF07A 0%,#FFD21C 48%,#FFB800 100%);color:#5a2d00;
+ box-shadow:inset 0 3px 0 rgba(255,255,255,.75),inset 0 -5px 0 rgba(214,120,0,.35),0 8px 0 #D98A00,0 18px 30px rgba(120,70,0,.32);
+ transition:transform .18s cubic-bezier(.2,1.6,.4,1),box-shadow .15s;overflow:hidden;isolation:isolate}
+.ss-play::before{content:"";position:absolute;left:-40%;top:0;bottom:0;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-18deg);animation:ssSheen 3.8s ease-in-out infinite;z-index:-1}
+.ss-play b{font:700 clamp(36px,4.6vh,46px)/1 Fredoka,sans-serif;letter-spacing:.12em;text-shadow:0 2px 0 rgba(255,255,255,.6)}
+.ss-play i{flex:none;width:clamp(52px,6.4vh,62px);height:clamp(52px,6.4vh,62px);border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#7CF08A,#2FBF4A);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 4px 0 #1E8A33}
+.ss-play i svg{width:42%;height:42%;margin-left:8%}
+.ss-playwrap:hover .ss-play{transform:translateY(-3px) scale(1.04)}
+.ss-playwrap:hover .ss-play i{animation:ssPulse .9s ease-in-out infinite}
+.ss-playwrap:active .ss-play{transform:translateY(6px);box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 2px 0 #D98A00,0 8px 16px rgba(120,70,0,.3)}
+@keyframes ssSheen{0%,55%{left:-40%}85%,100%{left:120%}}
+@keyframes ssPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 @keyframes ssBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @keyframes ssWave{0%,100%{rotate:-6deg}50%{rotate:6deg}}
 .ss-nbbtn{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font:600 17px/1 Fredoka,sans-serif}
@@ -454,12 +464,11 @@ const CSS = `
  .ss-situ{grid-column:1 / -1}
  .ss-situ .ss-pic{max-width:420px;width:100%;margin:0 auto}
  .ss-or{display:none}
- .ss-play{padding:18px 26px 18px 92px}
  .ss-panel{max-height:calc(76% - 18vh)}
  .ss-anchor,.ss-tenny{top:80%}
 }
 @media (prefers-reduced-motion: reduce){
- .ss-play,.ss-play img,.ss-t-idle .ss-tenny-body,.ss-startbtn{animation:none}
+ .ss-play::before,.ss-t-idle .ss-tenny-body,.ss-startbtn{animation:none}
 }
 `
 
@@ -1441,6 +1450,18 @@ function MusicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
     )
 }
 
+// Tenny waving (green-screen clip keyed to a see-through loop). Safari plays the HEVC file, others the WebM.
+function TennyLoop() {
+    const reduced = useReducedMotion()
+    if (reduced) return <img className="ss-tposter" src={`${TENNY_WAVE}-poster.webp`} alt="" />
+    return (
+        <video autoPlay muted loop playsInline poster={`${TENNY_WAVE}-poster.webp`} aria-hidden="true">
+            <source src={`${TENNY_WAVE}.mov`} type='video/quicktime; codecs="hvc1"' />
+            <source src={`${TENNY_WAVE}.webm`} type="video/webm" />
+        </video>
+    )
+}
+
 function SundaySchoolPage() {
     useFonts()
     const session = useSession()
@@ -1505,15 +1526,20 @@ function SundaySchoolPage() {
 
                         <div className="ss-actions">
                             <button
-                                className="ss-play"
+                                className="ss-playwrap"
+                                aria-label="Play Hop to It, Tenny!"
                                 onClick={() => {
                                     voice.unlock()
                                     setStartSignal((s) => s + 1)
                                 }}
                             >
-                                <img src={`${WEEK}/art/stickers/sticker-tenny.webp`} alt="" />
-                                Play Hop to It, Tenny!
-                                <small>Help Tenny hop to 10</small>
+                                <TennyLoop />
+                                <span className="ss-play">
+                                    <b>PLAY</b>
+                                    <i aria-hidden="true">
+                                        <svg viewBox="0 0 24 24"><path d="M6 3.5v17l15-8.5z" fill="#fff" stroke="#fff" strokeWidth="2" strokeLinejoin="round" /></svg>
+                                    </i>
+                                </span>
                             </button>
                             <button
                                 ref={nbBtn}
