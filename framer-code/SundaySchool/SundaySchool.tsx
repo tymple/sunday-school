@@ -14,6 +14,7 @@ import PaperCrumple from "./PaperCrumple.tsx"
 const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@7ec5e28"
 const WEEK = `${CDN}/ten-commandments`
 const GAME = `${WEEK}/game`
+const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"
 const YOUTUBE_ID = "MheHPCtmi7g" // placeholder video until the real release is up
 const LESSON_PDF = `${WEEK}/lesson/ten-commandments-lesson-placeholder.pdf`
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
@@ -40,17 +41,86 @@ const LOGO_CARDS = [
 const SQ = 100
 const BOARD: { n: number; x: number; y: number; color: string }[] = [
     { n: 1, x: 0, y: 0, color: "#2DBE4E" },
-    { n: 2, x: -52, y: -104, color: "#1E9BE9" },
-    { n: 3, x: 52, y: -104, color: "#F2463C" },
-    { n: 4, x: 0, y: -208, color: "#F05BB5" },
-    { n: 5, x: -52, y: -312, color: "#F7B500" },
-    { n: 6, x: 52, y: -312, color: "#8E44C8" },
-    { n: 7, x: 0, y: -416, color: "#35B94A" },
-    { n: 8, x: -52, y: -520, color: "#E9433A" },
-    { n: 9, x: 52, y: -520, color: "#1E9BE9" },
-    { n: 10, x: 0, y: -624, color: "#F6B81B" },
+    { n: 2, x: -50, y: -100, color: "#1E9BE9" },
+    { n: 3, x: 50, y: -100, color: "#F2463C" },
+    { n: 4, x: 0, y: -200, color: "#F05BB5" },
+    { n: 5, x: -50, y: -300, color: "#F7B500" },
+    { n: 6, x: 50, y: -300, color: "#8E44C8" },
+    { n: 7, x: 0, y: -400, color: "#35B94A" },
+    { n: 8, x: -50, y: -500, color: "#E9433A" },
+    { n: 9, x: 50, y: -500, color: "#1E9BE9" },
+    { n: 10, x: 0, y: -600, color: "#F6B81B" },
 ]
-const START = { x: -70, y: 140 }
+const START = { x: -140, y: 20 }
+// Camera for the ground and board (CSS 3D for the board, a canvas painted with the same math for the ground)
+const CAM_D = 400 // perspective in px
+const CAM_TILT = (65 * Math.PI) / 180
+const BOARD_TURN = (22 * Math.PI) / 180
+const TEX_WORLD = 240 // ground px covered by one 512px asphalt tile
+const ease = (() => {
+    // cubic-bezier(.5,0,.2,1)
+    const x1 = 0.5, y1 = 0, x2 = 0.2, y2 = 1
+    const bz = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3
+    return (x: number) => {
+        let lo = 0, hi = 1
+        for (let i = 0; i < 24; i++) {
+            const m = (lo + hi) / 2
+            if (bz(m, x1, x2) < x) lo = m
+            else hi = m
+        }
+        return bz((lo + hi) / 2, y1, y2)
+    }
+})()
+type Cam = { z: number; sx: number; sy: number }
+const planeCss = (c: Cam) => `scale3d(${c.z}, ${c.z}, ${c.z}) rotateX(65deg) rotateZ(22deg) translate(${-c.sx}px, ${-c.sy}px)`
+
+// Paints the asphalt in perspective, one screen row at a time (rows of a flat floor are horizontal lines).
+function paintGround(cv: HTMLCanvasElement, img: HTMLImageElement | null, cam: Cam, ox: number, oy: number, ay: number) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const W = cv.clientWidth, H = cv.clientHeight
+    if (!W || !H) return
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+        cv.width = Math.round(W * dpr)
+        cv.height = Math.round(H * dpr)
+    }
+    const g = cv.getContext("2d")!
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, cv.width, cv.height)
+    const d = CAM_D, sn = Math.sin(CAM_TILT), cs = Math.cos(CAM_TILT), z = cam.z
+    const horizon = oy - (d * cs) / sn
+    // texture slides with the camera (board moves by -spot in its 22deg-turned frame)
+    const gx = -(cam.sx * Math.cos(BOARD_TURN) - cam.sy * Math.sin(BOARD_TURN))
+    const gy = -(cam.sx * Math.sin(BOARD_TURN) + cam.sy * Math.cos(BOARD_TURN))
+    const rho = 512 / TEX_WORLD
+    const pat = img && img.complete && img.naturalWidth ? g.createPattern(img, "repeat") : null
+    g.fillStyle = "#4a4a4c"
+    const top = Math.max(0, Math.floor(horizon * dpr))
+    g.fillRect(0, top, cv.width, cv.height - top)
+    if (pat) {
+        for (let py = top; py < cv.height; py++) {
+            const y = (py + 0.5) / dpr
+            const dyo = y - oy
+            const den = z * (dyo * sn + d * cs)
+            if (den <= 0) continue
+            const v = (d * (dyo - (ay - oy))) / den // ground depth for this row (negative = far)
+            if (v < -60000) continue
+            const k = d / (d - z * v * sn)
+            const a = (k * z) / rho
+            const m = new DOMMatrix([a * dpr, 0, 0, dpr, (ox + k * z * gx) * dpr, (y - (v - gy) * rho) * dpr])
+            pat.setTransform(m)
+            g.fillStyle = pat
+            g.fillRect(0, py, cv.width, 1)
+        }
+    }
+    // haze along the horizon, like the reference photo
+    const hz = horizon * dpr
+    const grd = g.createLinearGradient(0, hz, 0, hz + 70 * dpr)
+    grd.addColorStop(0, "rgba(198,212,226,1)")
+    grd.addColorStop(0.12, "rgba(160,172,186,.6)")
+    grd.addColorStop(1, "rgba(74,74,76,0)")
+    g.fillStyle = grd
+    g.fillRect(0, hz, cv.width, 70 * dpr)
+}
 
 // ---------------------------------------------------------------- types
 type Clip = { file: string; text: string; seconds: number }
@@ -191,10 +261,10 @@ const CSS = `
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
 .ss-login-hide-title > div > div:first-child{display:none !important}
-.ss-wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:clamp(22px,4vw,48px) 16px 40px;gap:clamp(22px,3.4vw,40px)}
+.ss-wrap{--logoW:min(520px,80vw,38vh);--gap:clamp(12px,2.2vh,26px);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:clamp(14px,2.4vh,30px) 16px 40px;gap:var(--gap)}
 
 /* logo */
-.ss-logo{position:relative;width:min(760px,90vw);aspect-ratio:${LOGO_BOX.w}/${LOGO_BOX.h};user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.ss-logo{position:relative;width:var(--logoW);aspect-ratio:${LOGO_BOX.w}/${LOGO_BOX.h};user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .ss-logo img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none}
 .ss-sunday{filter:drop-shadow(0 6px 14px rgba(20,40,90,.28));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
 .ss-card{position:absolute;transform-origin:50% 100%;will-change:transform}
@@ -207,8 +277,8 @@ const CSS = `
 
 /* glass card + video */
 .ss-glass{position:relative;background:rgba(13,20,36,.42);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid rgba(255,255,255,.22);border-radius:28px;box-shadow:0 20px 60px rgba(10,25,60,.25)}
-.ss-feature{width:min(980px,94vw);padding:clamp(14px,2vw,22px)}
-.ss-feature-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:2px 6px 14px}
+.ss-feature{width:min(980px,94vw,calc((100vh - var(--logoW) * 0.5604 - 330px) * 1.7778 + 40px));width:min(980px,94vw,calc((100svh - var(--logoW) * 0.5604 - 330px) * 1.7778 + 40px));padding:clamp(10px,1.4vh,18px)}
+.ss-feature-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:0 6px 10px}
 .ss-chip{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:#FFE14A;color:#3a2a00;padding:7px 11px;border-radius:999px}
 .ss-feature h2{margin:0;font:700 clamp(22px,3vw,32px)/1.1 Fredoka,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.25)}
 .ss-feature-sub{font:500 15px/1.2 Fredoka,sans-serif;opacity:.8}
@@ -217,8 +287,8 @@ const CSS = `
 
 /* action row */
 .ss-actions{display:flex;gap:clamp(18px,4vw,56px);align-items:center;justify-content:center;flex-wrap:wrap;width:min(980px,94vw)}
-.ss-play{position:relative;border:0;padding:22px 36px 22px 112px;border-radius:999px;background:linear-gradient(180deg,#FFE658 0%,#FFC21A 100%);color:#4a2600;
- font:700 clamp(22px,2.6vw,30px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #D98A00,0 18px 30px rgba(120,70,0,.35);transform:translateY(0);transition:transform .15s,box-shadow .15s;animation:ssBob 2.6s ease-in-out infinite}
+.ss-play{position:relative;border:0;padding:18px 32px 18px 104px;border-radius:999px;background:linear-gradient(180deg,#FFE658 0%,#FFC21A 100%);color:#4a2600;
+ font:700 clamp(20px,2.4vw,28px)/1 Fredoka,sans-serif;box-shadow:0 8px 0 #D98A00,0 18px 30px rgba(120,70,0,.35);transform:translateY(0);transition:transform .15s,box-shadow .15s;animation:ssBob 2.6s ease-in-out infinite}
 .ss-play:hover{transform:translateY(-3px) rotate(-1.5deg)}
 .ss-play:active{transform:translateY(6px);box-shadow:0 2px 0 #D98A00,0 8px 16px rgba(120,70,0,.3)}
 .ss-play small{display:block;font:600 14px/1.2 Fredoka,sans-serif;opacity:.75;margin-top:6px;letter-spacing:.02em}
@@ -226,15 +296,17 @@ const CSS = `
 @keyframes ssBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @keyframes ssWave{0%,100%{rotate:-6deg}50%{rotate:6deg}}
 .ss-nbbtn{position:relative;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font:600 17px/1 Fredoka,sans-serif}
-.ss-nbbtn img{width:clamp(120px,13vw,150px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .3s cubic-bezier(.2,1.5,.4,1)}
-.ss-nbbtn:hover img{transform:rotate(-4deg) scale(1.05)}
+.ss-nbbtn img{width:clamp(84px,9vh,112px);display:block;filter:drop-shadow(0 12px 18px rgba(10,25,60,.35));transition:transform .35s cubic-bezier(.2,1.6,.4,1),filter .35s}
+.ss-nbbtn:hover img{transform:rotate(-9deg) translateY(-4px) scale(1.06);filter:drop-shadow(0 18px 22px rgba(10,25,60,.4))}
 .ss-nbbtn span{text-shadow:0 2px 8px rgba(0,0,0,.35)}
 
 /* notebook overlay */
 .ss-nb-layer{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(10,20,45,.0);transition:background .35s;pointer-events:none}
 .ss-nb-layer.ss-open{background:rgba(10,20,45,.45);pointer-events:auto}
 .ss-nb{position:relative;width:min(1040px,94vw);aspect-ratio:1536/1024;transition:transform .55s cubic-bezier(.2,1.2,.35,1),opacity .3s;perspective:2200px}
-.ss-nb-spread{position:absolute;inset:0;border-radius:14px;background:#161616;box-shadow:0 30px 80px rgba(0,0,0,.45);padding:1.6% 1.4%}
+.ss-nb-spread{position:absolute;inset:0;border-radius:14px;background:#161616;box-shadow:0 30px 80px rgba(0,0,0,.45);clip-path:inset(0 0 0 50% round 14px)}
+.ss-nb-spread.ss-spread-open{clip-path:inset(0 0 0 0 round 14px)}
+.ss-cover-b .ss-cover-page{position:absolute;flex:none;left:3.2%;right:0;top:1.8%;bottom:1.8%;border-radius:8px 2px 2px 8px;box-shadow:inset -14px 0 22px -12px rgba(0,0,0,.35)}
 .ss-nb-pages{position:absolute;inset:1.8% 1.6%;display:flex;gap:0}
 .ss-page{position:relative;flex:1;background:#fdfdf8;overflow:hidden;
  background-image:linear-gradient(90deg,transparent 11%,#9fc8ef 11%,#9fc8ef 11.4%,transparent 11.4%),repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--line) - 1px),#b9d6ef calc(var(--line) - 1px),#b9d6ef var(--line));
@@ -259,22 +331,25 @@ const CSS = `
 
 /* game */
 .ss-game{position:relative;z-index:1;width:100%;height:max(100vh,720px);height:max(100svh,720px);overflow:hidden;touch-action:manipulation}
-.ss-ground{position:absolute;left:0;right:0;bottom:0;top:22%;transform:translateY(105%);transition:transform 1.1s cubic-bezier(.2,.9,.25,1);
+.ss-ground{display:none;position:absolute;left:0;right:0;bottom:0;top:22%;
  background-color:#3b3b3e;
  background-image:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.08),transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23m)' opacity='.35'/%3E%3C/svg%3E");
  box-shadow:0 -18px 40px 6px rgba(70,90,120,.35)}
 .ss-ground::before{content:"";position:absolute;left:0;right:0;top:-2px;height:22px;background:linear-gradient(180deg,rgba(160,190,220,.55),rgba(59,59,62,0));filter:blur(3px)}
-.ss-game.ss-land .ss-ground{transform:none}
-.ss-stage{position:absolute;inset:0;perspective:1000px;perspective-origin:50% 12%}
-.ss-anchor{position:absolute;left:50%;top:76%;width:0;height:0;transform-style:preserve-3d}
-.ss-plane{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.5,0,.2,1)}
+.ss-game.ss-land .ss-stage{position:absolute;inset:0;perspective:400px;perspective-origin:50% calc(45% + 186px);overflow:hidden}
+.ss-anchor{position:absolute;left:50%;top:74%;width:0;height:0;transform-style:preserve-3d}
+.ss-plane{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.ss-groundcv{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1s}
+.ss-game.ss-land .ss-groundcv{opacity:1}
 .ss-board{position:absolute;overflow:visible}
-.ss-board .ss-out{fill:none;stroke:#fbfbf4;stroke-width:6;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.95}
+.ss-board .ss-out{fill:none;stroke:#f2f2ee;stroke-width:7;stroke-linejoin:miter;stroke-dasharray:1;stroke-dashoffset:1}
 .ss-game.ss-chalk .ss-board .ss-out{animation:ssDraw .5s ease-out forwards}
 .ss-board .ss-fill{opacity:0;transition:opacity .4s}
-.ss-game.ss-chalk .ss-board .ss-fill{opacity:.9}
-.ss-board .ss-num{opacity:0;font:700 62px/1 Fredoka,sans-serif;fill:#fbfbf4;transform-box:fill-box;transform-origin:center;transition:opacity .35s, transform .45s cubic-bezier(.2,1.6,.4,1);transform:scale(.4)}
-.ss-game.ss-chalk .ss-board .ss-num{opacity:.96;transform:none}
+.ss-game.ss-chalk .ss-board .ss-fill{opacity:1}
+.ss-board .ss-grainov{opacity:0;transition:opacity .4s}
+.ss-game.ss-chalk .ss-board .ss-grainov{opacity:.28}
+.ss-board .ss-num{opacity:0;font:700 56px/1 Fredoka,"Arial Rounded MT Bold",sans-serif;fill:#ffffff;transform-box:fill-box;transform-origin:center;transition:opacity .35s, transform .45s cubic-bezier(.2,1.6,.4,1);transform:scale(.4)}
+.ss-game.ss-chalk .ss-board .ss-num{opacity:1;transform:none}
 @keyframes ssDraw{to{stroke-dashoffset:0}}
 .ss-sqhit{cursor:inherit}
 .ss-glow{opacity:0;fill:none;stroke:#fffbd0;stroke-width:16;filter:url(#ss-blur)}
@@ -284,7 +359,7 @@ const CSS = `
 @keyframes ssFillGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
 .ss-done .ss-fill{filter:saturate(1.15) brightness(1.08)}
 
-.ss-tenny{position:absolute;left:50%;top:76%;width:clamp(120px,17vh,190px);aspect-ratio:381/623;transform:translate(-50%,-94%);z-index:4;pointer-events:none}
+.ss-tenny{position:absolute;left:50%;top:74%;width:clamp(120px,17vh,190px);aspect-ratio:381/623;transform:translate(-50%,-94%);z-index:4;pointer-events:none}
 .ss-tenny-shadow{position:absolute;left:50%;bottom:-5%;width:70%;height:9%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);filter:blur(2px)}
 .ss-tenny-body{position:absolute;inset:0;transform-origin:50% 100%}
 .ss-tenny-body img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
@@ -369,7 +444,6 @@ const CSS = `
 }
 @media (prefers-reduced-motion: reduce){
  .ss-play,.ss-play img,.ss-t-idle .ss-tenny-body,.ss-startbtn{animation:none}
- .ss-plane{transition-duration:.01s}
 }
 `
 
@@ -499,30 +573,39 @@ function linedPaper(w: number, h: number) {
     return c.toDataURL("image/jpeg", 0.92)
 }
 
+const STICKERS = [
+    { src: "sticker-10.webp", w: 0.4, x: -0.21, y: -0.32, rot: -3, peel: 135, finish: "gloss" },
+    { src: "sticker-tenny.webp", w: 0.49, x: 0.18, y: -0.03, rot: 4, peel: 200, finish: "matte" },
+    { src: "sticker-commandments.webp", w: 0.83, x: 0.01, y: 0.39, rot: -3, peel: 45, finish: "holo" },
+] as const
+
 function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => void; origin: DOMRect | null }) {
     const nbRef = useRef<HTMLDivElement>(null)
     const leftRef = useRef<HTMLDivElement>(null)
     const [flip, setFlip] = useState(false)
     const [opened, setOpened] = useState(false)
+    const [coverGone, setCoverGone] = useState(false)
     const [paper, setPaper] = useState("")
     const [held, setHeld] = useState(false)
     const [size, setSize] = useState({ w: 0, h: 0 })
     const [visible, setVisible] = useState(false)
-    const leaveTimer = useRef<any>(0)
 
     useEffect(() => setPaper(linedPaper(760, 1000)), [])
     useEffect(() => {
         if (open) {
             setVisible(true)
             const t1 = setTimeout(() => setFlip(true), 420)
-            const t2 = setTimeout(() => setOpened(true), 1250)
+            const t2 = setTimeout(() => setOpened(true), 1300)
+            const t3 = setTimeout(() => setCoverGone(true), 1650)
             return () => {
                 clearTimeout(t1)
                 clearTimeout(t2)
+                clearTimeout(t3)
             }
         }
         setFlip(false)
         setOpened(false)
+        setCoverGone(false)
         const t = setTimeout(() => setVisible(false), 450)
         return () => clearTimeout(t)
     }, [open])
@@ -566,23 +649,24 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                 <div
                     ref={nbRef}
                     className="ss-nb"
-                    onPointerEnter={() => clearTimeout(leaveTimer.current)}
-                    onPointerLeave={(e) => {
-                        if (e.pointerType !== "mouse") return
-                        leaveTimer.current = setTimeout(onClose, 900)
-                    }}
                     style={{ transform: shown ? closedShift : from, opacity: shown ? 1 : 0 }}
                 >
-                    <div className="ss-nb-spread" style={{ opacity: flip ? 1 : 0, transition: "opacity .3s" }} />
+                    <div className={`ss-nb-spread ${opened ? "ss-spread-open" : ""}`} />
                     <div className="ss-nb-pages" style={{ ["--line" as any]: `${line || 20}px` }}>
-                        <div ref={setLeft} className="ss-page ss-page-l" style={{ opacity: flip ? 1 : 0, transition: "opacity .2s .45s" }}>
-                            {opened && size.w > 0 && (
-                                <>
-                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-10.webp`} width={size.w * 0.42} rotate={-4} peelDirection={135} initialPosition={{ x: -size.w * 0.2, y: -size.h * 0.35 }} finish="gloss" />
-                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-tenny.webp`} width={size.w * 0.5} rotate={2} peelDirection={200} initialPosition={{ x: size.w * 0.02, y: size.h * 0.0 }} finish="matte" />
-                                    <StickerPeel imageSrc={`${WEEK}/art/stickers/sticker-commandments.webp`} width={size.w * 0.86} rotate={-2} peelDirection={45} initialPosition={{ x: 0, y: size.h * 0.37 }} finish="holo" />
-                                </>
-                            )}
+                        <div ref={setLeft} className="ss-page ss-page-l" style={{ opacity: opened ? 1 : 0 }}>
+                            {opened && size.w > 0 &&
+                                STICKERS.map((s) => (
+                                    <StickerPeel
+                                        key={s.src}
+                                        imageSrc={`${WEEK}/art/stickers/${s.src}`}
+                                        width={size.w * s.w}
+                                        rotate={s.rot}
+                                        peelDirection={s.peel}
+                                        initialPosition={{ x: size.w * s.x, y: size.h * s.y }}
+                                        finish={s.finish as any}
+                                        intro={false}
+                                    />
+                                ))}
                         </div>
                         <div className="ss-page ss-page-r" style={{ ["--line" as any]: `${line || 20}px` }}>
                             {paper && size.w > 0 && (
@@ -636,11 +720,23 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                             <div className="ss-crumple-hint" style={{ opacity: held ? 0 : 1 }}>psst… press and hold the paper</div>
                         </div>
                     </div>
-                    <div className={`ss-cover ${flip ? "ss-flip" : ""}`} style={{ visibility: opened ? "hidden" : "visible" }}>
+                    <div className={`ss-cover ${flip ? "ss-flip" : ""}`} style={{ visibility: coverGone ? "hidden" : "visible" }}>
                         <div className="ss-cover-f">
                             <img src={`${WEEK}/art/notebook-cover.webp`} alt="" />
                         </div>
-                        <div className="ss-cover-b" />
+                        <div className="ss-cover-b">
+                            <div className="ss-page ss-cover-page" style={{ ["--line" as any]: `${line || 20}px` }}>
+                                {size.w > 0 &&
+                                    STICKERS.map((s) => (
+                                        <img
+                                            key={s.src}
+                                            src={`${WEEK}/art/stickers/${s.src}`}
+                                            alt=""
+                                            style={{ position: "absolute", left: size.w * (0.5 + s.x), top: size.h * (0.5 + s.y), width: size.w * s.w, transform: `translate(-50%,-50%) rotate(${s.rot}deg)`, filter: "drop-shadow(0 3px 4px rgba(0,0,0,.22))" }}
+                                        />
+                                    ))}
+                            </div>
+                        </div>
                     </div>
                     {opened && (
                         <button className="ss-nb-x" onClick={onClose} aria-label="Close notebook">
@@ -670,20 +766,19 @@ function Tenny({ action, actionKey }: { action: TennyAction; actionKey: number }
 
 // ---------------------------------------------------------------- hopscotch board
 function Board({ target, reached, onTap }: { target: number; reached: number; onTap: (n: number) => void }) {
-    const pad = 30
-    const minX = -160, maxX = 160, minY = -680 - pad, maxY = 60 + pad + 120
+    const minX = -170, maxX = 170, minY = -680, maxY = 80
     return (
         <svg className="ss-board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ left: minX, top: minY, width: maxX - minX, height: maxY - minY }}>
             <defs>
-                <filter id="ss-chalkf" x="-10%" y="-10%" width="120%" height="120%">
-                    <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3" result="n" />
-                    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d" />
-                    <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="9" result="g" />
-                    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.35" result="ga" />
-                    <feComposite in="d" in2="ga" operator="in" />
-                </filter>
                 <filter id="ss-blur" x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="7" />
+                </filter>
+                {/* asphalt grain showing through the paint */}
+                <pattern id="ss-grain" patternUnits="userSpaceOnUse" width="130" height="130">
+                    <image href={ASPHALT} width="130" height="130" />
+                </pattern>
+                <filter id="ss-numshadow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#000" floodOpacity=".35" />
                 </filter>
             </defs>
             {BOARD.map((b, i) => {
@@ -691,12 +786,13 @@ function Board({ target, reached, onTap }: { target: number; reached: number; on
                 const isT = target === b.n
                 return (
                     <g key={b.n} className={`ss-sqhit ${isT ? "ss-target" : ""} ${reached >= b.n ? "ss-done" : ""}`} onClick={() => isT && onTap(b.n)} role={isT ? "button" : undefined} aria-label={isT ? `Hop to ${b.n}` : undefined}>
-                        <rect className="ss-glow" x={x - 4} y={y - 4} width={SQ + 8} height={SQ + 8} rx="6" />
-                        <rect className="ss-fill" x={x + 9} y={y + 9} width={SQ - 18} height={SQ - 18} fill={b.color} filter="url(#ss-chalkf)" style={{ transitionDelay: `${0.25 + i * 0.12}s` }} />
-                        <rect className="ss-out" pathLength={1} x={x} y={y} width={SQ} height={SQ} filter="url(#ss-chalkf)" style={{ animationDelay: `${i * 0.12}s` }} />
-                        <text className="ss-num" x={b.x} y={b.y + 22} textAnchor="middle" filter="url(#ss-chalkf)" style={{ transitionDelay: `${0.35 + i * 0.12}s`, fontSize: b.n === 10 ? 52 : 62 }}>
+                        <rect className="ss-glow" x={x - 4} y={y - 4} width={SQ + 8} height={SQ + 8} />
+                        <rect className="ss-fill" x={x + 15} y={y + 15} width={SQ - 30} height={SQ - 30} fill={b.color} style={{ transitionDelay: `${0.25 + i * 0.1}s` }} />
+                        <rect className="ss-out" pathLength={1} x={x + 3.5} y={y + 3.5} width={SQ - 7} height={SQ - 7} style={{ animationDelay: `${i * 0.1}s` }} />
+                        <text className="ss-num" x={b.x} y={b.y + (b.n === 10 ? 16 : 20)} textAnchor="middle" filter="url(#ss-numshadow)" style={{ transitionDelay: `${0.35 + i * 0.1}s`, fontSize: b.n === 10 ? 44 : 56 }}>
                             {b.n}
                         </text>
+                        <rect className="ss-grainov" x={x} y={y} width={SQ} height={SQ} fill="url(#ss-grain)" style={{ mixBlendMode: "multiply", transitionDelay: `${0.25 + i * 0.1}s` }} pointerEvents="none" />
                         {/* bigger invisible tap area */}
                         <rect x={x - 10} y={y - 10} width={SQ + 20} height={SQ + 20} fill="transparent" />
                     </g>
@@ -950,8 +1046,57 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
 
     // camera: put the square Tenny stands on at the anchor point, and creep forward as he climbs
     const spot = at === 0 ? START : BOARD[at - 1]
-    const zoom = (typeof window !== "undefined" && window.innerWidth < 760 ? 1.35 : 1.9) + at * 0.05
-    const planeTransform = `scale(${zoom}) rotateX(60deg) rotateZ(22deg) translate(${-spot.x}px, ${-spot.y}px)`
+    const isPhone = typeof window !== "undefined" && window.innerWidth < 760
+    const target: Cam = { z: (isPhone ? 1.0 : 1.35) + at * 0.08, sx: spot.x, sy: spot.y }
+    const camRef = useRef<Cam>(target)
+    const planeRef = useRef<HTMLDivElement>(null)
+    const groundRef = useRef<HTMLCanvasElement>(null)
+    const stageRef = useRef<HTMLDivElement>(null)
+    const anchorRef = useRef<HTMLDivElement>(null)
+    const texRef = useRef<HTMLImageElement | null>(null)
+    const draw = useCallback(() => {
+        const cv = groundRef.current, st = stageRef.current, an = anchorRef.current
+        if (planeRef.current) planeRef.current.style.transform = planeCss(camRef.current)
+        if (!cv || !st || !an) return
+        const sr = st.getBoundingClientRect(), ar = an.getBoundingClientRect()
+        const po = getComputedStyle(st).perspectiveOrigin.split(" ").map(parseFloat)
+        paintGround(cv, texRef.current, camRef.current, po[0], po[1], ar.top - sr.top)
+    }, [])
+    useEffect(() => {
+        const im = new Image()
+        im.crossOrigin = "anonymous"
+        im.onload = () => draw()
+        im.src = ASPHALT
+        texRef.current = im
+        const onR = () => draw()
+        window.addEventListener("resize", onR)
+        const ro = new ResizeObserver(onR)
+        if (stageRef.current) ro.observe(stageRef.current)
+        draw()
+        return () => {
+            window.removeEventListener("resize", onR)
+            ro.disconnect()
+        }
+    }, [draw])
+    useEffect(() => draw(), [landed, draw])
+    // glide the camera to the new square (board and ground move together)
+    useEffect(() => {
+        const from = { ...camRef.current }
+        const to = target
+        if (from.z === to.z && from.sx === to.sx && from.sy === to.sy) return draw()
+        const dur = reduced ? 1 : 1000
+        const t0 = performance.now()
+        let raf = 0
+        const step = (now: number) => {
+            const p = Math.min(1, (now - t0) / dur)
+            const e = ease(p)
+            camRef.current = { z: from.z + (to.z - from.z) * e, sx: from.sx + (to.sx - from.sx) * e, sy: from.sy + (to.sy - from.sy) * e }
+            draw()
+            if (p < 1) raf = requestAnimationFrame(step)
+        }
+        raf = requestAnimationFrame(step)
+        return () => cancelAnimationFrame(raf)
+    }, [target.z, target.sx, target.sy, draw, reduced])
     const boardColor = BOARD[(n - 1) % 10].color
 
     const confettiPieces = useMemo(() => {
@@ -969,9 +1114,10 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     return (
         <section ref={ref} className={`ss-game ${landed ? "ss-land" : ""} ${chalk ? "ss-chalk" : ""}`} aria-label="Hop to It, Tenny! game">
             <div className="ss-ground" />
-            <div className="ss-stage">
-                <div className="ss-anchor">
-                    <div className="ss-plane" style={{ transform: planeTransform }}>
+            <canvas ref={groundRef} className="ss-groundcv" aria-hidden="true" />
+            <div className="ss-stage" ref={stageRef}>
+                <div className="ss-anchor" ref={anchorRef}>
+                    <div className="ss-plane" ref={planeRef} style={{ transform: planeCss(camRef.current) }}>
                         <Board target={phase === "solved" ? n : -1} reached={at} onTap={hopTo} />
                     </div>
                 </div>
@@ -1103,7 +1249,6 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const nbBtn = useRef<HTMLButtonElement>(null)
-    const hoverTimer = useRef<any>(0)
     const inside = session === "in"
 
     const openNotebook = () => {
@@ -1167,12 +1312,6 @@ function SundaySchoolPage() {
                             <button
                                 ref={nbBtn}
                                 className="ss-nbbtn"
-                                onPointerEnter={(e) => {
-                                    if (e.pointerType !== "mouse") return
-                                    clearTimeout(hoverTimer.current)
-                                    hoverTimer.current = setTimeout(openNotebook, 160)
-                                }}
-                                onPointerLeave={() => clearTimeout(hoverTimer.current)}
                                 onClick={openNotebook}
                                 aria-label="Open the lesson notebook"
                             >
