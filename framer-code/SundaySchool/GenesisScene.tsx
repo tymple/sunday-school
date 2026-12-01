@@ -440,10 +440,13 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef }
         flushSync(() => setScreenState("video"))
     }
 
-    // create the one player
+    // create the one player once the scene is up and the browser is idle (pressing play earlier just waits for it)
     React.useEffect(() => {
         let dead = false
-        loadYouTubeApi()
+        const w = window as any
+        const whenIdle = new Promise<void>((res) => (w.requestIdleCallback ? w.requestIdleCallback(() => res(), { timeout: 2500 }) : setTimeout(res, 800)))
+        whenIdle
+            .then(() => (dead ? Promise.reject(new Error("unmounted")) : loadYouTubeApi()))
             .then((YT) => {
                 if (dead || !hostRef.current) return
                 const el = document.createElement("div")

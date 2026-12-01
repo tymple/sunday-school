@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import * as THREE from 'https://esm.sh/three@0.187.0';
+// three.js is only fetched the first time a paper is shown (not on page load): types come from a type-only import
+import type * as THREE from 'https://esm.sh/three@0.187.0';
+let threePromise: Promise<typeof import('https://esm.sh/three@0.187.0')> | null = null;
+const loadThree = () => (threePromise ??= import('https://esm.sh/three@0.187.0'));
 
 // React Bits PaperCrumple (github.com/DavidHDev/react-bits, MIT + Commons Clause), ported for Framer: CSS injected once instead of imported.
 const RB_PAPERCRUMPLE_CSS = ".paper-crumple {\n  position: relative;\n  width: 100%;\n  overflow: hidden;\n  isolation: isolate;\n}\n\n.paper-crumple-canvas {\n  display: block;\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  pointer-events: none;\n}\n\n.paper-crumple-fallback {\n  position: absolute;\n  top: 50%;\n  left: 50%;\n  width: var(--pc-image-width, 60%);\n  height: var(--pc-image-height, 72%);\n  user-select: none;\n  pointer-events: none;\n}\n\n.paper-crumple-hit {\n  appearance: none;\n  position: absolute;\n  top: 0;\n  left: 0;\n  padding: 0;\n  margin: 0;\n  border: 0;\n  background: transparent;\n  border-radius: 2px;\n  touch-action: none;\n  user-select: none;\n  -webkit-user-select: none;\n  -webkit-tap-highlight-color: transparent;\n  cursor: grab;\n  outline: none !important;\n  box-shadow: none !important;\n}\n\n.paper-crumple-hit[data-held='true'] {\n  cursor: grabbing;\n}\n\n.paper-crumple-hit:focus,\n.paper-crumple-hit:focus-visible {\n  outline: none !important;\n  box-shadow: none !important;\n}\n\n.paper-crumple-focus {\n  position: absolute;\n  bottom: 24px;\n  left: calc(50% - 2px);\n  width: 4px;\n  height: 4px;\n  border-radius: 50%;\n  background: currentColor;\n  opacity: 0;\n  pointer-events: none;\n}\n\n.paper-crumple-hit:not([data-pointer='true']):focus-visible + .paper-crumple-focus {\n  opacity: 0.55;\n}\n\n.paper-crumple-hit:disabled {\n  cursor: default;\n}\n\n.paper-crumple-sr {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n";
@@ -377,6 +380,12 @@ const PaperCrumple = ({
   };
 
   useEffect(() => {
+    let dead = false;
+    let cleanup: void | (() => void);
+    loadThree()
+      .then((THREE) => {
+        if (dead) return;
+        cleanup = (() => {
     const root = rootRef.current,
       canvas = canvasRef.current,
       hit = hitRef.current;
@@ -1127,6 +1136,16 @@ const PaperCrumple = ({
       textures.forEach(texture => texture.dispose());
       light.shadow.dispose();
       renderer.dispose();
+    };
+        })();
+      })
+      .catch(() => {
+        threePromise = null;
+        if (!dead) setStatus('error');
+      });
+    return () => {
+      dead = true;
+      if (typeof cleanup === 'function') cleanup();
     };
   }, [
     src,

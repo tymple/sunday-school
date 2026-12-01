@@ -766,7 +766,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                     />
                                 ))}
                         </div>
-                        <div className="ss-page ss-page-r" style={{ ["--line" as any]: `${line || 20}px`, visibility: flip ? "visible" : "hidden" }}>
+                        <div className="ss-page ss-page-r" style={{ ["--line" as any]: `${line || 20}px`, visibility: flip ? "visible" : "hidden", ...paperBg }}>
                             {/* the crumple paper draws its own canvas 24px past the page on every side, so it stays invisible until the cover opens */}
                             {paper && size.w > 0 && (
                                 <div style={{ opacity: flip ? 1 : 0 }}>
