@@ -22,14 +22,14 @@ export const FEATURED = "ten-commandments"
 
 // ---------------------------------------------------------------- layouts (percent of the stage)
 // Two compositions of the same objects: the wide one (the approved 1510 x 1041 mockup) and a tall one for phones
-// and portrait tablets (1000 x 2800), where the sections stack: logo, TV, tapes, lesson book, Tenny.
+// and portrait tablets (1000 x 2830), where the sections stack: logo, TV, tapes, lesson book, Tenny.
 type Box = { left: number; top: number; width: number; height?: number }
 const pct = (b: Box): React.CSSProperties => ({ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, ...(b.height ? { height: `${b.height}%` } : {}) })
 // Two clouds, one look: the same cotton texture with no tinting.
 // Each is drawn twice: once behind the objects, and once in front with only its lower part showing
 // (a soft scalloped mask), so the TV feet, Tenny's shoes and the notebook's base sink into the same cloud.
 // cut = where the front copy starts, in % of the cloud's own height; bump = size of the bigger scallops, in % of its box.
-type Cloud = Box & { src: "cloudLong" | "cloudBig"; cut: number; bumpW: number; bumpH: number; shadow?: boolean }
+type Cloud = Box & { src: "cloudLong" | "cloudBig"; cut: number; bumpW: number; bumpH: number; shadow?: boolean; front?: boolean }
 type Pin = { x: number; y: number }
 type Layout = {
     name: "wide" | "tall"
@@ -42,12 +42,15 @@ type Layout = {
     logo: Box
     tenny: Box & { height: number }
     notebook: Box
-    stack: Box
+    // the tape stack is built up from its base (y = base), so a sixth tape lands on top instead of sinking into the cloud
+    stack: { left: number; width: number; base: number }
+    // the "Pick a tape!" callout: where it sits (its centre), which way its arrow points, and its text size (% of stage width)
+    pick: { x: number; y: number; arrow: "right" | "left"; size: number }
     starW: number // % of the stage width
     stars: { x: number; y: number; s: number }[]
     clouds: Cloud[]
     pinW: number // % of the stage width
-    pins: { hop: Pin; lesson: Pin; watch: Pin }
+    pins: { hop: Pin; lesson: Pin }
 }
 // TV master is 1330 x 1182: housing x 29-1280, y 27-1143; controls end at y 1038, feet from y ~1095.
 // The YouTube player gets the largest rectangle that fits entirely inside the glass (x 225-1076, y 181-674),
@@ -75,7 +78,8 @@ const WIDE = withTV({
     // This box is that Tenny area; his feet land at y 72%, resting on the cloud with only the sole edges in it.
     tenny: { left: 0, top: 35, width: 26.97, height: 37 },
     notebook: { left: 77, top: 25, width: 17.5 },
-    stack: { left: 71.3, top: 66.5, width: 19.5 },
+    stack: { left: 71.3, width: 19.5, base: 84.5 },
+    pick: { x: 58.5, y: 83, arrow: "right", size: 2.2 },
     starW: 4.6,
     stars: [
         { x: 22.5, y: 15, s: 1 },
@@ -93,12 +97,12 @@ const WIDE = withTV({
     ],
     pinW: 8.2,
     // Hop sits just over Tenny's right foot
-    pins: { hop: { x: 12.4, y: 71.9 }, lesson: { x: 91.5, y: 55 }, watch: { x: 92.5, y: 87.5 } },
+    pins: { hop: { x: 12.4, y: 71.9 }, lesson: { x: 91.5, y: 55 } },
 })
 
-// The tall layout is drawn in units of a 1000 x 2800 stage, then turned into percentages.
+// The tall layout is drawn in units of a 1000 x 2830 stage, then turned into percentages.
 const TW = 1000
-const TH = 2800
+const TH = 2830
 const tb = (left: number, top: number, width: number, height?: number) => ({
     left: (left / TW) * 100,
     top: (top / TH) * 100,
@@ -113,11 +117,12 @@ const TALL = withTV({
     fit: 1.6, // taller than a phone screen: the page scrolls down to the book and Tenny
     logo: tb(500, 90, 520),
     tv: tb(70, 400, 860), // 764 tall: feet from y 1107, housing ends 1139
-    // tapes and Watch More, a little left of centre like the sketch
-    stack: tb(250, 1345, 330),
+    // the tapes, a little left of centre like the sketch, with the callout to their right
+    stack: { left: 25, width: 33, base: (1555 / TH) * 100 },
+    pick: { ...tp(800, 1410), arrow: "left", size: 5.4 },
     // the lesson book, then Tenny (box = the Tenny area, 277 x 262 in the clip), each with its pin to the right
-    notebook: tb(330, 1660, 290),
-    tenny: tb(265, 2165, 440, 416) as Box & { height: number },
+    notebook: tb(330, 1690, 290),
+    tenny: tb(265, 2195, 440, 416) as Box & { height: number },
     starW: 7,
     stars: [
         { x: 8, y: 9.2, s: 1 },
@@ -128,15 +133,15 @@ const TALL = withTV({
     clouds: [
         // under the TV: front copy starts at y 1110, just under where the feet begin
         { src: "cloudLong", ...tb(-90, 992, 1180, 300), cut: 39.3, bumpW: 6.5, bumpH: 9 },
-        // under the tapes and the Watch More pin
-        { src: "cloudLong", ...tb(90, 1470, 800, 238), cut: 40, bumpW: 9, bumpH: 11, shadow: true },
+        // under the tapes. The stack sits on top of it, so it has no front copy (which would also cover the book below)
+        { src: "cloudLong", ...tb(105, 1478, 620, 200), cut: 40, bumpW: 9, bumpH: 11, shadow: true, front: false },
         // under the lesson book; it wraps up the book's sides
-        { src: "cloudBig", ...tb(170, 1850, 640), cut: 50.4, bumpW: 10, bumpH: 12, shadow: true },
-        // under Tenny: his soles sink just into the front copy (y 2576)
-        { src: "cloudLong", ...tb(40, 2458, 920, 300), cut: 39.3, bumpW: 8, bumpH: 10 },
+        { src: "cloudBig", ...tb(170, 1880, 640), cut: 50.4, bumpW: 10, bumpH: 12, shadow: true },
+        // under Tenny: his soles sink just into the front copy (y 2606)
+        { src: "cloudLong", ...tb(40, 2488, 920, 300), cut: 39.3, bumpW: 8, bumpH: 10 },
     ],
     pinW: 19,
-    pins: { watch: tp(720, 1470), lesson: tp(735, 1905), hop: tp(790, 2440) },
+    pins: { lesson: tp(735, 1935), hop: tp(790, 2470) },
 })
 
 // the tall layout for portrait screens (phones, tablets held upright)
@@ -167,6 +172,8 @@ const CONTROLS = {
     fullscreen: [1002, 958, 1108, 1032],
 } as const
 const LED = [286, 982, 314, 1010]
+// the VHS slot (the recessed "VIDEO RECORDER" panel), in TV master pixels
+const SLOT = [316, 822, 992, 900]
 const MIN_PLAYER_PX = 200 // YouTube: the player viewport must be at least 200 x 200
 // Hand-stacked look: each tape (top to bottom) sits a little off from the one below, in % of a tape's width, plus a hair of tilt
 const STAGGER = [
@@ -175,6 +182,7 @@ const STAGGER = [
     { x: -0.5, r: 0.2 },
     { x: 3, r: 0.6 },
     { x: -1.5, r: -0.2 },
+    { x: 2, r: 0.4 },
 ]
 
 const cloudMask = (c: Cloud): React.CSSProperties => {
@@ -201,11 +209,12 @@ type Props = {
     logo: React.ReactNode
     onHop: () => void
     onLesson: (from: DOMRect | null) => void
-    onWatchMore?: () => void
     onTrack?: (event: string, detail?: Record<string, any>, once?: boolean) => void
 }
+type Zoom = { w: number; l: number; t: number; fill: boolean }
+type R = { x: number; y: number; w: number; h: number }
 
-export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, logo, onHop, onLesson, onWatchMore, onTrack }: Props) {
+export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, logo, onHop, onLesson, onTrack }: Props) {
     const g = (p: string) => `${base}genesis/${p}`
     const L = useLayout()
     sfx.base = g("sfx/")
@@ -216,39 +225,56 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
         return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : clearTimeout(id))
     }, [])
     const [loadedId, setLoadedId] = React.useState<string | null>(FEATURED)
+    // a tape on its way into the TV (already out of the stack) and one on its way back (in the stack, but not shown yet)
+    const [incoming, setIncoming] = React.useState<string | null>(null)
+    const [returning, setReturning] = React.useState<string | null>(null)
     const loaded = TAPES.find((t) => t.id === loadedId) || null
-    const stack = TAPES.filter((t) => t.id !== loadedId)
+    const stack = TAPES.filter((t) => t.id !== loadedId && t.id !== incoming)
     const tvBusy = React.useRef(false)
+    const moving = React.useRef(0) // tapes in the air
     const tvApi = React.useRef<{ leaveZoom: () => void } | null>(null)
     const rootRef = React.useRef<HTMLDivElement>(null)
     const stageRef = React.useRef<HTMLDivElement>(null)
-    const [zoom, setZoomState] = React.useState<null | { w: number; l: number; t: number }>(null)
-    // where the stage must sit so the TV fills ~90% of the visible window. On a phone that leaves the player under
-    // YouTube's 200px minimum, so it zooms further, until the glass spans the screen (the TV's sides go off the edges).
-    const zoomBox = () => {
+    const [zoom, setZoomState] = React.useState<null | Zoom>(null)
+    const zoomRef = React.useRef<null | Zoom>(null)
+    zoomRef.current = zoom
+    // where the stage must sit for a zoom.
+    // TV: the TV fills ~90% of the visible window. On a phone that leaves the player under YouTube's 200px minimum,
+    //     so it zooms further, until the glass spans the screen (the TV's sides go off the edges).
+    // fill: the player alone fills the window (full screen where the browser won't do real full screen, like iPhone),
+    //     leaving a strip at the top and bottom for the Back button so nothing ever sits on the player.
+    const zoomBox = (fill: boolean): Zoom => {
         const root = rootRef.current!
         const rr = root.getBoundingClientRect()
         const vw = root.clientWidth
         const vh = window.innerHeight
         const ar = L.h / L.w
+        const pw = L.player.width / 100
+        const ph = (L.player.height / 100) * ar
+        if (fill) {
+            const w = Math.min(vw / pw, (vh - 2 * 60) / ph)
+            const h = w * ar
+            const cx = (w * (L.player.left + L.player.width / 2)) / 100
+            const cy = (h * (L.player.top + L.player.height / 2)) / 100
+            return { w, l: vw / 2 - cx, t: vh / 2 - rr.top - cy, fill }
+        }
         const housingH = (L.tvH / 100) * (1116 / 1182) // housing height as a share of the stage height
         const housingW = (L.tv.width / 100) * (1251 / 1330)
         let w = Math.min((0.9 * vh) / (housingH * ar), (0.94 * vw) / housingW)
-        const playerH = (sw: number) => sw * ar * (L.player.height / 100)
-        if (playerH(w) < MIN_PLAYER_PX) {
-            const need = MIN_PLAYER_PX / (ar * (L.player.height / 100))
-            w = Math.max(w, Math.min(need, (0.98 * vw) / (L.player.width / 100), (0.9 * vh) / (ar * (L.player.height / 100))))
-        }
+        if (w * ph < MIN_PLAYER_PX) w = Math.max(w, Math.min(MIN_PLAYER_PX / ph, (0.98 * vw) / pw, (0.9 * vh) / ph))
         const h = w * ar
         const cx = (w * (L.tv.left + L.tv.width * (654.5 / 1330))) / 100
         // keep the whole TV in view when it fits, else centre the picture and the buttons under it
         const cy = (h * (L.tv.top + L.tvH * ((h * housingH <= 0.94 * vh ? 585 : 600) / 1182))) / 100
-        return { w, l: vw / 2 - cx, t: vh / 2 - rr.top - cy }
+        return { w, l: vw / 2 - cx, t: vh / 2 - rr.top - cy, fill }
     }
     // FLIP: lay the stage out at its new size at once (so the player is full size immediately), then animate the look
-    const setZoom = (on: boolean) => {
+    const setZoom = (mode: false | "tv" | "fill") => {
         const el = stageRef.current
-        const apply = () => flushSync(() => setZoomState(on ? zoomBox() : null))
+        const root = rootRef.current
+        // while zoomed the stage is taken out of the flow; keep the landing as tall as it was so the page doesn't jump
+        if (root) root.style.minHeight = mode ? `${root.getBoundingClientRect().height}px` : ""
+        const apply = () => flushSync(() => setZoomState(mode ? zoomBox(mode === "fill") : null))
         if (!el || prefersReducedMotion()) return apply()
         const a = el.getBoundingClientRect()
         apply()
@@ -262,7 +288,7 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
     }
     React.useEffect(() => {
         if (!zoom) return
-        const onResize = () => setZoomState(zoomBox())
+        const onResize = () => zoomRef.current && setZoomState(zoomBox(zoomRef.current.fill))
         const onKey = (e: KeyboardEvent) => e.key === "Escape" && tvApi.current?.leaveZoom()
         window.addEventListener("resize", onResize)
         window.addEventListener("keydown", onKey)
@@ -271,33 +297,165 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
             window.removeEventListener("keydown", onKey)
         }
     }, [!!zoom])
-    // switching layouts (turning a tablet) while zoomed: re-place the zoom for the new layout
+    // switching layouts (turning a phone or tablet) while zoomed: re-place the zoom for the new layout
     React.useEffect(() => {
-        if (zoom) setZoomState(zoomBox())
+        if (zoom) setZoomState(zoomBox(zoom.fill))
     }, [L])
-    const pickTape = (id: string) => {
-        if (tvBusy.current || id === loadedId) return
-        sfx.play("insert")
-        sfx.play("static", 0.25) // as the picture flips to the new tape
-        onTrack?.("tape_select", { tape: id })
-        setLoadedId(id)
+
+    // ---- tapes in the air (phase 3): the picked tape flies to the TV and pushes into the slot; an ejected one pops out
+    // and flies back onto the stack. Drawn as a loose copy of the spine art on top of everything, then removed.
+    const rel = (r: DOMRect): R => {
+        const s = stageRef.current!.getBoundingClientRect()
+        return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }
     }
+    const slotRect = (): R | null => {
+        const tv = stageRef.current?.querySelector(".gs-tv")
+        if (!tv) return null
+        const t = rel(tv.getBoundingClientRect())
+        const [l, tp, r, b] = SLOT
+        const sw = (t.w * (r - l)) / 1330
+        const sh = (t.h * (b - tp)) / 1182
+        const w = sw * 0.92 // the tape is a little narrower than the slot
+        const h = (w * 84) / 640
+        return { x: t.x + (t.w * l) / 1330 + (sw - w) / 2, y: t.y + (t.h * tp) / 1182 + (sh - h) / 2, w, h }
+    }
+    const flapPush = () =>
+        stageRef.current?.querySelector(".gs-slot")?.animate(
+            [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+            { duration: 700, easing: "ease-out" }
+        )
+    const flying = (id: string, at: R) => {
+        const img = document.createElement("img")
+        img.src = g(`tapes/${id}-spine.webp`)
+        img.alt = ""
+        img.className = "gs-flight"
+        Object.assign(img.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` })
+        stageRef.current!.appendChild(img)
+        return img
+    }
+    // transform that puts an element drawn at `to` over `from`
+    const over = (from: R, to: R, extra = "") => `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}) ${extra}`
+    // the top of the flight: halfway across, lifted, a little tilted
+    const arc = (a: R, b: R, drawnAt: R, tilt: number) =>
+        over({ x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - drawnAt.h * 2.2, w: (a.w + b.w) / 2, h: 0 }, drawnAt, `rotate(${tilt}deg)`)
+    const flyIn = async (id: string, from: R) => {
+        const to = slotRect()
+        if (!to) return
+        const img = flying(id, to)
+        img.style.transformOrigin = "0 0"
+        await img.animate([{ transform: over(from, to) }, { transform: arc(from, to, to, -5), offset: 0.5 }, { transform: "translateY(-30%)" }], {
+            duration: 620,
+            easing: "cubic-bezier(.35,.05,.25,1)",
+        }).finished
+        sfx.play("insert")
+        flapPush()
+        img.style.transformOrigin = "50% 50%"
+        await img.animate(
+            [
+                { transform: "translateY(-30%)", filter: "brightness(1)", opacity: 1 },
+                { transform: "translateY(0) scale(.9, .82)", filter: "brightness(.55)", opacity: 1, offset: 0.45 },
+                { transform: "translateY(4%) scale(.78, .55)", filter: "brightness(.2)", opacity: 0 },
+            ],
+            { duration: 380, easing: "ease-in", fill: "forwards" }
+        ).finished
+        img.remove()
+    }
+    const flyOut = async (id: string, to: R) => {
+        const from = slotRect()
+        if (!from) return
+        const img = flying(id, from)
+        img.style.transformOrigin = "50% 50%"
+        flapPush()
+        await img.animate(
+            [
+                { transform: "translateY(4%) scale(.78, .55)", filter: "brightness(.2)", opacity: 0 },
+                { transform: "translateY(-30%) scale(1)", filter: "brightness(1)", opacity: 1 },
+            ],
+            { duration: 300, easing: "cubic-bezier(.2,1.4,.4,1)", delay: 120, fill: "backwards" }
+        ).finished
+        img.style.transformOrigin = "0 0"
+        const start = { ...from, y: from.y - from.h * 0.3 }
+        await img.animate([{ transform: over(start, from) }, { transform: arc(start, to, from, 5), offset: 0.5 }, { transform: over(to, from) }], {
+            duration: 600,
+            easing: "cubic-bezier(.35,.05,.25,1)",
+            fill: "forwards",
+        }).finished
+        img.remove()
+    }
+    // the returning tape is in the stack but hidden; once laid out, fly it there from the slot
+    React.useLayoutEffect(() => {
+        if (!returning) return
+        const el = stageRef.current?.querySelector(`[data-tape="${returning}"] .gs-spine-btn img`)
+        if (!el) return setReturning(null)
+        moving.current++
+        flyOut(returning, rel(el.getBoundingClientRect()))
+            .catch(() => {})
+            .then(() => {
+                moving.current--
+                setReturning(null)
+            })
+    }, [returning])
+
+    const eject = () => {
+        // the TV already paused and played the eject sound
+        const id = loadedId
+        if (!id) return
+        // measure the flight on the normal-size scene: leave a zoom at once, without the zoom-out animation
+        if (zoomRef.current) {
+            if (rootRef.current) rootRef.current.style.minHeight = ""
+            flushSync(() => setZoomState(null))
+        }
+        if (prefersReducedMotion()) return setLoadedId(null)
+        setReturning(id)
+        setLoadedId(null)
+    }
+    const pickTape = async (id: string, imgEl: Element | null) => {
+        if (tvBusy.current || moving.current > 0 || id === loadedId) return
+        onTrack?.("tape_select", { tape: id })
+        if (prefersReducedMotion() || !imgEl || !stageRef.current) {
+            sfx.play("insert")
+            sfx.play("static", 0.25) // as the picture flips to the new tape
+            return setLoadedId(id)
+        }
+        const from = rel(imgEl.getBoundingClientRect())
+        moving.current++
+        // a tape already in the TV comes out first
+        if (loadedId) {
+            sfx.play("eject")
+            setReturning(loadedId)
+            setLoadedId(null)
+        }
+        setIncoming(id)
+        await wait(loadedId ? 260 : 0)
+        await flyIn(id, from).catch(() => {})
+        sfx.play("static", 0.05)
+        setIncoming(null)
+        setLoadedId(id)
+        moving.current--
+    }
+    // pressing Play with no tape: the callout and the stack give a little shake
+    const [nudge, setNudge] = React.useState(0)
+
     const nbTilt = usePointerTilt<HTMLButtonElement>()
     const nbRef = nbTilt.ref
     const openLesson = () => {
         sfx.play("pin")
         onLesson(nbRef.current?.getBoundingClientRect() || null)
     }
+    const showPick = !loadedId && !incoming && !zoom
 
     return (
         <div ref={rootRef} className={`gs-root gs-${L.name}${zoom ? " gs-zoomed" : ""}`}>
             <style>{CSS}</style>
             {zoom && (
                 <button className="gs-zoom-back" onClick={() => tvApi.current?.leaveZoom()}>
-                    ← Back
+                    {zoom.fill ? "✕ Close" : "← Back"}
                 </button>
             )}
-            <div ref={stageRef} className="gs-stage" style={{
+            <div
+                ref={stageRef}
+                className={`gs-stage${zoom?.fill ? " gs-filled" : ""}`}
+                style={{
                     aspectRatio: `${L.w} / ${L.h}`,
                     ["--ar" as any]: (L.w / L.h) * L.fit,
                     ["--starW" as any]: `${L.starW}%`,
@@ -322,7 +480,18 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 ))}
 
                 {/* GENESIS television */}
-                <GenesisTV g={g} tape={loaded} onEject={() => setLoadedId(null)} onBusy={(b) => (tvBusy.current = b)} onTrack={onTrack} zoomed={!!zoom} onZoom={setZoom} apiRef={tvApi} L={L} />
+                <GenesisTV
+                    g={g}
+                    tape={loaded}
+                    onEject={eject}
+                    onNeedTape={() => setNudge((n) => n + 1)}
+                    onBusy={(b) => (tvBusy.current = b)}
+                    onTrack={onTrack}
+                    zoom={zoom ? (zoom.fill ? "fill" : "tv") : false}
+                    onZoom={setZoom}
+                    apiRef={tvApi}
+                    L={L}
+                />
 
                 {/* Tenny with controller stands in front of the TV and starts the game */}
                 <button className="gs-tenny" style={pct(L.tenny)} onClick={onHop} aria-label="Play Hop to It, Tenny!">
@@ -343,26 +512,51 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 </button>
 
                 {/* the same clouds again in front, lower part only */}
-                {L.clouds.map((c, i) => (
-                    <img key={`${L.name}${i}`} className="gs-cloud gs-cloud-front" src={g(`env/${c.src}.webp`)} alt="" style={{ ...pct(c), ...cloudMask(c) }} />
-                ))}
+                {L.clouds.map((c, i) =>
+                    c.front === false ? null : <img key={`${L.name}${i}`} className="gs-cloud gs-cloud-front" src={g(`env/${c.src}.webp`)} alt="" style={{ ...pct(c), ...cloudMask(c) }} />
+                )}
 
-                {/* the tapes not in the TV, top to bottom; pick one to load it */}
-                <ul className="gs-stack" style={pct(L.stack)} aria-label="Tapes">
+                {/* the tapes not in the TV, top to bottom, built up from the base; pick one to load it */}
+                <ul
+                    key={`stack${nudge}`}
+                    className={`gs-stack${nudge ? " gs-nudge" : ""}`}
+                    style={{ left: `${L.stack.left}%`, width: `${L.stack.width}%`, bottom: `${100 - L.stack.base}%` }}
+                    aria-label="Tapes"
+                >
                     {stack.map((t, i) => (
-                        <li key={t.id} className="gs-spine" style={{ transform: `translateX(${STAGGER[i]?.x ?? 0}%) rotate(${STAGGER[i]?.r ?? 0}deg)` }}>
+                        <li
+                            key={t.id}
+                            data-tape={t.id}
+                            className="gs-spine"
+                            style={{ transform: `translateX(${STAGGER[i]?.x ?? 0}%) rotate(${STAGGER[i]?.r ?? 0}deg)`, visibility: t.id === returning ? "hidden" : undefined }}
+                        >
                             {i === 0 && <img className="gs-stack-top" src={g("tapes/stack-top.webp")} alt="" />}
-                            <button className="gs-spine-btn" onClick={() => pickTape(t.id)} aria-label={`Play ${t.title}`}>
+                            <button className="gs-spine-btn" onClick={(e) => pickTape(t.id, e.currentTarget.querySelector("img"))} aria-label={`Play ${t.title}`}>
                                 <img src={g(`tapes/${t.id}-spine.webp`)} alt="" />
                             </button>
                         </li>
                     ))}
                 </ul>
 
+                {/* no tape in the TV: point at the stack */}
+                {showPick && (
+                    <div
+                        key={`pick${nudge}`}
+                        className={`gs-pick gs-pick-${L.pick.arrow}${nudge ? " gs-nudge" : ""}`}
+                        style={{ left: `${L.pick.x}%`, top: `${L.pick.y}%`, ["--fs" as any]: L.pick.size }}
+                        role="status"
+                    >
+                        <span className="gs-pick-bubble">Pick a tape!</span>
+                        <svg className="gs-pick-arrow" viewBox="0 0 64 44" aria-hidden="true">
+                            <path d="M5 12 C 20 2, 40 4, 52 26" />
+                            <path d="M38 25 L 53 28 L 56 13" />
+                        </svg>
+                    </div>
+                )}
+
                 {/* navigation pins */}
                 <ReflectivePin {...L.pins.hop} src={g("pins/hop.webp")} sky={skyImg} label="Hop with Tenny!" onClick={() => (sfx.play("pin"), onHop())} />
                 <ReflectivePin {...L.pins.lesson} src={g("pins/lesson.webp")} sky={skyImg} label="Lesson Plan" onClick={openLesson} />
-                <ReflectivePin {...L.pins.watch} src={g("pins/watch.webp")} sky={skyImg} label="Watch More" onClick={() => (sfx.play("pin"), onWatchMore?.())} />
             </div>
         </div>
     )
@@ -501,19 +695,20 @@ type TVProps = {
     onEject: () => void
     onBusy: (b: boolean) => void
     onTrack?: Props["onTrack"]
-    zoomed: boolean
-    onZoom: (on: boolean) => void
+    onNeedTape: () => void
+    zoom: false | "tv" | "fill"
+    onZoom: (mode: false | "tv" | "fill") => void
     L: Layout
     apiRef: React.MutableRefObject<{ leaveZoom: () => void } | null>
 }
-function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, L }: TVProps) {
+function GenesisTV({ g, tape, onEject, onNeedTape, onBusy, onTrack, zoom, onZoom, apiRef, L }: TVProps) {
     const [power, setPowerState] = React.useState(true)
     const [screen, setScreenState] = React.useState<TVScreen>(tape ? "cued" : "idle")
     const [playing, setPlaying] = React.useState(false)
     const [osd, setOsd] = React.useState<Osd | null>(null)
     const [apiFailed, setApiFailed] = React.useState(false)
-    const zoomedRef = React.useRef(zoomed)
-    zoomedRef.current = zoomed
+    const zoomedRef = React.useRef(zoom)
+    zoomedRef.current = zoom
     const unzoom = () => zoomedRef.current && onZoom(false)
     const apiFailedRef = React.useRef(false)
 
@@ -696,7 +891,7 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, 
                 })()
                 if (!tapeRef.current) show("idle")
                 else if (wasPlaying) {
-                    if (tooSmall.current && !zoomedRef.current) onZoom(true)
+                    if (tooSmall.current && !zoomedRef.current) onZoom("tv")
                     reveal()
                     p?.playVideo?.()
                 } else show(t > 0.5 ? "video" : "cued")
@@ -707,10 +902,10 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, 
         play: () => {
             if (busyRef.current) return
             if (!powerRef.current) return say({ kind: "msg", value: "Turn me on first!" })
-            if (!tapeRef.current) return say({ kind: "msg", value: "Pick a tape!" })
+            if (!tapeRef.current) return onNeedTape(), say({ kind: "msg", value: "Pick a tape!" })
             if (screenRef.current === "error") return say({ kind: "msg", value: "Try another tape" })
             if (apiFailedRef.current) return show("error")
-            if (tooSmall.current && !zoomedRef.current) onZoom(true)
+            if (tooSmall.current && !zoomedRef.current) onZoom("tv")
             reveal()
             if (!readyRef.current) {
                 pendingPlay.current = true
@@ -728,9 +923,17 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, 
         volUp: () => press.vol(10),
         vol: (d: number) => {
             if (!powerRef.current) return
-            if (isIOS()) return say({ kind: "msg", value: "Use your device's volume buttons" })
             const p = playerRef.current
             if (!p || !readyRef.current) return
+            // iPhone/iPad don't let a web page set the volume (only the side buttons can), but muting works:
+            // down mutes, up brings the sound back
+            if (isIOS()) {
+                try {
+                    if (d < 0) p.mute()
+                    else p.unMute()
+                } catch {}
+                return say(d < 0 ? { kind: "msg", value: "MUTE" } : { kind: "vol", value: 100 })
+            }
             const v = Math.max(0, Math.min(100, volRef.current + d))
             volRef.current = v
             try {
@@ -749,19 +952,34 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, 
             onEject()
         },
         fullscreen: () => {
-            if (!powerRef.current || !tapeRef.current || screenRef.current === "error") return
-            const p = playerRef.current
-            const f: any = p?.getIframe?.()
-            if (screenRef.current !== "video") press.play()
-            if (f?.requestFullscreen) f.requestFullscreen().catch(() => say({ kind: "msg", value: "Tap ⛶ in the video for full screen" }))
-            else if (f?.webkitRequestFullscreen) f.webkitRequestFullscreen()
-            else say({ kind: "msg", value: "Tap ⛶ in the video for full screen" })
+            if (!powerRef.current) return say({ kind: "msg", value: "Turn me on first!" })
+            if (!tapeRef.current) return onNeedTape(), say({ kind: "msg", value: "Pick a tape!" })
+            if (screenRef.current === "error" || apiFailedRef.current) return
+            const f: any = playerRef.current?.getIframe?.()
+            const d: any = document
+            // real full screen where the browser allows it on an iframe (computers, Android, iPad);
+            // iPhone doesn't, so there the player fills the window instead (the page turns black around it)
+            const fill = () => {
+                if (zoomedRef.current !== "fill") onZoom("fill")
+                reveal()
+                if (!readyRef.current) pendingPlay.current = true
+                else playerRef.current?.playVideo?.()
+            }
+            if (f && d.fullscreenEnabled && f.requestFullscreen) {
+                if (screenRef.current !== "video") press.play()
+                f.requestFullscreen().catch(fill)
+            } else if (f && d.webkitFullscreenEnabled && f.webkitRequestFullscreen) {
+                if (screenRef.current !== "video") press.play()
+                f.webkitRequestFullscreen()
+            } else fill()
         },
     }
 
     // leaving the zoom: pause and show the tape's thumbnail again (the player keeps its place)
     apiRef.current = {
         leaveZoom: () => {
+            // leaving the filled window: keep playing, back in the TV (zoomed on the TV if it's too small there)
+            if (zoomedRef.current === "fill") return onZoom(tooSmall.current && screenRef.current === "video" ? "tv" : false)
             try {
                 playerRef.current?.pauseVideo?.()
             } catch {}
@@ -813,6 +1031,8 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, 
                 </div>
                 <img className="gs-tv-body" src={tvSrc} alt={tapeTitle ? `GENESIS television with ${tapeTitle} loaded` : "GENESIS television, no tape loaded"} />
                 {!power && <i className="gs-led-off" style={ctl(LED)} aria-hidden="true" />}
+                {/* the slot's flap pushing in as a tape goes in or comes out */}
+                <i className="gs-slot" style={ctl(SLOT)} aria-hidden="true" />
                 {btn("power", power ? "Turn the TV off" : "Turn the TV on")}
                 {btn("volDown", "Volume down")}
                 {btn("volUp", "Volume up")}
@@ -925,7 +1145,7 @@ function ReflectivePin({ x, y, src, sky, label, onClick }: { x: number; y: numbe
 
 const CSS = `
 .gs-root{position:relative;z-index:1;width:100%;min-height:100vh;min-height:100svh;overflow:hidden;display:grid;place-items:center}
-.gs-stage{position:relative;width:min(100vw,calc(100vh * var(--ar)));width:min(100vw,calc(100svh * var(--ar)))}
+.gs-stage{position:relative;container-type:inline-size;width:min(100vw,calc(100vh * var(--ar)));width:min(100vw,calc(100svh * var(--ar)))}
 .gs-stage img{display:block;-webkit-user-drag:none;user-select:none}
 .gs-stage button{position:absolute;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}
 .gs-stage button:focus{outline:none}
@@ -1008,6 +1228,38 @@ const CSS = `
 .gs-notebook:hover .gs-notebook-glare{opacity:1}
 
 .gs-stack{position:absolute;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;filter:drop-shadow(0 10px 14px rgba(10,30,70,.3))}
+.gs-stack.gs-nudge .gs-spine{animation:gsWiggle .6s ease-in-out both}
+.gs-stack.gs-nudge .gs-spine:nth-child(2n){animation-delay:.06s}
+.gs-stack.gs-nudge .gs-spine:nth-child(3n){animation-delay:.12s}
+@keyframes gsWiggle{0%,100%{translate:0 0;rotate:0deg}25%{translate:-2% -4%;rotate:-1.5deg}50%{translate:2% 0;rotate:1.5deg}75%{translate:-1% -2%;rotate:-.7deg}}
+
+/* a tape in the air between the stack and the TV */
+.gs-flight{position:absolute;z-index:4;pointer-events:none;display:block;filter:drop-shadow(0 8px 10px rgba(10,30,70,.35));will-change:transform}
+/* the slot flap: a dark gap that opens while a tape goes in or comes out */
+.gs-slot{position:absolute;border-radius:12%/40%;opacity:0;pointer-events:none;
+ background:linear-gradient(to bottom,rgba(20,14,0,.85),rgba(60,40,0,.55) 55%,rgba(120,90,0,.2));box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+
+/* "Pick a tape!" (no tape in the TV): the site's yellow button look, with a hand-drawn arrow toward the stack */
+.gs-pick{position:absolute;z-index:3;transform:translate(-50%,-50%);font-size:calc(var(--fs) * 1cqw);pointer-events:none;
+ animation:gsPickIn .5s cubic-bezier(.2,1.5,.4,1) both}
+.gs-pick-bubble{display:block;padding:.45em .95em .5em;border-radius:999px;background:#FFE14A;color:#3a2a00;border:.12em solid #fff;
+ font:700 1em/1 Fredoka,"Patrick Hand",system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;
+ box-shadow:0 .2em 0 #D9A400,0 .55em 1.1em rgba(10,30,70,.28);animation:gsPickBob 1.8s ease-in-out .5s infinite}
+.gs-pick-arrow{position:absolute;width:2.3em;height:auto;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;
+ stroke:#fff;stroke-width:5.5;filter:drop-shadow(0 .12em 0 #D9A400) drop-shadow(0 .25em .35em rgba(10,30,70,.3))}
+.gs-pick-right .gs-pick-arrow{left:calc(100% - .2em);top:-.15em;animation:gsArrowR 1.2s ease-in-out infinite}
+/* on phones the bubble wraps to two lines and the arrow points left from its side */
+.gs-pick-left .gs-pick-bubble{white-space:normal;width:3.7em;text-align:center;border-radius:.8em;line-height:1.05;padding:.4em .55em .45em}
+.gs-pick-left .gs-pick-arrow{right:calc(100% - .1em);top:20%;width:1.8em;transform:scale(-1,1) rotate(-8deg);animation:gsArrowL 1.2s ease-in-out infinite}
+.gs-pick.gs-nudge .gs-pick-bubble{animation:gsPickShake .55s ease-in-out both,gsPickBob 1.8s ease-in-out .6s infinite}
+@keyframes gsPickIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+@keyframes gsPickBob{0%,100%{translate:0 0}50%{translate:0 -8%}}
+@keyframes gsPickShake{0%,100%{rotate:0deg;scale:1}20%{rotate:-5deg;scale:1.12}45%{rotate:4deg;scale:1.12}70%{rotate:-2deg;scale:1.05}}
+@keyframes gsArrowR{0%,100%{translate:0 0}50%{translate:12% 6%}}
+@keyframes gsArrowL{0%,100%{translate:0 0}50%{translate:-12% 8%}}
+
+/* the player filling the window (iPhone full screen): black all around it, never over it */
+.gs-filled .gs-player{z-index:6;box-shadow:0 0 0 400vmax #000}
 .gs-spine{position:relative;margin-top:-0.4%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
 .gs-spine img{width:100%}
 .gs-stack-top{position:absolute;left:0;bottom:96%;width:100%}
@@ -1032,7 +1284,7 @@ const CSS = `
   linear-gradient(calc(115deg + var(--px) * 25deg),rgba(255,255,255,0) 35%,rgba(255,255,255,.4) 48%,rgba(255,255,255,0) 60%)}
 .gs-pin:hover .gs-pin-glare{opacity:1}
 @media (prefers-reduced-motion: reduce){
- .gs-tenny-pulse{animation:none;opacity:.8}
+ .gs-tenny-pulse,.gs-pick,.gs-pick-bubble,.gs-pick-arrow,.gs-stack.gs-nudge .gs-spine{animation:none !important;opacity:.95}
  .gs-pin-body,.gs-notebook-body{transform:none !important}
 }
 `
