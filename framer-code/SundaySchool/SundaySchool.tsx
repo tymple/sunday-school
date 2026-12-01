@@ -17,8 +17,9 @@ const WEEK = `${CDN}/ten-commandments`
 const GAME = `${WEEK}/game`
 const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"
 const LESSON_PDF = `${WEEK}/lesson/ten-commandments-lesson-placeholder.pdf`
-// GENESIS landing scene assets (genesis/ in the repo). Pin to a commit once pushed; the local preview overrides it.
-const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@genesis-landing/"
+// GENESIS landing scene assets (genesis/ in the repo), pinned to a commit so jsDelivr caches them for good.
+// To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
+const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
