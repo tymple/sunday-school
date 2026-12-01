@@ -1,5 +1,5 @@
 // GENESIS landing scene for tymple.com/sunday (signed-in view).
-// Phase 1: composition based on the approved mockup (1510 x 1041). Phase 2: the GENESIS TV works;
+// Phase 1: composition based on the approved mockup (1510 x 1041), plus a tall stacked version for phones. Phase 2: the GENESIS TV works;
 // on screens where the TV's glass is too small for YouTube's 200px player minimum, playing zooms the scene in on the TV.
 // Every position below is a percentage of that stage, so the scene scales as one piece.
 // The sky is the page's own cloud video behind this component.
@@ -20,25 +20,142 @@ export const TAPES: Tape[] = [
 ]
 export const FEATURED = "ten-commandments"
 
-// ---------------------------------------------------------------- layout (percent of the stage)
-const STAGE_W = 1510
-const STAGE_H = 1041
+// ---------------------------------------------------------------- layouts (percent of the stage)
+// Two compositions of the same objects: the wide one (the approved 1510 x 1041 mockup) and a tall one for phones
+// and portrait tablets (1000 x 2800), where the sections stack: logo, TV, tapes, lesson book, Tenny.
 type Box = { left: number; top: number; width: number; height?: number }
 const pct = (b: Box): React.CSSProperties => ({ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, ...(b.height ? { height: `${b.height}%` } : {}) })
-
-// TV master is 1330 x 1182: housing x 29-1280, y 27-1143; controls end at y 1038, feet from y ~1095
-const TV: Box = { left: 28, top: 19.7, width: 44 }
-const TV_H = TV.width * (STAGE_W / STAGE_H) * (1182 / 1330) // TV height in % of the stage
-// The glass hole is a bowed CRT shape (x 167-1134, y 140-715). The CRT picture fills it.
-const TV_SCREEN = { left: 12.56, top: 11.84, width: 72.71, height: 48.65 }
+// Two clouds, one look: the same cotton texture with no tinting.
+// Each is drawn twice: once behind the objects, and once in front with only its lower part showing
+// (a soft scalloped mask), so the TV feet, Tenny's shoes and the notebook's base sink into the same cloud.
+// cut = where the front copy starts, in % of the cloud's own height; bump = size of the bigger scallops, in % of its box.
+type Cloud = Box & { src: "cloudLong" | "cloudBig"; cut: number; bumpW: number; bumpH: number; shadow?: boolean }
+type Pin = { x: number; y: number }
+type Layout = {
+    name: "wide" | "tall"
+    w: number
+    h: number
+    fit: number // the stage may be this many window heights tall (1 = always fits)
+    tv: Box
+    tvH: number // TV height in % of the stage
+    player: Box & { height: number }
+    logo: Box
+    tenny: Box & { height: number }
+    notebook: Box
+    stack: Box
+    starW: number // % of the stage width
+    stars: { x: number; y: number; s: number }[]
+    clouds: Cloud[]
+    pinW: number // % of the stage width
+    pins: { hop: Pin; lesson: Pin; watch: Pin }
+}
+// TV master is 1330 x 1182: housing x 29-1280, y 27-1143; controls end at y 1038, feet from y ~1095.
 // The YouTube player gets the largest rectangle that fits entirely inside the glass (x 225-1076, y 181-674),
 // so no part of the TV ever sits in front of the player or its controls (YouTube embed rules).
-const PLAYER: Box & { height: number } = {
-    left: TV.left + TV.width * (225 / 1330),
-    top: TV.top + TV_H * (181 / 1182),
-    width: TV.width * (851 / 1330),
-    height: TV_H * (493 / 1182),
+const withTV = (l: Omit<Layout, "tvH" | "player">): Layout => {
+    const tvH = l.tv.width * (l.w / l.h) * (1182 / 1330)
+    const player = {
+        left: l.tv.left + l.tv.width * (225 / 1330),
+        top: l.tv.top + tvH * (181 / 1182),
+        width: l.tv.width * (851 / 1330),
+        height: tvH * (493 / 1182),
+    }
+    return { ...l, tvH, player }
 }
+
+const WIDE = withTV({
+    name: "wide",
+    w: 1510,
+    h: 1041,
+    fit: 1,
+    tv: { left: 28, top: 19.7, width: 44 },
+    // a little smaller, with more room above it; its bottom sits just above the TV housing (y 21%)
+    logo: { left: 50, top: 4, width: 19.5 },
+    // Tenny-with-controller clip is 420 x 520; Tenny fills x 40-317, y 229-491 of it.
+    // This box is that Tenny area; his feet land at y 72%, resting on the cloud with only the sole edges in it.
+    tenny: { left: 0, top: 35, width: 26.97, height: 37 },
+    notebook: { left: 77, top: 25, width: 17.5 },
+    stack: { left: 71.3, top: 66.5, width: 19.5 },
+    starW: 4.6,
+    stars: [
+        { x: 22.5, y: 15, s: 1 },
+        { x: 26.2, y: 9.5, s: 0.9 },
+        { x: 70.5, y: 17.5, s: 0.95 },
+        { x: 73.2, y: 8.5, s: 0.85 },
+        { x: 77.2, y: 13, s: 1 },
+    ],
+    clouds: [
+        // the featured cloud: Tenny, TV and tape stack. A touch flatter than the art (42% tall instead of 45.7%)
+        // so its soft bottom edge ends at ~98% of the stage instead of being cut off; front copy starts at stage y 73.5%
+        { src: "cloudLong", left: -3, top: 57, width: 106, height: 42, cut: 39.3, bumpW: 6.5, bumpH: 9 },
+        // the notebook's cloud wraps up its sides; front copy starts at stage y 53%
+        { src: "cloudBig", left: 67, top: 40, width: 36, cut: 50.4, bumpW: 10, bumpH: 12, shadow: true },
+    ],
+    pinW: 8.2,
+    // Hop sits just over Tenny's right foot
+    pins: { hop: { x: 12.4, y: 71.9 }, lesson: { x: 91.5, y: 55 }, watch: { x: 92.5, y: 87.5 } },
+})
+
+// The tall layout is drawn in units of a 1000 x 2800 stage, then turned into percentages.
+const TW = 1000
+const TH = 2800
+const tb = (left: number, top: number, width: number, height?: number) => ({
+    left: (left / TW) * 100,
+    top: (top / TH) * 100,
+    width: (width / TW) * 100,
+    ...(height ? { height: (height / TH) * 100 } : {}),
+})
+const tp = (x: number, y: number): Pin => ({ x: (x / TW) * 100, y: (y / TH) * 100 })
+const TALL = withTV({
+    name: "tall",
+    w: TW,
+    h: TH,
+    fit: 1.6, // taller than a phone screen: the page scrolls down to the book and Tenny
+    logo: tb(500, 90, 520),
+    tv: tb(70, 400, 860), // 764 tall: feet from y 1107, housing ends 1139
+    // tapes and Watch More, a little left of centre like the sketch
+    stack: tb(250, 1345, 330),
+    // the lesson book, then Tenny (box = the Tenny area, 277 x 262 in the clip), each with its pin to the right
+    notebook: tb(330, 1660, 290),
+    tenny: tb(265, 2165, 440, 416) as Box & { height: number },
+    starW: 7,
+    stars: [
+        { x: 8, y: 9.2, s: 1 },
+        { x: 14.5, y: 6.4, s: 0.85 },
+        { x: 85.5, y: 6.4, s: 0.85 },
+        { x: 92, y: 9.2, s: 1 },
+    ],
+    clouds: [
+        // under the TV: front copy starts at y 1110, just under where the feet begin
+        { src: "cloudLong", ...tb(-90, 992, 1180, 300), cut: 39.3, bumpW: 6.5, bumpH: 9 },
+        // under the tapes and the Watch More pin
+        { src: "cloudLong", ...tb(90, 1470, 800, 238), cut: 40, bumpW: 9, bumpH: 11, shadow: true },
+        // under the lesson book; it wraps up the book's sides
+        { src: "cloudBig", ...tb(170, 1850, 640), cut: 50.4, bumpW: 10, bumpH: 12, shadow: true },
+        // under Tenny: his soles sink just into the front copy (y 2576)
+        { src: "cloudLong", ...tb(40, 2458, 920, 300), cut: 39.3, bumpW: 8, bumpH: 10 },
+    ],
+    pinW: 19,
+    pins: { watch: tp(720, 1470), lesson: tp(735, 1905), hop: tp(790, 2440) },
+})
+
+// the tall layout for portrait screens (phones, tablets held upright)
+const TALL_QUERY = "(max-aspect-ratio: 4/5)"
+function useLayout(): Layout {
+    const mq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia(TALL_QUERY) : null
+    const [tall, setTall] = React.useState(() => !!mq?.matches)
+    React.useEffect(() => {
+        if (!mq) return
+        const on = () => setTall(mq.matches)
+        on()
+        mq.addEventListener?.("change", on)
+        return () => mq.removeEventListener?.("change", on)
+    }, [])
+    return tall ? TALL : WIDE
+}
+
+// The glass hole is a bowed CRT shape (x 167-1134, y 140-715). The CRT picture fills it.
+const TV_SCREEN = { left: 12.56, top: 11.84, width: 72.71, height: 48.65 }
 // Hit areas for the physical controls, in TV master pixels [left, top, right, bottom]
 const CONTROLS = {
     power: [163, 938, 263, 1038],
@@ -51,13 +168,6 @@ const CONTROLS = {
 } as const
 const LED = [286, 982, 314, 1010]
 const MIN_PLAYER_PX = 200 // YouTube: the player viewport must be at least 200 x 200
-// Logo: a little smaller, with more room above it; its bottom sits just above the TV housing (y 21%)
-const LOGO: Box = { left: 50, top: 4, width: 19.5 }
-// Tenny-with-controller clip is 420 x 520; Tenny fills x 40-317, y 229-491 of it.
-// This box is that Tenny area; his feet land at y 72%, resting on the cloud with only the sole edges in it.
-const TENNY = { left: 0, top: 35, width: 26.97, height: 37 }
-const NOTEBOOK: Box = { left: 77, top: 25, width: 17.5 }
-const STACK: Box = { left: 71.3, top: 66.5, width: 19.5 }
 // Hand-stacked look: each tape (top to bottom) sits a little off from the one below, in % of a tape's width, plus a hair of tilt
 const STAGGER = [
     { x: 3.5, r: 0.5 },
@@ -67,25 +177,6 @@ const STAGGER = [
     { x: -1.5, r: -0.2 },
 ]
 
-const STARS = [
-    { x: 22.5, y: 15, s: 1 },
-    { x: 26.2, y: 9.5, s: 0.9 },
-    { x: 70.5, y: 17.5, s: 0.95 },
-    { x: 73.2, y: 8.5, s: 0.85 },
-    { x: 77.2, y: 13, s: 1 },
-]
-// Two clouds, one look: the same cotton texture with no tinting.
-// Each is drawn twice: once behind the objects, and once in front with only its lower part showing
-// (a soft scalloped mask), so the TV feet, Tenny's shoes and the notebook's base sink into the same cloud.
-// cut = where the front copy starts, in % of the cloud's own height; bump = size of the bigger scallops, in % of its box.
-type Cloud = Box & { src: string; cut: number; bumpW: number; bumpH: number }
-const CLOUDS: Cloud[] = [
-    // the featured cloud: Tenny, TV and tape stack. A touch flatter than the art (42% tall instead of 45.7%)
-    // so its soft bottom edge ends at ~98% of the stage instead of being cut off; front copy starts at stage y 73.5%
-    { src: "cloudLong", left: -3, top: 57, width: 106, height: 42, cut: 39.3, bumpW: 6.5, bumpH: 9 },
-    // the notebook's cloud wraps up its sides; front copy starts at stage y 53%
-    { src: "cloudBig", left: 67, top: 40, width: 36, cut: 50.4, bumpW: 10, bumpH: 12 },
-]
 const cloudMask = (c: Cloud): React.CSSProperties => {
     // two rows of soft scallops (big, and smaller ones offset between them) sitting on the cut line, plus solid cloud below it
     const big = { w: c.bumpW, h: c.bumpH }
@@ -116,6 +207,7 @@ type Props = {
 
 export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, logo, onHop, onLesson, onWatchMore, onTrack }: Props) {
     const g = (p: string) => `${base}genesis/${p}`
+    const L = useLayout()
     sfx.base = g("sfx/")
     React.useEffect(() => {
         // fetch + decode the sounds once the scene is up and the browser is idle (no audio plays until a click)
@@ -131,19 +223,26 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
     const rootRef = React.useRef<HTMLDivElement>(null)
     const stageRef = React.useRef<HTMLDivElement>(null)
     const [zoom, setZoomState] = React.useState<null | { w: number; l: number; t: number }>(null)
-    // where the stage must sit so the TV fills ~90% of the visible window
+    // where the stage must sit so the TV fills ~90% of the visible window. On a phone that leaves the player under
+    // YouTube's 200px minimum, so it zooms further, until the glass spans the screen (the TV's sides go off the edges).
     const zoomBox = () => {
         const root = rootRef.current!
         const rr = root.getBoundingClientRect()
         const vw = root.clientWidth
         const vh = window.innerHeight
-        const housingH = (TV_H / 100) * (1116 / 1182) // housing height as a share of the stage height
-        const housingW = (TV.width / 100) * (1251 / 1330)
-        let w = ((0.9 * vh) / housingH) * (STAGE_W / STAGE_H)
-        w = Math.min(w, (0.94 * vw) / housingW)
-        const h = (w * STAGE_H) / STAGE_W
-        const cx = (w * (TV.left + TV.width * (654.5 / 1330))) / 100
-        const cy = (h * (TV.top + TV_H * (585 / 1182))) / 100
+        const ar = L.h / L.w
+        const housingH = (L.tvH / 100) * (1116 / 1182) // housing height as a share of the stage height
+        const housingW = (L.tv.width / 100) * (1251 / 1330)
+        let w = Math.min((0.9 * vh) / (housingH * ar), (0.94 * vw) / housingW)
+        const playerH = (sw: number) => sw * ar * (L.player.height / 100)
+        if (playerH(w) < MIN_PLAYER_PX) {
+            const need = MIN_PLAYER_PX / (ar * (L.player.height / 100))
+            w = Math.max(w, Math.min(need, (0.98 * vw) / (L.player.width / 100), (0.9 * vh) / (ar * (L.player.height / 100))))
+        }
+        const h = w * ar
+        const cx = (w * (L.tv.left + L.tv.width * (654.5 / 1330))) / 100
+        // keep the whole TV in view when it fits, else centre the picture and the buttons under it
+        const cy = (h * (L.tv.top + L.tvH * ((h * housingH <= 0.94 * vh ? 585 : 600) / 1182))) / 100
         return { w, l: vw / 2 - cx, t: vh / 2 - rr.top - cy }
     }
     // FLIP: lay the stage out at its new size at once (so the player is full size immediately), then animate the look
@@ -172,6 +271,10 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
             window.removeEventListener("keydown", onKey)
         }
     }, [!!zoom])
+    // switching layouts (turning a tablet) while zoomed: re-place the zoom for the new layout
+    React.useEffect(() => {
+        if (zoom) setZoomState(zoomBox())
+    }, [L])
     const pickTape = (id: string) => {
         if (tvBusy.current || id === loadedId) return
         sfx.play("insert")
@@ -187,35 +290,42 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
     }
 
     return (
-        <div ref={rootRef} className={`gs-root${zoom ? " gs-zoomed" : ""}`}>
+        <div ref={rootRef} className={`gs-root gs-${L.name}${zoom ? " gs-zoomed" : ""}`}>
             <style>{CSS}</style>
             {zoom && (
                 <button className="gs-zoom-back" onClick={() => tvApi.current?.leaveZoom()}>
                     ← Back
                 </button>
             )}
-            <div ref={stageRef} className="gs-stage" style={zoom ? { aspectRatio: `${STAGE_W} / ${STAGE_H}`, position: "absolute", width: zoom.w, left: zoom.l, top: zoom.t } : { aspectRatio: `${STAGE_W} / ${STAGE_H}` }}>
+            <div ref={stageRef} className="gs-stage" style={{
+                    aspectRatio: `${L.w} / ${L.h}`,
+                    ["--ar" as any]: (L.w / L.h) * L.fit,
+                    ["--starW" as any]: `${L.starW}%`,
+                    ["--pinW" as any]: `${L.pinW}%`,
+                    ...(zoom ? { position: "absolute", width: zoom.w, left: zoom.l, top: zoom.t } : {}),
+                }}
+            >
                 {/* hanging stars (the sky and its distant clouds are the page video) */}
-                {STARS.map((s, i) => (
+                {L.stars.map((s, i) => (
                     <span key={i} className="gs-star" style={{ left: `${s.x}%`, top: `${s.y}%`, ["--s" as any]: s.s }}>
                         <img src={g("env/star.webp")} alt="" />
                     </span>
                 ))}
 
-                <div className="gs-logo" style={pct(LOGO)}>
+                <div className="gs-logo" style={pct(L.logo)}>
                     {logo}
                 </div>
 
                 {/* clouds, behind the objects */}
-                {CLOUDS.map((c, i) => (
-                    <img key={i} className={`gs-cloud${c.src === "cloudBig" ? " gs-cloud-nb" : ""}`} src={g(`env/${c.src}.webp`)} alt="" style={pct(c)} />
+                {L.clouds.map((c, i) => (
+                    <img key={`${L.name}${i}`} className={`gs-cloud${c.shadow ? " gs-cloud-shadow" : ""}`} src={g(`env/${c.src}.webp`)} alt="" style={pct(c)} />
                 ))}
 
                 {/* GENESIS television */}
-                <GenesisTV g={g} tape={loaded} onEject={() => setLoadedId(null)} onBusy={(b) => (tvBusy.current = b)} onTrack={onTrack} zoomed={!!zoom} onZoom={setZoom} apiRef={tvApi} />
+                <GenesisTV g={g} tape={loaded} onEject={() => setLoadedId(null)} onBusy={(b) => (tvBusy.current = b)} onTrack={onTrack} zoomed={!!zoom} onZoom={setZoom} apiRef={tvApi} L={L} />
 
                 {/* Tenny with controller stands in front of the TV and starts the game */}
-                <button className="gs-tenny" style={{ left: `${TENNY.left}%`, top: `${TENNY.top}%`, width: `${TENNY.width}%`, height: `${TENNY.height}%` }} onClick={onHop} aria-label="Play Hop to It, Tenny!">
+                <button className="gs-tenny" style={pct(L.tenny)} onClick={onHop} aria-label="Play Hop to It, Tenny!">
                     <video autoPlay muted loop playsInline poster={`${tennyClips}/controller-first.webp`} aria-hidden="true">
                         <source src={`${tennyClips}/controller.mov`} type='video/quicktime; codecs="hvc1"' />
                         <source src={`${tennyClips}/controller.webm`} type="video/webm" />
@@ -225,7 +335,7 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 </button>
 
                 {/* notebook: opens the lesson */}
-                <button {...nbTilt} className="gs-notebook" style={pct(NOTEBOOK)} onClick={openLesson} aria-label="Open the lesson notebook">
+                <button {...nbTilt} className="gs-notebook" style={pct(L.notebook)} onClick={openLesson} aria-label="Open the lesson notebook">
                     <span className="gs-notebook-body">
                         <img src={notebookSrc} alt="" />
                         <i className="gs-notebook-glare" style={{ WebkitMaskImage: `url(${notebookSrc})`, maskImage: `url(${notebookSrc})` }} aria-hidden="true" />
@@ -233,12 +343,12 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 </button>
 
                 {/* the same clouds again in front, lower part only */}
-                {CLOUDS.map((c, i) => (
-                    <img key={i} className="gs-cloud gs-cloud-front" src={g(`env/${c.src}.webp`)} alt="" style={{ ...pct(c), ...cloudMask(c) }} />
+                {L.clouds.map((c, i) => (
+                    <img key={`${L.name}${i}`} className="gs-cloud gs-cloud-front" src={g(`env/${c.src}.webp`)} alt="" style={{ ...pct(c), ...cloudMask(c) }} />
                 ))}
 
                 {/* the tapes not in the TV, top to bottom; pick one to load it */}
-                <ul className="gs-stack" style={pct(STACK)} aria-label="Tapes">
+                <ul className="gs-stack" style={pct(L.stack)} aria-label="Tapes">
                     {stack.map((t, i) => (
                         <li key={t.id} className="gs-spine" style={{ transform: `translateX(${STAGGER[i]?.x ?? 0}%) rotate(${STAGGER[i]?.r ?? 0}deg)` }}>
                             {i === 0 && <img className="gs-stack-top" src={g("tapes/stack-top.webp")} alt="" />}
@@ -249,10 +359,10 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                     ))}
                 </ul>
 
-                {/* navigation pins: Hop sits just over Tenny's right foot */}
-                <ReflectivePin x={12.4} y={71.9} src={g("pins/hop.webp")} sky={skyImg} label="Hop with Tenny!" onClick={() => (sfx.play("pin"), onHop())} />
-                <ReflectivePin x={91.5} y={55} src={g("pins/lesson.webp")} sky={skyImg} label="Lesson Plan" onClick={openLesson} />
-                <ReflectivePin x={92.5} y={87.5} src={g("pins/watch.webp")} sky={skyImg} label="Watch More" onClick={() => (sfx.play("pin"), onWatchMore?.())} />
+                {/* navigation pins */}
+                <ReflectivePin {...L.pins.hop} src={g("pins/hop.webp")} sky={skyImg} label="Hop with Tenny!" onClick={() => (sfx.play("pin"), onHop())} />
+                <ReflectivePin {...L.pins.lesson} src={g("pins/lesson.webp")} sky={skyImg} label="Lesson Plan" onClick={openLesson} />
+                <ReflectivePin {...L.pins.watch} src={g("pins/watch.webp")} sky={skyImg} label="Watch More" onClick={() => (sfx.play("pin"), onWatchMore?.())} />
             </div>
         </div>
     )
@@ -393,9 +503,10 @@ type TVProps = {
     onTrack?: Props["onTrack"]
     zoomed: boolean
     onZoom: (on: boolean) => void
+    L: Layout
     apiRef: React.MutableRefObject<{ leaveZoom: () => void } | null>
 }
-function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef }: TVProps) {
+function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef, L }: TVProps) {
     const [power, setPowerState] = React.useState(true)
     const [screen, setScreenState] = React.useState<TVScreen>(tape ? "cued" : "idle")
     const [playing, setPlaying] = React.useState(false)
@@ -678,7 +789,7 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef }
 
     return (
         <>
-            <div className="gs-tv" style={pct(TV)}>
+            <div className="gs-tv" style={pct(L.tv)}>
                 <div className={`gs-screen ss-video gs-screen-${screen}`} style={{ left: `${TV_SCREEN.left}%`, top: `${TV_SCREEN.top}%`, width: `${TV_SCREEN.width}%`, height: `${TV_SCREEN.height}%` }}>
                     {screen === "cued" && tape && (
                         <button className="gs-facade" onClick={press.play} aria-label={`Play ${tape.title}`}>
@@ -731,7 +842,7 @@ function GenesisTV({ g, tape, onEject, onBusy, onTrack, zoomed, onZoom, apiRef }
             <div
                 ref={playerBoxRef}
                 className="gs-player"
-                style={{ left: `${PLAYER.left}%`, top: `${PLAYER.top}%`, width: `${PLAYER.width}%`, height: `${PLAYER.height}%`, visibility: power && screen === "video" && !apiFailed ? "visible" : "hidden" }}
+                style={{ ...pct(L.player), visibility: power && screen === "video" && !apiFailed ? "visible" : "hidden" }}
             >
                 <div ref={hostRef} className="gs-player-host" />
             </div>
@@ -814,13 +925,13 @@ function ReflectivePin({ x, y, src, sky, label, onClick }: { x: number; y: numbe
 
 const CSS = `
 .gs-root{position:relative;z-index:1;width:100%;min-height:100vh;min-height:100svh;overflow:hidden;display:grid;place-items:center}
-.gs-stage{position:relative;width:min(100vw,calc(100vh * ${STAGE_W / STAGE_H}));width:min(100vw,calc(100svh * ${STAGE_W / STAGE_H}))}
+.gs-stage{position:relative;width:min(100vw,calc(100vh * var(--ar)));width:min(100vw,calc(100svh * var(--ar)))}
 .gs-stage img{display:block;-webkit-user-drag:none;user-select:none}
 .gs-stage button{position:absolute;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}
 .gs-stage button:focus{outline:none}
 .gs-stage button:focus-visible{outline:3px solid #FFE14A;outline-offset:4px;border-radius:14px}
 
-.gs-star{position:absolute;width:calc(4.6% * var(--s));transform:translate(-50%,-90.7%);pointer-events:none}
+.gs-star{position:absolute;width:calc(var(--starW) * var(--s));transform:translate(-50%,-90.7%);pointer-events:none}
 .gs-star img{width:100%}
 /* the rope keeps going up past the top of the stage on tall screens */
 .gs-star::before{content:"";position:absolute;left:50%;bottom:99%;width:2px;height:100vh;transform:translateX(-50%);background:#ecd3bf}
@@ -828,8 +939,8 @@ const CSS = `
 .gs-logo{position:absolute;transform:translateX(-50%);--logoW:100%;display:flex;justify-content:center}
 
 .gs-cloud{position:absolute;pointer-events:none;object-fit:fill}
-/* only the notebook's cloud gets a soft shadow: the featured cloud reaches the bottom edge of the landing, where a shadow would be cut off in a line */
-.gs-cloud.gs-cloud-nb:not(.gs-cloud-front){filter:drop-shadow(0 18px 26px rgba(30,60,110,.16))}
+/* only clouds away from the bottom edge get a soft shadow: at the bottom edge of the landing a shadow would be cut off in a line */
+.gs-cloud.gs-cloud-shadow:not(.gs-cloud-front){filter:drop-shadow(0 18px 26px rgba(30,60,110,.16))}
 
 .gs-tv{position:absolute;aspect-ratio:1330/1182;filter:drop-shadow(0 14px 22px rgba(10,40,90,.25))}
 .gs-tv-body{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -907,7 +1018,7 @@ const CSS = `
 @keyframes gsPulse{0%,100%{opacity:.3;transform:translate(-50%,-50%) scale(.85)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}}
 
 /* reflective pins: --px/--py run from -1 to 1 with the pointer */
-.gs-pin{--px:0;--py:0;width:8.2%;transform:translate(-50%,-50%);perspective:600px}
+.gs-pin{--px:0;--py:0;width:var(--pinW);transform:translate(-50%,-50%);perspective:600px}
 .gs-pin-body{position:relative;display:block;transform:translateY(calc(var(--lift,0) * -4%)) rotateX(calc(var(--py) * -16deg)) rotateY(calc(var(--px) * 16deg)) scale(var(--sc,1));
  transition:transform .5s cubic-bezier(.2,.8,.3,1);transform-style:preserve-3d;will-change:transform}
 .gs-pin:hover,.gs-pin:focus-visible{--lift:1;--sc:1.06}
