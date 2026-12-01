@@ -1,0 +1,311 @@
+{
+  "source": "Dropbox/landing page changes (masters untouched)",
+  "tv": {
+    "body": {
+      "src": "tv/genesis-tv.webp",
+      "w": 1330,
+      "h": 1182,
+      "master": "television/D318AC20-7E0C-4FA1-A176-B115AB707819.PNG"
+    },
+    "flap": {
+      "src": "tv/flap.webp",
+      "w": 680,
+      "h": 102,
+      "master": "television/D318AC20-7E0C-4FA1-A176-B115AB707819.PNG",
+      "crop": [
+        315,
+        820,
+        995,
+        922
+      ]
+    },
+    "geometry": {
+      "size": [
+        1330,
+        1182
+      ],
+      "screen": [
+        167,
+        140,
+        1134,
+        715
+      ],
+      "slot": [
+        315,
+        820,
+        995,
+        922
+      ],
+      "power": [
+        163,
+        938,
+        263,
+        1038
+      ],
+      "led": [
+        286,
+        982,
+        314,
+        1010
+      ],
+      "volDown": [
+        342,
+        957,
+        418,
+        1033
+      ],
+      "volUp": [
+        442,
+        957,
+        518,
+        1033
+      ],
+      "play": [
+        570,
+        958,
+        688,
+        1032
+      ],
+      "pause": [
+        715,
+        958,
+        826,
+        1032
+      ],
+      "eject": [
+        853,
+        958,
+        968,
+        1032
+      ],
+      "fullscreen": [
+        1002,
+        958,
+        1108,
+        1032
+      ]
+    }
+  },
+  "tapes": [
+    {
+      "id": "shout-day",
+      "title": "Shout Day",
+      "youtubeId": "K_gXAp4LovQ",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/shout-day-spine.webp",
+        "w": 640,
+        "h": 82,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          50,
+          210
+        ]
+      },
+      "angled": {
+        "src": "tapes/shout-day-angled.webp",
+        "w": 900,
+        "h": 419,
+        "master": "vhs tapes/18CE1DDA-9CD7-4650-8C7C-8CA3506CED48.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/shout-day.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/shout day.jpg"
+      }
+    },
+    {
+      "id": "books-of-the-bible",
+      "title": "Books of the Bible",
+      "youtubeId": "LrtTx0xbIIc",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/books-of-the-bible-spine.webp",
+        "w": 640,
+        "h": 83,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          210,
+          372
+        ]
+      },
+      "angled": {
+        "src": "tapes/books-of-the-bible-angled.webp",
+        "w": 900,
+        "h": 418,
+        "master": "vhs tapes/9BF2658E-4149-4A6F-948A-F0531E4C94A8.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/books-of-the-bible.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/books of bible.webp"
+      }
+    },
+    {
+      "id": "jesus-loves-me",
+      "title": "Jesus Loves Me",
+      "youtubeId": "fJ5Vmat13fI",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/jesus-loves-me-spine.webp",
+        "w": 640,
+        "h": 84,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          372,
+          535
+        ]
+      },
+      "angled": {
+        "src": "tapes/jesus-loves-me-angled.webp",
+        "w": 900,
+        "h": 424,
+        "master": "vhs tapes/FFF7F60D-77D7-404F-B8EF-5538986902D2.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/jesus-loves-me.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/jesus loves me.jpg"
+      }
+    },
+    {
+      "id": "his-eye-is-on-the-sparrow",
+      "title": "His Eye Is On the Sparrow",
+      "youtubeId": "GOVnHdawP5g",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/his-eye-is-on-the-sparrow-spine.webp",
+        "w": 640,
+        "h": 83,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          535,
+          696
+        ]
+      },
+      "angled": {
+        "src": "tapes/his-eye-is-on-the-sparrow-angled.webp",
+        "w": 900,
+        "h": 417,
+        "master": "vhs tapes/B7E465C5-2817-4A30-A131-C9832CCB96FC.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/his-eye-is-on-the-sparrow.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/his eye is on the sparrow.jpg"
+      }
+    },
+    {
+      "id": "be-a-good-neighbor",
+      "title": "Be A Good Neighbor",
+      "youtubeId": "MheHPCtmi7g",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/be-a-good-neighbor-spine.webp",
+        "w": 640,
+        "h": 83,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          696,
+          858
+        ]
+      },
+      "angled": {
+        "src": "tapes/be-a-good-neighbor-angled.webp",
+        "w": 900,
+        "h": 416,
+        "master": "vhs tapes/DAD5E96E-A7E8-426C-B02F-E885DCFA7F29.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/be-a-good-neighbor.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/Be A Good Neighbor.jpg"
+      }
+    },
+    {
+      "id": "ten-commandments",
+      "title": "Ten Commandments",
+      "youtubeId": "MheHPCtmi7g",
+      "placeholderVideo": true,
+      "spine": {
+        "src": "tapes/ten-commandments-spine.webp",
+        "w": 640,
+        "h": 84,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "rows": [
+          858,
+          1022
+        ]
+      },
+      "angled": {
+        "src": "tapes/ten-commandments-angled.webp",
+        "w": 900,
+        "h": 422,
+        "master": "vhs tapes/18806683-4EFB-4D3F-9D8C-9F4BE4DE3EA9.PNG"
+      },
+      "thumbnail": {
+        "src": "thumbs/ten-commandments.webp",
+        "w": 960,
+        "h": 540,
+        "master": "thumbnails/IMG_7596.PNG"
+      }
+    }
+  ],
+  "pins": {
+    "hop": {
+      "src": "pins/hop.webp",
+      "w": 360,
+      "h": 365,
+      "master": "navigation/6D801F89-7ACC-47AC-BFFA-A7041E371858.PNG"
+    },
+    "lesson": {
+      "src": "pins/lesson.webp",
+      "w": 360,
+      "h": 365,
+      "master": "navigation/6D801F89-7ACC-47AC-BFFA-A7041E371858.PNG"
+    },
+    "watch": {
+      "src": "pins/watch.webp",
+      "w": 360,
+      "h": 365,
+      "master": "navigation/6D801F89-7ACC-47AC-BFFA-A7041E371858.PNG"
+    }
+  },
+  "environment": {
+    "cloudBig": {
+      "src": "env/cloudBig.webp",
+      "w": 1400,
+      "h": 693,
+      "master": "environment/798F3240-AA4D-4115-87F0-1194340FCEC0.PNG"
+    },
+    "cloudLong": {
+      "src": "env/cloudLong.webp",
+      "w": 1800,
+      "h": 535,
+      "master": "environment/F645757E-CE70-408C-8760-CDD815721D7F.PNG"
+    },
+    "cloudTufts": {
+      "src": "env/cloudTufts.webp",
+      "w": 1800,
+      "h": 399,
+      "master": "environment/AABE8926-A0AF-4757-B2E6-D15A8FB67EAC.PNG"
+    },
+    "star": {
+      "src": "env/star.webp",
+      "w": 272,
+      "h": 1453,
+      "master": "environment/DC618D12-04E6-420A-921E-0880CC0CBFB9.PNG"
+    }
+  },
+  "stackTop": {
+    "src": "tapes/stack-top.webp",
+    "w": 640,
+    "h": 29,
+    "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG"
+  }
+}

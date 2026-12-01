@@ -1,0 +1,18 @@
+{
+  "name": "sunday-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "tsc --noEmit --jsx react-jsx --strict --skipLibCheck --target es2020 --moduleResolution bundler --module esnext --allowImportingTsExtensions --typeRoots ./node_modules/@types ../../framer-code/SundaySchool/GenesisScene.tsx"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.25.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^7.0.2"
+  }
+}

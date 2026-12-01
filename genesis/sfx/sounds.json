@@ -1,0 +1,176 @@
+{
+  "note": "CC0 sounds from BigSoundBank (Joseph Sardin). Trimmed, faded and levelled by tools/prepare_sounds.py.",
+  "sounds": {
+    "button-1": {
+      "use": "front-panel button (play, pause, volume, fullscreen), take 1",
+      "files": [
+        "sfx/button-1.m4a",
+        "sfx/button-1.wav"
+      ],
+      "seconds": 0.13,
+      "source": {
+        "title": "VHS player",
+        "page": "https://bigsoundbank.com/vhs-player-s2688.html",
+        "file": "UPLOAD/mp3/2688.mp3",
+        "cut": [
+          2.99,
+          3.12
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "button-2": {
+      "use": "front-panel button, take 2",
+      "files": [
+        "sfx/button-2.m4a",
+        "sfx/button-2.wav"
+      ],
+      "seconds": 0.127,
+      "source": {
+        "title": "VHS player",
+        "page": "https://bigsoundbank.com/vhs-player-s2688.html",
+        "file": "UPLOAD/mp3/2688.mp3",
+        "cut": [
+          28.503,
+          28.63
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "button-3": {
+      "use": "front-panel button, take 3",
+      "files": [
+        "sfx/button-3.m4a",
+        "sfx/button-3.wav"
+      ],
+      "seconds": 0.126,
+      "source": {
+        "title": "VHS player",
+        "page": "https://bigsoundbank.com/vhs-player-s2688.html",
+        "file": "UPLOAD/mp3/2688.mp3",
+        "cut": [
+          175.274,
+          175.4
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "power": {
+      "use": "power switch clunk",
+      "files": [
+        "sfx/power.m4a",
+        "sfx/power.wav"
+      ],
+      "seconds": 0.157,
+      "source": {
+        "title": "VHS player",
+        "page": "https://bigsoundbank.com/vhs-player-s2688.html",
+        "file": "UPLOAD/mp3/2688.mp3",
+        "cut": [
+          168.743,
+          168.9
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "crt-off": {
+      "use": "CRT screen collapsing when the TV turns off",
+      "files": [
+        "sfx/crt-off.m4a",
+        "sfx/crt-off.wav"
+      ],
+      "seconds": 0.21,
+      "source": {
+        "title": "Cathode screen off #3",
+        "page": "https://bigsoundbank.com/cathode-screen-off-3-s1785.html",
+        "file": "UPLOAD/mp3/1785.mp3",
+        "cut": [
+          0.0,
+          0.21
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "static": {
+      "use": "short analog static (power on, changing tapes)",
+      "files": [
+        "sfx/static.m4a",
+        "sfx/static.wav"
+      ],
+      "seconds": 0.4,
+      "source": {
+        "title": "Zapping",
+        "page": "https://bigsoundbank.com/zapping-s2134.html",
+        "file": "UPLOAD/mp3/2134.mp3",
+        "cut": [
+          0.0,
+          0.4
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "insert": {
+      "use": "VHS tape sliding in and the mechanism taking it",
+      "files": [
+        "sfx/insert.m4a",
+        "sfx/insert.wav"
+      ],
+      "seconds": 1.78,
+      "source": {
+        "title": "VCR: Cassette Insertion",
+        "page": "https://bigsoundbank.com/vcr-cassette-insertion-s2690.html",
+        "file": "UPLOAD/mp3/2690.mp3",
+        "cut": [
+          0.22,
+          2.0
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "eject": {
+      "use": "eject motor and the tape popping out",
+      "files": [
+        "sfx/eject.m4a",
+        "sfx/eject.wav"
+      ],
+      "seconds": 1.55,
+      "source": {
+        "title": "VCR: cassette output",
+        "page": "https://bigsoundbank.com/vcr-cassette-output-s2694.html",
+        "file": "UPLOAD/mp3/2694.mp3",
+        "cut": [
+          1.15,
+          2.7
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    },
+    "pin": {
+      "use": "light click for the navigation pins",
+      "files": [
+        "sfx/pin.m4a",
+        "sfx/pin.wav"
+      ],
+      "seconds": 0.14,
+      "source": {
+        "title": "Computer mouse",
+        "page": "https://bigsoundbank.com/computer-mouse-s0029.html",
+        "file": "UPLOAD/mp3/0029.mp3",
+        "cut": [
+          1.54,
+          1.68
+        ]
+      },
+      "creator": "Joseph Sardin, BigSoundBank.com",
+      "license": "CC0 1.0 (public domain); attribution not required"
+    }
+  }
+}

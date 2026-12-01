@@ -670,6 +670,9 @@ const StickerPeel = ({
         sticker.maskH = maskH;
         sticker.hull = convexHull(points);
         sticker.ready = true;
+        // place it again now that its real height is known: before loading it was treated as square,
+        // which pushed tall-in-the-box stickers (wide banners near an edge) away from their spot
+        if (!state.press && !state.vx && !state.vy) state.placed = false;
         layout();
         wake();
       };
