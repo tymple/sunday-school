@@ -52,7 +52,10 @@ function fieldTripMusic() {
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
-const SKY_VIDEO = "https://framerusercontent.com/assets/ciVjgfNGgOz1aqdbNl3R4SlD0U.mp4"
+// the cloud loop, 1280 wide (was a 7.7 MB 1080p MP4): WebM ~120 KB, MP4 ~330 KB fallback; a pre-blurred still behind the login
+const SKY_WEBM = `${FIELD_TRIP_BASE}ui/sky.webm`
+const SKY_MP4 = `${FIELD_TRIP_BASE}ui/sky.mp4`
+const SKY_BLUR = `${FIELD_TRIP_BASE}ui/sky-blur.webp`
 const PENCIL = `url("${CDN}/brand/pencil-cursor-40.png") 1 1, auto`
 const ROUND_KEY = "ss-tc-round"
 const VERSIONS = ["A", "B", "C", "D"]
@@ -355,7 +358,7 @@ const CSS = `
 .ss-root.ss-in, .ss-root.ss-in *{cursor:${PENCIL}}
 .ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
+.ss-bg-blur{transform:scale(1.04)}
 .ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow-x:hidden;overflow-y:auto}
 .ss-login-logo{flex:none;width:min(380px,78vw,46vh);--logoW:100%;filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
 /* the cotton cloud is drawn larger than the form (::before) so the words sit inside its puffy middle */
@@ -1542,6 +1545,26 @@ function SundayLogin() {
     )
 }
 
+/** The sky loop: paused while the tab is hidden, so it never decodes in the background. */
+function SkyVideo() {
+    const ref = React.useRef<HTMLVideoElement | null>(null)
+    useEffect(() => {
+        const f = () => {
+            const v = ref.current
+            if (!v) return
+            if (document.hidden) v.pause()
+            else v.play().catch(() => {})
+        }
+        document.addEventListener("visibilitychange", f)
+        return () => document.removeEventListener("visibilitychange", f)
+    }, [])
+    return (
+        <video ref={ref} autoPlay muted loop playsInline preload="auto" poster={SKY_IMG}>
+            <source src={SKY_WEBM} type="video/webm" />
+            <source src={SKY_MP4} type="video/mp4" />
+        </video>
+    )
+}
 function MyWave({ base, a, name }: { base: string; a: any; name: string }) {
     const m = useAvatarManifest(base)
     return <WavingPuppet base={base} m={m} a={a} label={`${name} waving, holding the game controller`} />
@@ -1559,6 +1582,7 @@ function SundaySchoolPage() {
     const [tripOpen, setTripOpen] = useState(false)
     const [tripGoTo, setTripGoTo] = useState<"chicago" | null>(null)
     const who = usePlayer()
+    const reduceMotion = useReducedMotion()
     const [choose, setChoose] = useState(0)
     const [meOpen, setMeOpen] = useState(false)
     const [gateOpen, setGateOpen] = useState(true)
@@ -1579,9 +1603,15 @@ function SundaySchoolPage() {
         <div className={`ss-root ${inside ? "ss-in" : ""}`}>
             <style>{CSS}</style>
             <Portal>
-                <div className={`ss-bg ${session === "out" ? "ss-blur" : ""}`} aria-hidden="true">
-                    <img src={SKY_IMG} alt="" />
-                    <video src={SKY_VIDEO} autoPlay muted loop playsInline poster={SKY_IMG} />
+                <div className="ss-bg" aria-hidden="true">
+                    {session === "out" ? (
+                        <img src={SKY_BLUR} alt="" className="ss-bg-blur" />
+                    ) : (
+                        <>
+                            <img src={SKY_IMG} alt="" />
+                            {!reduceMotion && <SkyVideo />}
+                        </>
+                    )}
                 </div>
             </Portal>
 
