@@ -156,6 +156,36 @@ def fit_hand(lo):
 HEAD_IN = np.zeros((CH, POSE_W), bool)  # the head layer's silhouette on the pose canvas, a little inset
 HEAD_IN[:, OFFSET:OFFSET + CW] = cv2.erode((head[..., 3] > 128).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
 
+HEAD_FULL = np.zeros((CH, POSE_W), bool)
+HEAD_FULL[:, OFFSET:OFFSET + CW] = head[..., 3] > 128
+
+
+def seat_head(B, SK, keep):
+    """The old head's chin and neck stub ended in a flat cut below the new, rounder chin: a felt slab that read as
+    a neck come loose from the body. The new head sits lower instead, its chin resting on the collar as on the
+    builder's puppet (the app drops it by `drop` px), and the felt left beside the chin goes. `keep` (the raised
+    arms) is never touched. Returns the new body and skin masks and the drop."""
+    cx = int(ANCHOR[0])
+    y_hb = int(np.nonzero(HEAD_FULL[:, cx])[0].max())  # chin bottom, mid-face
+    jaw = np.nonzero(HEAD_FULL[y_hb - 40])[0]
+    hw = 0.25 * (jaw.max() - jaw.min())
+    cloth = B & ~SK & ~keep
+    # solid fabric, not the thin pale outline left along the top of the old neck slab
+    cloth = cv2.erode(cloth.astype(np.uint8), np.ones((9, 1), np.uint8)).astype(bool)
+    ys = []
+    for x in range(int(cx - hw), int(cx + hw) + 1):  # the collar: the first cloth under the chin, across the neck
+        c = np.nonzero(cloth[y_hb - 30:, x])[0]
+        if c.size:
+            ys.append(y_hb - 30 + c.min())
+    y_c = int(np.median(ys)) if ys else y_hb
+    drop = int(np.clip(y_c - 4 - y_hb + 10, 0, 50))  # the chin overlaps the collar by ~10 px
+    head = np.roll(HEAD_FULL, drop, axis=0)
+    yy, xx = np.mgrid[0:CH, 0:POSE_W]
+    slab = SK & ~keep & ~head & (yy < y_c + 6) & (xx > jaw.min() - 20) & (xx < jaw.max() + 20)
+    slab = cv2.dilate(slab.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & SK & ~keep & ~head
+    return B & ~slab, SK & ~slab, drop
+
+
 TONES = {s["id"]: tuple(int(s["swatch"][i:i + 2], 16) for i in (1, 3, 5)) for s in man["skin"]}
 
 pose = {"canvas": [POSE_W, CH], "offset": OFFSET, "outfits": {}}
@@ -281,8 +311,9 @@ for oid, (y0, y1) in zip(IDS, ROWS):
     B, SK, AB, WV = (B & ~gone) | hi, (SK & ~gone) | hi, AB | hi, (WV & ~gone) | hi
     # the shoulders also rise above the old chin line; the front layers are drawn over the new head, so they
     # must stay off it, or a patch of sleeve cuts into the jaw
-    WV &= ~HEAD_IN
-    AB &= ~HEAD_IN
+    B, SK, drop = seat_head(B, SK, AB | WV)
+    WV &= ~np.roll(HEAD_IN, drop, axis=0)
+    AB &= ~np.roll(HEAD_IN, drop, axis=0)
     save(f"pose-{oid}", big, B & ~SK)
     grown = cv2.dilate(SK.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & B
     skins = {}
@@ -301,8 +332,8 @@ for oid, (y0, y1) in zip(IDS, ROWS):
     oy, ox = np.nonzero(org)
     play = [round(float(ox.mean()), 1), round(float(oy.mean()), 1), round(float((ox.max() - ox.min()) / 2), 1)]
     pose["outfits"][oid] = {"src": f"avatar/pose-{oid}.webp", "skin": skins, "still": f"avatar/pose-still-{oid}.png", "ctl": f"avatar/pose-ctl-{oid}.png",
-                            "wave": f"avatar/pose-wave-{oid}.png", "pivot": [round(float(P[0]), 1), round(float(P[1]), 1)], "play": play}
-    print(oid, "scale", round(float(K), 2), "pivot", pose["outfits"][oid]["pivot"])
+                            "wave": f"avatar/pose-wave-{oid}.png", "pivot": [round(float(P[0]), 1), round(float(P[1]), 1)], "play": play, "drop": drop}
+    print(oid, "scale", round(float(K), 2), "pivot", pose["outfits"][oid]["pivot"], "head drop", drop)
     if CHECK:
         checks.append((oid, big, B, SK, AB, WV))
 

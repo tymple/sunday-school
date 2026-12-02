@@ -435,14 +435,15 @@
     "ctl": "avatar/pose-ctl-varsity-s.png",
     "wave": "avatar/pose-wave-varsity-s.png",
     "pivot": [
-     702.4,
-     433.0
+     727.5,
+     434.4
     ],
     "play": [
-     238.1,
-     410.1,
-     35.5
-    ]
+     215.0,
+     408.8,
+     39.0
+    ],
+    "drop": 48
    },
    "christian-tee": {
     "src": "avatar/pose-christian-tee.webp",
@@ -460,14 +461,15 @@
     "ctl": "avatar/pose-ctl-christian-tee.png",
     "wave": "avatar/pose-wave-christian-tee.png",
     "pivot": [
-     689.2,
-     433.0
+     712.9,
+     434.4
     ],
     "play": [
-     238.3,
-     406.1,
-     34.0
-    ]
+     215.3,
+     404.4,
+     38.0
+    ],
+    "drop": 39
    },
    "john316-tee": {
     "src": "avatar/pose-john316-tee.webp",
@@ -485,14 +487,15 @@
     "ctl": "avatar/pose-ctl-john316-tee.png",
     "wave": "avatar/pose-wave-john316-tee.png",
     "pivot": [
-     685.8,
-     433.0
+     709.1,
+     434.4
     ],
     "play": [
-     236.4,
-     402.0,
-     35.5
-    ]
+     213.3,
+     400.1,
+     39.0
+    ],
+    "drop": 34
    },
    "varsity-b": {
     "src": "avatar/pose-varsity-b.webp",
@@ -510,14 +513,15 @@
     "ctl": "avatar/pose-ctl-varsity-b.png",
     "wave": "avatar/pose-wave-varsity-b.png",
     "pivot": [
-     682.5,
-     433.1
+     705.5,
+     434.4
     ],
     "play": [
-     231.8,
-     401.0,
-     34.5
-    ]
+     208.2,
+     399.1,
+     38.0
+    ],
+    "drop": 34
    },
    "good-vibes": {
     "src": "avatar/pose-good-vibes.webp",
@@ -535,14 +539,15 @@
     "ctl": "avatar/pose-ctl-good-vibes.png",
     "wave": "avatar/pose-wave-good-vibes.png",
     "pivot": [
-     698.6,
-     433.4
+     723.3,
+     434.8
     ],
     "play": [
-     233.2,
-     402.4,
-     35.0
-    ]
+     209.8,
+     400.5,
+     38.5
+    ],
+    "drop": 35
    },
    "smiley-tee": {
     "src": "avatar/pose-smiley-tee.webp",
@@ -560,14 +565,15 @@
     "ctl": "avatar/pose-ctl-smiley-tee.png",
     "wave": "avatar/pose-wave-smiley-tee.png",
     "pivot": [
-     676.9,
-     434.5
+     699.4,
+     436.0
     ],
     "play": [
-     206.9,
-     392.9,
-     35.0
-    ]
+     180.7,
+     390.1,
+     39.0
+    ],
+    "drop": 34
    },
    "flannel": {
     "src": "avatar/pose-flannel.webp",
@@ -585,14 +591,15 @@
     "ctl": "avatar/pose-ctl-flannel.png",
     "wave": "avatar/pose-wave-flannel.png",
     "pivot": [
-     676.2,
-     435.4
+     698.6,
+     436.9
     ],
     "play": [
-     198.8,
-     400.9,
-     33.5
-    ]
+     171.7,
+     399.0,
+     37.0
+    ],
+    "drop": 31
    },
    "utility-skirt": {
     "src": "avatar/pose-utility-skirt.webp",
@@ -610,14 +617,15 @@
     "ctl": "avatar/pose-ctl-utility-skirt.png",
     "wave": "avatar/pose-wave-utility-skirt.png",
     "pivot": [
-     676.9,
-     435.4
+     699.3,
+     436.9
     ],
     "play": [
-     212.3,
-     390.4,
-     34.0
-    ]
+     186.6,
+     387.3,
+     38.0
+    ],
+    "drop": 31
    }
   }
  }

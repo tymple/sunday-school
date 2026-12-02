@@ -302,6 +302,17 @@ def tint_hair(bgr, m, lo, hi):
     return out
 
 
+def nearest_fill(bgr, src, dst):
+    """paint the `dst` pixels the colour of the nearest `src` pixel"""
+    _, lab = cv2.distanceTransformWithLabels((~src).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    ys, xs = np.nonzero(src)
+    col = np.zeros((lab.max() + 1, 3), np.float32)
+    col[lab[ys, xs]] = bgr[ys, xs]
+    out = bgr.astype(np.float32).copy()
+    out[dst] = col[lab[dst]]
+    return out
+
+
 def save(name, bgr, mask, soften=0.6, edge=2):
     if edge:
         bgr = bleed(bgr, mask, edge)
@@ -363,10 +374,29 @@ def build():
     red = red_of(hairb) & hm
     hm &= ~(red & ~largest(red))
     hm = largest(cv2.morphologyEx(hm.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))).astype(bool))
-    # every felt pixel takes the tone (highlights included), only the eyes, brows and mouth keep their colour
-    _, _, vv = hsv_of(hairb)
-    feat = fill_holes(red_of(hairb) | (vv < 80)) & hm
-    hrgb, ha = warp(hairb, T_head), warpm(hm, T_head)
+    # the pale highlight along the upper lip fell outside the felt: it left see-through specks there. Close them
+    # and paint them from the felt and mouth around them
+    whole = fill_holes(cv2.morphologyEx(hm.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)).astype(bool))
+    gaps = whole & ~hm
+    hm = whole
+    board = cv2.inpaint(hairb, gaps.astype(np.uint8) * 255, 4, cv2.INPAINT_TELEA) if gaps.any() else hairb
+    # every felt pixel takes the tone (highlights included), only the eyes, brows and mouth keep their colour.
+    # The mouth is red felt shading to deep maroon at the top, under the lip: by hue, at any brightness (by
+    # brightness alone the maroon fell outside it, was tinted as skin, and turned pale tan on light tones)
+    hh, ss, vv = hsv_of(board)
+    reddish = ((hh <= 6) | (hh >= 168)) & (ss > 110) & (vv > 25)
+    seed = red_of(board) & hm
+    nl, lab = cv2.connectedComponents((reddish & hm).astype(np.uint8))
+    mouth = np.isin(lab, np.unique(lab[seed & (lab > 0)]))
+    mouth = fill_holes(cv2.morphologyEx(mouth.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)).astype(bool)) & hm
+    # its rim pixels are half felt, half red: tinted, they made a light line round the mouth on dark tones
+    rim = cv2.dilate(mouth.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & hm & ~mouth & ((hh <= 12) | (hh >= 168))
+    core = cv2.erode(mouth.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2).astype(bool)
+    board = nearest_fill(board, core, rim | (mouth & ~core)).astype(np.uint8)  # the mouth's own edge is half felt too  # so they take the mouth's own red, not the board's tan
+    mouth |= rim
+    feat = fill_holes(mouth | (vv < 80)) & hm
+    print("head: lip gaps", int(gaps.sum()), "mouth px", int(mouth.sum()))
+    hrgb, ha = warp(board, T_head), warpm(hm, T_head)
     hskin = ha & warpm(hm & ~feat, T_head)
     for tid, (label, rgb) in TONES.items():
         save(f"head-{tid}", tint_skin(hrgb, hskin, rgb), ha)
@@ -382,6 +412,21 @@ def build():
         T = sim_from_eyes(eyes, EYES)
         m = warpm(cell_hair(hid, box, eyes), T)
         rgb = warp(hairb, T)
+        # the board's pale seam between this hair and its own face would show as a white outline round the new
+        # head: fill thin gaps between the hair and the head with the nearest hair
+        seam = cv2.morphologyEx((m | ha).astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))).astype(bool)
+        seam &= ~m & ~cv2.erode(ha.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+        seam &= cv2.dilate(m.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        if seam.any():
+            # from the hair a few pixels in (its own edge is part board-white), a touch darker: it is in the
+            # shadow behind the face
+            core = cv2.erode(m.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3).astype(bool)
+            src = core if core.sum() > 50 else m
+            # the hair's own pale edge along the seam goes too
+            redo = seam | (m & ~src & cv2.dilate(seam.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool))
+            rgb = nearest_fill(rgb, src, redo)
+            rgb[redo] *= 0.82
+            m = m | seam
         colors = {}
         for cid, (_, lo, hi, _) in HAIR_COLORS.items():
             src = rgb if lo is None else tint_hair(rgb, m, lo, hi)
