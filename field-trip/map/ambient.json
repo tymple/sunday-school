@@ -69,19 +69,7 @@
    0.6,
    0.9
   ],
-  "motion": "jump"
- },
- "ferris-wheel": {
-  "src": "map/amb/ferris-wheel.webp",
-  "x": 267,
-  "y": 213,
-  "w": 153,
-  "h": 153,
-  "pivot": [
-   0.5,
-   0.5
-  ],
-  "motion": "spin"
+  "motion": "rock"
  },
  "sailboat": {
   "src": "map/amb/sailboat.webp",
@@ -93,7 +81,7 @@
    0.5,
    0.95
   ],
-  "motion": "rock"
+  "motion": "circle"
  },
  "whale-tail": {
   "src": "map/amb/whale-tail.webp",
@@ -168,12 +156,6 @@
     516,
     64,
     16
-   ],
-   [
-    150,
-    669,
-    66,
-    15
    ],
    [
     1185,

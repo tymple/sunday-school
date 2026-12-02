@@ -31,25 +31,25 @@ export const DESTINATIONS: Dest[] = [
 ]
 const MAP_W = 1671
 const MAP_H = 941
-// The whole globe: the painting (0..MAP_W x 0..MAP_H) sits on a bigger ocean globe with sky around it,
-// so zooming out shows the globe's left, right and bottom edges and sky above. The painting fades into
-// the globe's ocean at its sides and bottom; its own sky and skyline stay on top.
-const GLOBE = { cx: MAP_W / 2, cy: 600, rx: 1060, ry: 680 }
-// the globe's own rim is hidden above this line (map px): up there the painting's horizon is the horizon
-const GLOBE_TOP = 190
-// how far the camera may roam (map px): the globe plus a margin of sky, and more sky above
-const WORLD = { x0: GLOBE.cx - GLOBE.rx - 130, x1: GLOBE.cx + GLOBE.rx + 130, y0: -280, y1: GLOBE.cy + GLOBE.ry + 110 }
+// The camera. The whole painting fits the screen at the opening view, with SKY_VIEW px of sky above it and
+// the penguins' ice on the bottom edge; water (ocean-tile.webp) and sky fill whatever the painting leaves
+// at the sides and top. The camera never shows below the painting, so the ice always sits on the bottom.
+const SKY_VIEW = 110 // sky above the painting at the opening view (map px)
+const HORIZON = 232 // where the painted sea meets the sky at the painting's left and right edges (map px)
+const ZOOM_MAX = 1.15 // closest zoom, as a multiple of "the painting fills the screen"
 function camLimits(vp: { w: number; h: number }) {
-    const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H) // the painting fills the screen
-    const fit = Math.min(vp.w / (WORLD.x1 - WORLD.x0), vp.h / (WORLD.y1 - WORLD.y0)) // the whole globe and sky fit
-    return { cover, min: Math.min(fit, cover), max: cover * 2.6 }
+    const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H)
+    const min = vp.h / (MAP_H + SKY_VIEW)
+    return { cover, min, max: Math.max(min, cover * ZOOM_MAX) }
 }
-// keep the camera on the world; an axis smaller than the screen is centred
-function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: number }) {
+// keepZoom: animations (the drop from the sky, the dive) may pass the zoom limits; position is still kept on the world
+function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: number }, keepZoom = false) {
     const { min, max } = camLimits(vp)
-    const s = clamp(c.s, min, max)
-    const ax = (lo: number, hi: number, view: number, pos: number) => ((hi - lo) * s <= view ? (view - (hi - lo) * s) / 2 - lo * s : clamp(pos, view - hi * s, -lo * s))
-    return { s, x: ax(WORLD.x0, WORLD.x1, vp.w, c.x), y: ax(WORLD.y0, WORLD.y1, vp.h, c.y) }
+    const s = keepZoom ? c.s : clamp(c.s, min, max)
+    const w = MAP_W * s
+    const x = w <= vp.w ? (vp.w - w) / 2 : clamp(c.x, vp.w - w, 0)
+    const y = clamp(c.y, vp.h - MAP_H * s, SKY_VIEW * s)
+    return { s, x, y }
 }
 
 // where the bus sits when the world opens (bottom-centre of the bus, in map px): where the art painted it
@@ -227,6 +227,19 @@ function CloudVeil({ base, closed, dur }: { base: string; closed: boolean; dur: 
 
 // ---------------------------------------------------------------- ambient life on the map (phase 6)
 type Amb = { src?: string; x: number; y: number; w?: number; h?: number; pivot?: [number, number]; motion: string; at?: number[][] }
+// the sailboat's loop: a flat ellipse in the open water west of South America (map px, from where it was painted).
+// Further away (top of the loop) it is a touch smaller; it turns to face the way it sails.
+const SAIL_LOOP = (() => {
+    const n = 24, rx = 46, ry = 17, ox = -22
+    let k = ""
+    for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI * 2
+        const face = Math.sin(a) > 0.02 ? -1 : 1 // along the near side it sails left
+        const depth = 1 + 0.06 * Math.sin(a)
+        k += `${((i / n) * 100).toFixed(2)}%{transform:translate(${(ox + rx * Math.cos(a)).toFixed(1)}px,${(ry * Math.sin(a)).toFixed(1)}px) scale(${(face * depth).toFixed(3)},${depth.toFixed(3)})}`
+    }
+    return `@keyframes ft-sail{${k}}`
+})()
 let ambPromise: Promise<Record<string, Amb>> | null = null
 function useAmbient(base: string, on: boolean) {
     const [a, setA] = useState<Record<string, Amb> | null>(null)
@@ -253,6 +266,13 @@ function Ambient({ base, amb }: { base: string; amb: Record<string, Amb> }) {
                         </div>
                     )
                 const [px, py] = a.pivot || [0.5, 1]
+                if (a.motion === "circle")
+                    // sails a slow loop (the sailboat in the Pacific), rocking as it goes
+                    return (
+                        <div key={k} className="ft-a ft-m-circle" style={{ left: a.x, top: a.y, width: a.w, height: a.h }}>
+                            <img className="ft-m-rock" src={`${base}${a.src}`} alt="" draggable={false} style={{ width: "100%", height: "100%", display: "block", transformOrigin: `${px * 100}% ${py * 100}%` }} />
+                        </div>
+                    )
                 return (
                     <img
                         key={k}
@@ -283,25 +303,6 @@ function useViewport() {
     return vp
 }
 
-// The painting, twice: once masked to the globe (its sides and bottom fade into the globe's ocean), once for
-// its sky and skyline above the horizon.
-const PLATE_GLOBE_MASK = `radial-gradient(${GLOBE.rx}px ${GLOBE.ry}px at ${GLOBE.cx}px ${GLOBE.cy}px, #000 90%, transparent 98%), linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%), linear-gradient(to bottom, #000 84%, transparent 99%)`
-const PLATE_SKY_MASK = `linear-gradient(to bottom, #000 0, #000 230px, transparent 330px), linear-gradient(to right, transparent 0, #000 13%, #000 87%, transparent 100%)`
-// fades a globe layer in below GLOBE_TOP (pad = how far the layer sticks out above the globe)
-const globeTopMask = (pad: number) => {
-    const t = GLOBE_TOP - (GLOBE.cy - GLOBE.ry) + pad
-    const m = `linear-gradient(to bottom, transparent ${t}px, #000 ${t + 110}px)`
-    return { maskImage: m, WebkitMaskImage: m }
-}
-function Plate({ src }: { src: string }) {
-    return (
-        <>
-            <img className="ft-map-plate" src={src} alt="" draggable={false} style={{ maskImage: PLATE_GLOBE_MASK, WebkitMaskImage: PLATE_GLOBE_MASK }} />
-            <img className="ft-map-plate ft-map-plate-sky" src={src} alt="" draggable={false} style={{ maskImage: PLATE_SKY_MASK, WebkitMaskImage: PLATE_SKY_MASK }} />
-        </>
-    )
-}
-
 function WorldMap({
     base,
     vp,
@@ -330,7 +331,7 @@ function WorldMap({
     calm: boolean
 }) {
     const layer = useRef<HTMLDivElement>(null)
-    const target = useRef<{ x: number; y: number } | null>(null)
+    const idle = useRef<ReturnType<typeof setTimeout> | null>(null)
     const drag = useRef<{ kind: "pan" | "bus"; id: number; sx: number; sy: number; cam: Cam; moved: boolean } | null>(null)
     const pinch = useRef<Map<number, { x: number; y: number }>>(new Map())
     const busRef = useRef(bus)
@@ -347,43 +348,6 @@ function WorldMap({
         return { x: (cx - c.x) / c.s, y: (cy - c.y) / c.s }
     }
 
-    // desktop: the bus eases after the pointer while it's over the map play area
-    useEffect(() => {
-        if (calm) return
-        let raf = 0
-        let last = performance.now()
-        const tick = (now: number) => {
-            const dt = Math.min(50, now - last) / 1000
-            last = now
-            const t = target.current
-            if (t && !lockedRef.current && !drag.current) {
-                const b = busRef.current
-                const dx = t.x - b.x, dy = t.y - b.y
-                const d = Math.hypot(dx, dy)
-                if (d > 3) {
-                    const step = Math.min(d, Math.max(40, d * 2.2) * dt) // smooth catch-up, never faster than the gap
-                    const face = Math.abs(dx) > 6 ? (dx > 0 ? "right" : "left") : b.face
-                    setBus({ x: b.x + (dx / d) * step, y: b.y + (dy / d) * step, face, moving: true })
-                } else if (b.moving) setBus({ ...b, moving: false })
-            }
-            raf = requestAnimationFrame(tick)
-        }
-        raf = requestAnimationFrame(tick)
-        const vis = () => {
-            if (document.hidden) cancelAnimationFrame(raf)
-            else {
-                last = performance.now()
-                raf = requestAnimationFrame(tick)
-            }
-        }
-        document.addEventListener("visibilitychange", vis)
-        return () => {
-            cancelAnimationFrame(raf)
-            document.removeEventListener("visibilitychange", vis)
-        }
-    }, [calm, setBus])
-
-    const inPlayArea = (m: { x: number; y: number }) => m.x > 60 && m.x < MAP_W - 60 && m.y > 150 && m.y < MAP_H - 30
 
     const onPointerDown = (e: React.PointerEvent) => {
         const el = e.target as HTMLElement
@@ -393,7 +357,6 @@ function WorldMap({
         if (busLocked && onBus) return
         drag.current = { kind: onBus ? "bus" : "pan", id: e.pointerId, sx: e.clientX, sy: e.clientY, cam: camRef.current, moved: false }
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-        if (onBus) target.current = null
     }
     const onPointerMove = (e: React.PointerEvent) => {
         if (pinch.current.has(e.pointerId)) pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -421,12 +384,11 @@ function WorldMap({
                 const m = toMap(e.clientX, e.clientY + 30)
                 const b = busRef.current
                 setBus({ x: clamp(m.x, 80, MAP_W - 80), y: clamp(m.y, 160, MAP_H - 20), face: m.x >= b.x ? "right" : "left", moving: true })
+                // a held, unmoving finger parks the bus: no engine shake, no smoke
+                if (idle.current) clearTimeout(idle.current)
+                idle.current = setTimeout(() => setBus((o) => ({ ...o, moving: false })), 140)
             }
             return
-        }
-        if (e.pointerType === "mouse" && !busLocked) {
-            const m = toMap(e.clientX, e.clientY)
-            target.current = inPlayArea(m) && !(e.target as HTMLElement).closest(".ft-card,.ft-hud") ? { x: m.x, y: m.y + 40 } : null
         }
     }
     const onPointerUp = (e: React.PointerEvent) => {
@@ -451,15 +413,14 @@ function WorldMap({
     const view = BUS_VIEWS[bus.face]
     const amb = useAmbient(base, !calm)
     return (
-        <div className="ft-mapview" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => (target.current = null)} onWheel={onWheel}>
+        <div className="ft-mapview" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
-                <div className="ft-sky" style={{ left: WORLD.x0 - 4000, top: WORLD.y0 - 4000, width: WORLD.x1 - WORLD.x0 + 8000, height: WORLD.y1 - WORLD.y0 + 8000 }} />
-                <div className="ft-globe-glow" style={{ left: GLOBE.cx - GLOBE.rx - 90, top: GLOBE.cy - GLOBE.ry - 90, width: GLOBE.rx * 2 + 180, height: GLOBE.ry * 2 + 180, ...globeTopMask(90) }} />
-                <div className="ft-globe" style={{ left: GLOBE.cx - GLOBE.rx, top: GLOBE.cy - GLOBE.ry, width: GLOBE.rx * 2, height: GLOBE.ry * 2, ...globeTopMask(0) }} />
-                <Plate src={`${base}map/world-map.webp`} />
-                {amb && <Plate src={`${base}map/world-map-live.webp`} />}
+                <div className="ft-sky" />
+                <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: `url(${base}map/ocean-tile.webp)` }} />
+                <div className="ft-sea ft-sea-r" style={{ ["--tile" as any]: `url(${base}map/ocean-tile.webp)` }} />
+                <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
+                {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
                 {amb && <Ambient base={base} amb={amb} />}
-                <div className="ft-globe-shade" style={{ left: GLOBE.cx - GLOBE.rx, top: GLOBE.cy - GLOBE.ry, width: GLOBE.rx * 2, height: GLOBE.ry * 2 }} />
                 {DESTINATIONS.map((d) => {
                     const open = d.released || preview
                     const sel = selected === d.id
@@ -619,9 +580,9 @@ export default function FieldTrip({
     const savedCam = useRef<Cam | null>(null)
 
     const { cover, min: minS } = camLimits(vp)
-    const fitCam = useCallback((s: number, cx = BUS_HOME.x, cy = MAP_H / 2): Cam => clampCamTo({ s, x: vp.w / 2 - cx * s, y: vp.h / 2 - cy * s }, vp), [vp])
-    // the opening view: the whole globe on wide screens; phones start on the bus with the painting filling the screen
-    const homeCam = () => (vp.w < vp.h ? fitCam(cover, BUS_HOME.x, MAP_H / 2) : fitCam(minS, GLOBE.cx, (WORLD.y0 + WORLD.y1) / 2))
+    const fitCam = useCallback((s: number, cx = BUS_HOME.x, cy = MAP_H / 2): Cam => clampCamTo({ s, x: vp.w / 2 - cx * s, y: vp.h / 2 - cy * s }, vp, true), [vp])
+    // the opening view: the whole world, sky on top, the penguins' ice on the bottom edge (phones: centred on the bus)
+    const homeCam = () => fitCam(minS, vp.w < vp.h ? BUS_HOME.x : MAP_W / 2, MAP_H)
     const [brake, setBrake] = useState(false)
     const [cam, setCamState] = useState<Cam>(() => ({ s: 1, x: 0, y: 0 }))
     const camRef = useRef(cam)
@@ -917,12 +878,12 @@ const CSS = `
 .ft-mapview{position:absolute;inset:0;cursor:grab;overflow:hidden;overflow:clip}
 .ft-mapview:active{cursor:grabbing}
 .ft-map{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;mask-composite:intersect;-webkit-mask-composite:source-in}
-/* the whole globe: sky all around, an ocean globe under the painting, and shading on its sides and bottom */
-.ft-sky{position:absolute;pointer-events:none;background:linear-gradient(to bottom,#2672BE 0,#2672BE 3700px,#3A8FD8 4280px,#4A9CE3 4430px,#62AEEB 4520px,#8BC6F4 4590px,#A4D4F9 4680px,#BFE1FB 5000px,#D3EBFC 5700px,#D3EBFC 100%)}
-.ft-globe{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 70% 70% at 46% 38%,#2C82C2 0,#1F74B0 45%,#175F9C 72%,#0E4A86 92%,#0A3D74 100%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.18)}
-.ft-globe-glow{position:absolute;pointer-events:none;background:radial-gradient(closest-side,rgba(225,243,255,.95) 88%,rgba(205,235,255,.45) 93%,rgba(205,235,255,0) 100%)}
-.ft-globe-shade{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 50% 50% at 50% 46%,transparent 70%,rgba(6,36,82,.22) 86%,rgba(6,36,82,.5) 100%);box-shadow:inset 0 -14px 30px rgba(255,255,255,.12);mask-image:linear-gradient(to bottom,transparent 22%,#000 44%);-webkit-mask-image:linear-gradient(to bottom,transparent 22%,#000 44%)}
+.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%)}
+/* sky above and beside the painting, and sea beyond its left and right edges (map px) */
+.ft-sky{position:absolute;left:-6000px;right:-6000px;top:-3000px;height:${3000 + HORIZON + 40}px;pointer-events:none;background:linear-gradient(to bottom,#2A7BC6 0,#2F84CF 2600px,#378ED8 3000px,#479BE3 3100px,#60ABEA 3160px,#85C3F2 3200px,#99CEF8 3225px,#A8D6FA 100%)}
+.ft-sea{position:absolute;top:${HORIZON - 6}px;bottom:0;width:6000px;pointer-events:none;background:linear-gradient(to bottom,rgba(150,205,245,.55) 0,rgba(150,205,245,0) 26px),var(--tile) 0 0/320px 320px repeat}
+.ft-sea-l{right:calc(100% - 70px)}
+.ft-sea-r{left:calc(100% - 70px)}
 .ft-map-sky{position:absolute;left:0;right:0;top:0;height:300px;overflow:hidden;pointer-events:none}
 .ft-map-sky img{position:absolute;left:-260px;animation:ft-drift linear infinite;filter:drop-shadow(0 6px 6px rgba(0,40,90,.12))}
 @keyframes ft-drift{from{transform:translateX(0)}to{transform:translateX(${MAP_W + 520}px)}}
@@ -956,6 +917,8 @@ const CSS = `
 .ft-m-spin{animation:ft-spin 48s linear infinite}
 @keyframes ft-spin{to{transform:rotate(360deg)}}
 .ft-m-rock{animation:ft-rock 4.6s ease-in-out infinite}
+.ft-m-circle{animation:ft-sail 46s linear infinite}
+${SAIL_LOOP}
 @keyframes ft-rock{0%,100%{transform:rotate(-2.2deg) translateY(0)}50%{transform:rotate(2.2deg) translateY(1.5px)}}
 .ft-m-sway{animation:ft-sway 5.5s ease-in-out infinite}
 @keyframes ft-sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(3deg)}}
@@ -985,12 +948,16 @@ const CSS = `
 .ft-exhaust-right{left:6%}
 .ft-exhaust-left{right:4%}
 .ft-bus-moving .ft-exhaust{opacity:1}
-.ft-exhaust i{position:absolute;width:22px;height:18px;margin:-9px 0 0 -11px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,#e9e4da 70%);animation:ft-puff 1s ease-out infinite}
-.ft-exhaust i:nth-child(2){animation-delay:.33s}
-.ft-exhaust i:nth-child(3){animation-delay:.66s}
-.ft-exhaust-right i{--dx:-34px}
-.ft-exhaust-left i{--dx:34px}
-@keyframes ft-puff{0%{transform:translate(0,0) scale(.3);opacity:.95}100%{transform:translate(var(--dx),-14px) scale(1.25);opacity:0}}
+/* cotton-ball smoke: each puff is three soft white balls that swell, drift back and up, and fade */
+.ft-exhaust i{position:absolute;width:18px;height:15px;margin:-8px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff 0,#fdfbf7 40%,#e6e0d6 78%,#cfc7ba 100%);box-shadow:inset -2px -3px 4px rgba(140,128,110,.28),0 2px 3px rgba(0,40,90,.12);opacity:0;animation:ft-puff 1.35s cubic-bezier(.2,.7,.3,1) infinite}
+.ft-exhaust i::before,.ft-exhaust i::after{content:"";position:absolute;border-radius:50%;background:inherit;box-shadow:inherit}
+.ft-exhaust i::before{width:72%;height:78%;left:-38%;top:30%}
+.ft-exhaust i::after{width:80%;height:86%;left:52%;top:-26%}
+.ft-exhaust i:nth-child(2){animation-delay:.45s}
+.ft-exhaust i:nth-child(3){animation-delay:.9s}
+.ft-exhaust-right i{--dx:-30px}
+.ft-exhaust-left i{--dx:30px}
+@keyframes ft-puff{0%{transform:translate(0,0) scale(.25);opacity:0}14%{opacity:1}70%{opacity:.85}100%{transform:translate(var(--dx),-20px) scale(1.55);opacity:0}}
 
 /* destination */
 .ft-scene{position:absolute;inset:0;background:#55ADE7;overflow:hidden;overflow:clip}
