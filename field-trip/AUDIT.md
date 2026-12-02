@@ -145,7 +145,24 @@ The whole Field Trip lives in one new Framer code file. GENESIS stays untouched 
      - The patch under the parked bus (kerb, flowers) is rough, but the bus covers it once it has pulled in.
      - The bus sprite comes from a 323 px reference view.
      - Big Mama appears only as the portrait in the question cloud: the brief keeps her out of the scene, and there's no in-seat art facing this way.
-4. School exterior → hallway → lockers → open locker + boombox. Halo Score + sticker board.
+4. 🟡 **School and Halo built and tested in the preview (1 Dec).**
+   - **Getting there:** Chicago's start screen has "Visit the school", and the finale has "Visit my locker". The camera turns around with a quick whip pan to the school across the road.
+   - **Inside:**
+     - Glowing doors push in to the hallway ("TO GOD BE THE GLORY").
+     - The lockers on either wall push in to the straight-on locker view.
+     - The yellow locker's door swings out on its right-hand hinge, a separate layer cut from the closed shot. The closed and open shots are aligned in `tools/prepare_field_trip.py`.
+   - **The open locker:**
+     - The boombox (or the tapes and CDs) opens a player with tapes, CDs, play/pause, previous/next and volume. Speakers pulse while it plays.
+     - Jacket, backpack, lunchbox and the door stickers show a short preview card. There's no shop and no payment.
+     - The backpack and lunchbox now carry the official logo (`brand/logo.png`) in place of the approximate one.
+   - **Halo Score + My Stickers:** opens from the gold-ring button on the map and in the school, and from the corkboard by the lockers.
+     - **Ring:** gold, with a dot-matrix score and an arc toward 100.
+     - **Corkboard:** real frame and plaque from the reference, with an empty cork.
+     - **New stickers:** they peel off a backing card once (StickerPeel), then can be dragged, or moved with the arrow keys, and the positions are saved.
+     - A new player starts at 0 with an empty board and a hint. Adult Halo points are never imported.
+   - **Music:** the theme song is already public. The other six originals are encoded to `field-trip/music-local/`, which is git-ignored, and play in the preview only, pending your OK to host them (§4 B6). Titles come from the file names; please confirm them.
+   - **Tested:** desktop 1440×900 and phone 375×812, all rooms there and back, door swing, boombox playback, sticker reveal, drag and save, no console errors.
+   - **Not yet:** a real phone and tablet. Progress and sticker positions are kept on the device (server table pending, §4 B5).
 5. Drag-and-drop engine + Baa, Salt, Timbuktu, Bird Island, Happy Valley; Palmas behind a flag.
 6. Ambient animation, reduced motion, mobile/tablet/desktop passes, regression check of GENESIS, the lesson and login.
 

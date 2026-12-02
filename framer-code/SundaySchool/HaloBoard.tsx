@@ -1,0 +1,211 @@
+// Halo Score + My Stickers (Field Trip phase 4). A child's own score, separate from the adult tymple Halo Score:
+// it only counts Field Trip rewards (first completion only), capped at 100. Earned stickers peel off a backing
+// sheet once, then live on the corkboard where they can be moved around (positions kept with the progress).
+// Until the server reward table is approved, progress lives on this device only (ss-ft-progress).
+import * as React from "react"
+import { useEffect, useRef, useState } from "react"
+import StickerPeel from "./StickerPeel.tsx"
+import { loadProgress } from "./ChicagoGame.tsx"
+
+export type StickerDef = { id: string; label: string; src: string; w: number } // w = width as a share of the cork
+const PROGRESS_KEY = "ss-ft-progress"
+type Placement = { x: number; y: number; r: number }
+type Prog = ReturnType<typeof loadProgress> & { placed?: Record<string, Placement> }
+
+function save(p: Prog) {
+    try {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(p))
+    } catch {}
+}
+
+// 5x7 dot-matrix digits for the score
+const DIGITS: Record<string, string[]> = {
+    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+}
+
+function HaloRing({ score }: { score: number }) {
+    const s = String(Math.max(0, Math.min(100, Math.round(score))))
+    const dot = 7.2
+    const cw = 5 * dot + dot * 1.4
+    const total = s.length * cw - dot * 1.4
+    const x0 = 120 - total / 2
+    const y0 = 128 - (7 * dot) / 2 + 8
+    const frac = Math.max(0, Math.min(1, score / 100))
+    const R = 104
+    const C = 2 * Math.PI * R
+    return (
+        <svg className="hb-ring" viewBox="0 0 240 240" role="img" aria-label={`Halo Score ${s} out of 100`}>
+            <defs>
+                <radialGradient id="hb-disc" cx="50%" cy="42%" r="60%">
+                    <stop offset="0" stopColor="#123a63" />
+                    <stop offset="1" stopColor="#07192c" />
+                </radialGradient>
+                <linearGradient id="hb-gold" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#FFF4A8" />
+                    <stop offset=".45" stopColor="#FFE600" />
+                    <stop offset="1" stopColor="#E6B23C" />
+                </linearGradient>
+                <filter id="hb-glow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="6" result="b" />
+                    <feMerge>
+                        <feMergeNode in="b" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+            </defs>
+            <circle cx="120" cy="120" r="112" fill="none" stroke="#FFE600" strokeOpacity=".35" strokeWidth="14" filter="url(#hb-glow)" />
+            <circle cx="120" cy="120" r="98" fill="url(#hb-disc)" />
+            <circle cx="120" cy="120" r={R} fill="none" stroke="url(#hb-gold)" strokeWidth="11" />
+            {/* progress toward 100 as a brighter arc */}
+            <circle cx="120" cy="120" r={R} fill="none" stroke="#fffbe0" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} transform="rotate(-90 120 120)" opacity={frac ? 0.95 : 0} />
+            <text x="120" y="76" textAnchor="middle" className="hb-ring-title">
+                HALO SCORE
+            </text>
+            {s.split("").map((d, i) =>
+                DIGITS[d].map((row, ry) =>
+                    row.split("").map((c, rx) => (
+                        <circle key={`${i}-${rx}-${ry}`} cx={x0 + i * cw + rx * dot + dot / 2} cy={y0 + ry * dot + dot / 2} r={dot * 0.36} fill={c === "1" ? "#FFE600" : "#1d3a58"} filter={c === "1" ? "url(#hb-glow)" : undefined} />
+                    ))
+                )
+            )}
+        </svg>
+    )
+}
+
+export default function HaloBoard({ base, stickers, onClose }: { base: string; stickers: StickerDef[]; onClose: () => void }) {
+    const [prog, setProg] = useState<Prog>(() => loadProgress() as Prog)
+    const placed = prog.placed || {}
+    const earned = stickers.filter((d) => prog.stickers.includes(d.id))
+    const fresh = earned.find((d) => !placed[d.id]) // earned but not yet peeled onto the board
+    const cork = useRef<HTMLDivElement>(null)
+    const drag = useRef<{ id: string; dx: number; dy: number } | null>(null)
+
+    const place = (id: string, p: Placement) => {
+        setProg((o) => {
+            const n = { ...o, placed: { ...(o.placed || {}), [id]: p } }
+            save(n)
+            return n
+        })
+    }
+    const stickOn = (d: StickerDef) => {
+        const i = Object.keys(placed).length
+        place(d.id, { x: 0.2 + ((i * 0.27) % 0.6), y: 0.3 + Math.floor(i / 3) * 0.35, r: [-4, 3, -2, 5][i % 4] })
+    }
+
+    useEffect(() => {
+        const k = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+        window.addEventListener("keydown", k)
+        return () => window.removeEventListener("keydown", k)
+    }, [onClose])
+
+    const onDown = (e: React.PointerEvent, id: string) => {
+        const r = cork.current!.getBoundingClientRect()
+        const p = placed[id]
+        drag.current = { id, dx: e.clientX - (r.left + p.x * r.width), dy: e.clientY - (r.top + p.y * r.height) }
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    }
+    const onMove = (e: React.PointerEvent) => {
+        const d = drag.current
+        if (!d) return
+        const r = cork.current!.getBoundingClientRect()
+        const x = Math.max(0.08, Math.min(0.92, (e.clientX - d.dx - r.left) / r.width))
+        const y = Math.max(0.12, Math.min(0.88, (e.clientY - d.dy - r.top) / r.height))
+        setProg((o) => ({ ...o, placed: { ...(o.placed || {}), [d.id]: { ...(o.placed || {})[d.id], x, y } } }))
+    }
+    const onUp = () => {
+        if (!drag.current) return
+        drag.current = null
+        setProg((o) => (save(o), o))
+    }
+    const nudge = (e: React.KeyboardEvent, id: string) => {
+        const m: Record<string, [number, number]> = { ArrowLeft: [-0.03, 0], ArrowRight: [0.03, 0], ArrowUp: [0, -0.03], ArrowDown: [0, 0.03] }
+        const v = m[e.key]
+        if (!v) return
+        e.preventDefault()
+        const p = placed[id]
+        place(id, { ...p, x: Math.max(0.08, Math.min(0.92, p.x + v[0])), y: Math.max(0.12, Math.min(0.88, p.y + v[1])) })
+    }
+
+    return (
+        <div className="hb-root" role="dialog" aria-label="Halo Score and my stickers">
+            <style>{CSS}</style>
+            <button type="button" className="hb-close" onClick={onClose} aria-label="Close">
+                ✕
+            </button>
+            <div className="hb-col">
+                <HaloRing score={prog.halo} />
+                <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
+                    <h2 className="hb-sr">My stickers</h2>
+                    <div className="hb-cork" ref={cork} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+                        {earned
+                            .filter((d) => placed[d.id])
+                            .map((d) => {
+                                const p = placed[d.id]
+                                return (
+                                    <button
+                                        key={d.id}
+                                        type="button"
+                                        className="hb-sticker"
+                                        aria-label={`${d.label} sticker. Drag, or use the arrow keys, to move it.`}
+                                        style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${d.w * 100}%`, transform: `translate(-50%, -50%) rotate(${p.r}deg)` }}
+                                        onPointerDown={(e) => onDown(e, d.id)}
+                                        onKeyDown={(e) => nudge(e, d.id)}
+                                    >
+                                        <img src={d.src} alt="" draggable={false} />
+                                    </button>
+                                )
+                            })}
+                        {earned.length === 0 && <p className="hb-empty">Play Hop with Tenny in Chicago to earn your first sticker!</p>}
+                    </div>
+                </div>
+            </div>
+
+            {fresh && (
+                <div className="hb-new" role="dialog" aria-label="New sticker">
+                    <div className="hb-new-card">
+                        <h2>You earned a new sticker!</h2>
+                        <p>Peel it off, then stick it on your board.</p>
+                        <div className="hb-peel">
+                            <StickerPeel imageSrc={fresh.src} width={150} rotate={-3} peelDirection={200} finish="gloss" intro draggable={false} />
+                        </div>
+                        <button type="button" className="hb-btn" onClick={() => stickOn(fresh)}>
+                            Stick it on my board
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}
+
+const CSS = `
+.hb-root{position:absolute;inset:0;z-index:35;background:radial-gradient(120% 90% at 50% 20%,#1b7cbf,#126CA6 45%,#0b4d7c);display:flex;align-items:center;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
+@keyframes hb-in{from{opacity:0}}
+.hb-col{display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
+.hb-ring{width:clamp(170px,26vh,250px);height:auto;overflow:visible}
+.hb-ring-title{font:800 17px Nunito,sans-serif;fill:#FFE600;letter-spacing:.06em}
+.hb-board{position:relative;width:min(720px,94vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
+.hb-cork{position:absolute;left:5.8%;top:20%;width:88.9%;height:71.3%;touch-action:none}
+.hb-sticker{position:absolute;padding:0;border:0;background:none;cursor:grab;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));touch-action:none}
+.hb-sticker:active{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.35))}
+.hb-sticker img{width:100%;display:block;pointer-events:none}
+.hb-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:0 12%;text-align:center;font:800 clamp(15px,2vw,20px)/1.3 Nunito,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.45)}
+.hb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hb-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:#70257C;color:#fff;font:900 20px/1 Nunito,sans-serif;cursor:pointer;z-index:2}
+.hb-new{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,25,44,.55);z-index:3;padding:16px}
+.hb-new-card{width:min(420px,100%);background:#FAF5ED;border-radius:30px;padding:24px 22px 20px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.hb-new-card h2{margin:0;font:400 30px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
+.hb-new-card p{margin:6px 0 0;font:700 16px/1.3 Nunito,sans-serif;color:#242222}
+.hb-peel{position:relative;height:250px;margin:10px auto 8px;width:240px;overflow:visible}
+.hb-btn{min-height:52px;padding:0 24px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
+@media (prefers-reduced-motion: reduce){.hb-root{animation:none}}
+`

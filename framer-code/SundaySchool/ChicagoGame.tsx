@@ -253,6 +253,7 @@ export default function ChicagoGame({
     cloudBg,
     onTrack,
     onMap,
+    onSchool,
     PlayButton,
 }: {
     base: string
@@ -265,6 +266,7 @@ export default function ChicagoGame({
     cloudBg: string
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    onSchool?: () => void // turn around: the Sunday School building across the road
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
 }) {
     const vo = (c?: Clip | null) => (c ? `${game}/vo/${c.file}` : "")
@@ -533,6 +535,11 @@ export default function ChicagoGame({
                     <PlayButton base={base} onClick={() => begin()} />
                 </div>
             )}
+            {phase === "start" && onSchool && (
+                <button type="button" className="cg-school" onClick={onSchool}>
+                    Visit the school ›
+                </button>
+            )}
 
             {C && S && phase === "question" && (
                 <div className="cg-q" role="dialog" aria-label={`Commandment ${n}: ${title}`}>
@@ -604,6 +611,11 @@ export default function ChicagoGame({
                             <button type="button" className="cg-btn" onClick={nextRound}>
                                 Play Round {((round + 1) % 4) + 1}
                             </button>
+                            {onSchool && (
+                                <button type="button" className="cg-btn cg-ghost" onClick={onSchool}>
+                                    Visit my locker
+                                </button>
+                            )}
                             <button type="button" className="cg-btn cg-ghost" onClick={onMap}>
                                 Back to World Map
                             </button>
@@ -660,6 +672,8 @@ const CSS = `
 .cg-start{position:absolute;left:30%;top:45%;transform:translate(-50%,-50%);animation:cg-pop .5s cubic-bezier(.3,1.5,.5,1) both}
 .cg-portrait .cg-start{left:50%;top:24%}
 @keyframes cg-pop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+
+.cg-school{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:52px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:#FAF5ED;color:#242222;font:900 16px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 5px 12px rgba(0,0,0,.3)}
 
 /* question cloud */
 .cg-q{position:absolute;left:max(10px,1.2vw);top:max(10px,1.5vh);width:min(660px,43vw);height:min(600px,70vh);display:flex;animation:cg-cloudin .45s cubic-bezier(.3,1.3,.5,1) both}

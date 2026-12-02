@@ -25,6 +25,23 @@ const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any)._
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@FIELDTRIP_COMMIT/field-trip/"
 const fieldTripOn = () => typeof window !== "undefined" && (!!(window as any).__SS_FIELD_TRIP || new URLSearchParams(window.location.search).has("fieldtrip"))
+// Boombox songs. Only the theme song is public today; the other original recordings play in the local preview
+// (field-trip/music-local, not committed) until they're approved for public hosting.
+function fieldTripMusic() {
+    const local: string | undefined = typeof window !== "undefined" ? (window as any).__SS_FIELD_TRIP_MUSIC : undefined
+    const songs = [
+        { id: "ten-commandments", title: "Ten Commandments", kind: "tape" as const },
+        { id: "books-of-the-bible", title: "Books of the Bible", kind: "tape" as const },
+        { id: "jesus-loves-me", title: "Jesus Loves Me", kind: "tape" as const },
+        { id: "good-neighbor", title: "Won’t You Be a Good Neighbor", kind: "tape" as const },
+        { id: "dance-revival", title: "Dance Revival", kind: "cd" as const },
+        { id: "sunday-school-may", title: "Sunday School May", kind: "cd" as const },
+    ]
+    return [
+        { id: "theme", title: "Sunday School Song", kind: "cd" as const, src: `${CDN}/brand/music/sunday-school-song.mp3` },
+        ...(local ? songs.map((s) => ({ ...s, src: `${local}${s.id}.m4a` })) : []),
+    ]
+}
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
@@ -1555,7 +1572,13 @@ function SundaySchoolPage() {
                         open={tripOpen}
                         preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
                         onExit={() => setTripOpen(false)}
-                        game={{ game: GAME, clips: CLIPS, bigMama: `${WEEK}/art/big-mama-sound-button.webp` }}
+                        game={{
+                            game: GAME,
+                            clips: CLIPS,
+                            bigMama: `${WEEK}/art/big-mama-sound-button.webp`,
+                            stickers: [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.22 }],
+                        }}
+                        music={fieldTripMusic()}
                         onTrack={(e, d) => track(`ft_${e}`, d)}
                     />
                 </>

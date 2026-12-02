@@ -1,3 +1,6 @@
 tools/preview/node_modules/
 tools/preview/dist/
 .claude/
+
+# boombox songs: preview only until approved for public hosting
+field-trip/music-local/

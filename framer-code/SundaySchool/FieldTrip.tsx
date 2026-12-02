@@ -6,6 +6,8 @@ import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
+import School, { type Track } from "./School.tsx"
+import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
 export type DestId = "chicago" | "baa" | "salt" | "timbuktu" | "bird-island" | "palmas" | "happy-valley"
@@ -422,24 +424,43 @@ function WorldMap({
 }
 
 // ---------------------------------------------------------------- a destination at ground level
-function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, sound, onTrack }: { base: string; dest: Dest; landing: boolean; onBack: () => void; onHome: () => void; game?: GameAssets; quick: boolean; sound: boolean; onTrack?: (e: string, d?: Record<string, any>) => void }) {
+function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, sound, onTrack, music, onHalo }: { base: string; dest: Dest; landing: boolean; onBack: () => void; onHome: () => void; game?: GameAssets; quick: boolean; sound: boolean; onTrack?: (e: string, d?: Record<string, any>) => void; music: Track[]; onHalo: () => void }) {
+    // Chicago has two places: the church courtyard and, across the road (turn around), the Sunday School building
+    const [place, setPlace] = useState<"courtyard" | "school">("courtyard")
+    const [pan, setPan] = useState<null | "toSchool" | "toCourt">(null)
+    const turn = async (to: "courtyard" | "school") => {
+        if (pan) return
+        onTrack?.("turn", { to })
+        if (quick) return setPlace(to)
+        setPan(to === "school" ? "toSchool" : "toCourt")
+        await wait(380)
+        setPlace(to)
+        await wait(420)
+        setPan(null)
+    }
+    const cloudBg = `url(${base}ui/cotton-cloud.webp)`
     return (
         <div className={`ft-scene ${landing ? "ft-scene-landing" : ""}`}>
             {dest.id === "chicago" && game ? (
-                <div className="ft-scene-live">
-                    <ChicagoGame
-                        base={base}
-                        game={game.game}
-                        clips={game.clips}
-                        bigMama={game.bigMama}
-                        sound={sound}
-                        quick={quick}
-                        landing={landing}
-                        cloudBg={`url(${base}ui/cotton-cloud.webp)`}
-                        onTrack={onTrack}
-                        onMap={onBack}
-                        PlayButton={PlayButton}
-                    />
+                <div className={`ft-scene-live ${pan ? `ft-pan ft-${pan} ft-pan-${place}` : ""}`}>
+                    {place === "courtyard" ? (
+                        <ChicagoGame
+                            base={base}
+                            game={game.game}
+                            clips={game.clips}
+                            bigMama={game.bigMama}
+                            sound={sound}
+                            quick={quick}
+                            landing={landing}
+                            cloudBg={cloudBg}
+                            onTrack={onTrack}
+                            onMap={onBack}
+                            onSchool={() => turn("school")}
+                            PlayButton={PlayButton}
+                        />
+                    ) : (
+                        <School base={base} quick={quick} sound={sound} tracks={music} cloudBg={cloudBg} onOutside={() => turn("courtyard")} onHalo={onHalo} onTrack={onTrack} />
+                    )}
                 </div>
             ) : dest.scene ? (
                 <img className="ft-scene-plate" src={`${base}${dest.scene}`} alt={`${dest.label}, ground level`} draggable={false} />
@@ -464,7 +485,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
 
 // ---------------------------------------------------------------- the whole trip
 type Stage = "map" | "dest"
-export type GameAssets = { game: string; clips: string; bigMama: string }
+export type GameAssets = { game: string; clips: string; bigMama: string; stickers: StickerDef[] }
 export default function FieldTrip({
     base,
     open,
@@ -472,6 +493,7 @@ export default function FieldTrip({
     game,
     onTrack,
     preview = false,
+    music = [],
 }: {
     base: string
     open: boolean
@@ -479,6 +501,7 @@ export default function FieldTrip({
     game?: GameAssets // the existing Tenny game content (voice-over, scenes, clips)
     onTrack?: (e: string, d?: Record<string, any>) => void
     preview?: boolean
+    music?: Track[] // boombox songs (original recordings only)
 }) {
     const vp = useViewport()
     const sysReduced = useSystemReducedMotion()
@@ -502,6 +525,7 @@ export default function FieldTrip({
     const [landing, setLanding] = useState(false)
     const [showList, setShowList] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
+    const [showHalo, setShowHalo] = useState(false)
     const skipRef = useRef(false)
     const savedCam = useRef<Cam | null>(null)
 
@@ -708,6 +732,8 @@ export default function FieldTrip({
                     quick={quick}
                     sound={settings.sound}
                     onTrack={onTrack}
+                    music={music}
+                    onHalo={() => setShowHalo(true)}
                 />
             )}
 
@@ -726,6 +752,11 @@ export default function FieldTrip({
                 </>
             )}
             <div className="ft-hud ft-hud-tr">
+                {stage === "map" && (
+                    <button type="button" className="ft-round ft-halo" aria-label="My stickers and Halo Score" title="My stickers and Halo Score" onClick={() => setShowHalo(true)}>
+                        <span />
+                    </button>
+                )}
                 <RoundButton kind="yellow" label={settings.sound ? "Sound on" : "Sound off"} pressed={!settings.sound} onClick={() => setSettings({ sound: !settings.sound })}>
                     {settings.sound ? Icon.soundOn : Icon.soundOff}
                 </RoundButton>
@@ -771,6 +802,7 @@ export default function FieldTrip({
                 </div>
             )}
 
+            {showHalo && <HaloBoard base={base} stickers={game?.stickers || []} onClose={() => setShowHalo(false)} />}
             <CloudVeil base={base} closed={veil} dur={vdur} />
             {busy && !quick && (
                 <button type="button" className="ft-skip" onClick={() => (skipRef.current = true)}>
@@ -845,6 +877,13 @@ const CSS = `
 .ft-scene-missing small{font-size:18px;color:#6d6a66}
 .ft-scene-live{position:absolute;inset:0;transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
 .ft-scene-landing .ft-scene-live{transform:scale(1.18) translateY(-6%);transition:none}
+/* turning around between the courtyard and the school: a quick whip pan */
+.ft-pan{transition:transform .38s cubic-bezier(.6,0,.9,.5),filter .38s}
+.ft-toSchool.ft-pan-courtyard,.ft-toCourt.ft-pan-school{transform:translateX(-60%);filter:blur(14px)}
+.ft-toSchool.ft-pan-school,.ft-toCourt.ft-pan-courtyard{animation:ft-panin .42s cubic-bezier(.1,.5,.4,1) both}
+@keyframes ft-panin{from{transform:translateX(60%);filter:blur(14px)}to{transform:none;filter:none}}
+.ft-halo{background:radial-gradient(circle at 50% 45%,#123a63,#07192c)}
+.ft-halo span{width:32px;height:32px;border-radius:50%;border:5px solid #FFE600;box-shadow:0 0 10px 2px rgba(255,230,0,.7)}
 
 /* cotton-cloud UI */
 .ft-cloud{position:relative;display:inline-grid;place-items:center;border:0;background:var(--cloud) center/100% 100% no-repeat;padding:0;filter:drop-shadow(0 8px 10px rgba(0,40,90,.22))}

@@ -115,6 +115,99 @@
       "status": "temporary derivative",
       "role": "Chicago courtyard with Tenny and the bus patched out (the live Tenny and the approved bus go on top). The patch under the parked bus is rough; it is hidden once the bus has pulled in.",
       "source": "04_chicago_courtyard.jpeg"
+    },
+    {
+      "id": "school.exterior",
+      "file": "school/exterior.webp",
+      "w": 1672,
+      "h": 941,
+      "alpha": false,
+      "kb": 360,
+      "status": "temporary derivative",
+      "role": "Sunday School building, across the road from the church",
+      "source": "Dropbox Game redesign/outside of school.PNG (= 14_school_exterior.png)"
+    },
+    {
+      "id": "school.hallway",
+      "file": "school/hallway.webp",
+      "w": 1447,
+      "h": 1087,
+      "alpha": false,
+      "kb": 254,
+      "status": "temporary derivative",
+      "role": "hallway; inscription reads TO GOD BE THE GLORY",
+      "source": "Dropbox Game redesign/school hallway.PNG (corrected inscription)"
+    },
+    {
+      "id": "school.lockersClosed",
+      "file": "school/lockers-closed.webp",
+      "w": 1671,
+      "h": 941,
+      "alpha": false,
+      "kb": 181,
+      "status": "temporary derivative",
+      "role": "five lockers, closed (aligned to the open shot)",
+      "source": "Dropbox Game redesign/front of lockers.PNG"
+    },
+    {
+      "id": "school.lockerOpen",
+      "file": "school/locker-open.webp",
+      "w": 1671,
+      "h": 941,
+      "alpha": false,
+      "kb": 242,
+      "status": "temporary derivative",
+      "role": "yellow locker open: boombox, tapes/CDs, letterman jacket, backpack, lunchbox, pencils; #10 and Tenny stickers on the door. Backpack and lunchbox carry the official logo (brand/logo.png) pasted over the approximate one",
+      "source": "Dropbox Game redesign/inside of locker.png"
+    },
+    {
+      "id": "school.lockerDoor",
+      "file": "school/locker-door.webp",
+      "w": 186,
+      "h": 577,
+      "alpha": false,
+      "kb": 7,
+      "status": "temporary derivative",
+      "role": "closed yellow locker door (hinge on its right edge)",
+      "source": "front of lockers.PNG",
+      "anchor": {
+        "x": 745,
+        "y": 229,
+        "w": 186,
+        "h": 577
+      }
+    },
+    {
+      "id": "school.lockerSwingCover",
+      "file": "school/locker-swingcover.webp",
+      "w": 102,
+      "h": 660,
+      "alpha": false,
+      "kb": 6,
+      "status": "temporary derivative",
+      "role": "closed-shot strip covering the painted open door until the hinge animation ends",
+      "source": "front of lockers.PNG",
+      "anchor": {
+        "x": 923,
+        "y": 190
+      }
+    },
+    {
+      "id": "halo.corkboard",
+      "file": "halo/corkboard.webp",
+      "w": 1042,
+      "h": 747,
+      "alpha": true,
+      "kb": 212,
+      "status": "temporary derivative",
+      "role": "sticker corkboard: real wood frame, gold MY STICKERS plaque, empty cork (stickers placed live)",
+      "source": "18_halo_stickers.png",
+      "inner": {
+        "x": 60,
+        "y": 150,
+        "w": 926,
+        "h": 533
+      }
     }
   ]
 }

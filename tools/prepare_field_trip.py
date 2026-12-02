@@ -4,7 +4,7 @@ The references (Sunday_School_Field_Trip_Claude_Handoff.zip › references/) are
 so everything here is a TEMPORARY DERIVATIVE: patched plates and cut-out sprites to build and test with
 until clean production art exists. Masters are only read, never written.
 
-    python3 tools/prepare_field_trip.py /path/to/Field_Trip_Handoff/references
+    python3 tools/prepare_field_trip.py /path/to/Field_Trip_Handoff/references "/path/to/Dropbox/Sunday School/Game redesign"
 
 Writes into field-trip/ (see field-trip/assets.json for what each file is and where it came from).
 Needs numpy, Pillow and opencv-python-headless.
@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image
 
 REF = sys.argv[1]
+NEW = sys.argv[2] if len(sys.argv) > 2 else None  # Dropbox › Sunday School › Game redesign (replacements, 1 Dec)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "field-trip")
@@ -239,11 +240,143 @@ def chicago():
               source="04_chicago_courtyard.jpeg")
 
 
+# ------------------------------------------------------------------ school: exterior, hallway, lockers (closed/open, hinged door)
+def new(name):
+    return os.path.join(NEW, name)
+
+
+def school():
+    if not NEW:
+        print("school: skipped (pass the Dropbox 'Game redesign' folder as the second argument)")
+        return
+    ext = cv2.imread(new("outside of school.PNG"))
+    save_webp(ext, "school/exterior.webp", quality=86, id="school.exterior", role="Sunday School building, across the road from the church",
+              source="Dropbox Game redesign/outside of school.PNG (= 14_school_exterior.png)")
+    hall = cv2.imread(new("school hallway.PNG"))
+    save_webp(hall, "school/hallway.webp", quality=86, id="school.hallway", role="hallway; inscription reads TO GOD BE THE GLORY",
+              source="Dropbox Game redesign/school hallway.PNG (corrected inscription)")
+
+    closed = cv2.imread(new("front of lockers.PNG"))
+    opened = cv2.imread(new("inside of locker.png"))
+    H, W = opened.shape[:2]
+    # line the closed shot up with the open one (they differ by ~1% scale and a few px)
+    orb = cv2.ORB_create(6000)
+    ka, da = orb.detectAndCompute(cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY), None)
+    kb, db = orb.detectAndCompute(cv2.cvtColor(opened, cv2.COLOR_BGR2GRAY), None)
+    m = sorted(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(da, db), key=lambda x: x.distance)[:800]
+    M, _ = cv2.estimateAffinePartial2D(np.float32([ka[x.queryIdx].pt for x in m]), np.float32([kb[x.trainIdx].pt for x in m]), ransacReprojThreshold=3)
+    closed = cv2.warpAffine(closed, M, (W, H), borderMode=cv2.BORDER_REPLICATE)
+    save_webp(closed, "school/lockers-closed.webp", quality=88, id="school.lockersClosed", role="five lockers, closed (aligned to the open shot)",
+              source="Dropbox Game redesign/front of lockers.PNG")
+
+    # merch: put the official logo on the backpack and lunchbox (the art has an approximate one)
+    f = opened.astype(np.float32)
+    logo = cv2.imread(os.path.join(ROOT, "brand", "logo.png"), cv2.IMREAD_UNCHANGED)
+    ly = np.where(logo[..., 3] > 10)
+    logo = logo[ly[0].min():ly[0].max() + 1, ly[1].min():ly[1].max() + 1]
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    fabric = (g > r + 40) & (g > b + 20)
+    for (x0, y0, x1, y1) in [(741, 676, 801, 716), (786, 740, 843, 781)]:
+        hole = np.zeros((H, W), np.uint8)
+        hole[y0:y1, x0:x1] = 255
+        fill_c = nc_fill(f, hole, fabric, [4, 8, 16])
+        grain = np.random.default_rng(7).normal(0, 3.0, (y1 - y0, x1 - x0, 1)).astype(np.float32)
+        f[y0:y1, x0:x1] = fill_c[y0:y1, x0:x1] + grain  # smooth fabric colour plus a little grain
+        w = x1 - x0 - 4
+        h = round(w * logo.shape[0] / logo.shape[1])
+        lg = cv2.resize(logo, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32)
+        a = lg[..., 3:] / 255
+        cy = (y0 + y1) // 2 - h // 2
+        roi = f[cy:cy + h, x0 + 2:x0 + 2 + w]
+        f[cy:cy + h, x0 + 2:x0 + 2 + w] = roi * (1 - a) + lg[..., :3] * a
+    opened = np.clip(f, 0, 255).astype(np.uint8)
+    save_webp(opened, "school/locker-open.webp", quality=88, id="school.lockerOpen",
+              role="yellow locker open: boombox, tapes/CDs, letterman jacket, backpack, lunchbox, pencils; #10 and Tenny stickers on the door. "
+                   "Backpack and lunchbox carry the official logo (brand/logo.png) pasted over the approximate one",
+              source="Dropbox Game redesign/inside of locker.png")
+
+    # the closed yellow door as its own layer (it swings open on its right-hand hinge), and the strip of the closed
+    # shot that hides the painted open door until the swing finishes
+    hsv = cv2.cvtColor(closed, cv2.COLOR_BGR2HSV)
+    yel = ((hsv[..., 0] > 20) & (hsv[..., 0] < 32) & (hsv[..., 1] > 150) & (hsv[..., 2] > 170)).astype(np.uint8)
+    yel[:200] = 0
+    yel[860:] = 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(yel, 8)
+    k = 1 + np.argmax(st[1:, 4])
+    x, y, w, h = st[k][:4]
+    door = closed[y:y + h, x:x + w]
+    save_webp(door, "school/locker-door.webp", quality=90, id="school.lockerDoor", role="closed yellow locker door (hinge on its right edge)",
+              source="front of lockers.PNG", anchor={"x": int(x), "y": int(y), "w": int(w), "h": int(h)})
+    cover = closed[190:850, x + w - 8:1025]
+    save_webp(cover, "school/locker-swingcover.webp", quality=90, id="school.lockerSwingCover",
+              role="closed-shot strip covering the painted open door until the hinge animation ends", source="front of lockers.PNG",
+              anchor={"x": int(x + w - 8), "y": 190})
+    print("door", x, y, w, h)
+
+
+# ------------------------------------------------------------------ Halo: corkboard with an empty cork (stickers removed)
+def corkboard():
+    im = cv2.imread(ref("18_halo_stickers.png"), cv2.IMREAD_UNCHANGED)
+    x0, y0, x1, y1 = 40, 585, 1082, 1332
+    board = im[y0:y1, x0:x1].copy()
+    H, W = board.shape[:2]
+    inner = np.zeros((H, W), np.uint8)
+    cv2.rectangle(inner, (100 - x0 + 60, 693 - y0), (1026 - x0 - 60, 1268 - y0), 255, -1)
+    cv2.rectangle(inner, (100 - x0, 693 - y0 + 60), (1026 - x0, 1268 - y0 - 60), 255, -1)
+    for cx, cy in [(160, 753), (966, 753), (160, 1208), (966, 1208)]:
+        cv2.circle(inner, (cx - x0, cy - y0), 60, 255, -1)
+    # keep the gold MY STICKERS plaque
+    bgr = board[..., :3].astype(np.int32)
+    hsv = cv2.cvtColor(board[..., :3], cv2.COLOR_BGR2HSV)
+    plaque = np.zeros((H, W), np.uint8)
+    plaque[0:735 - y0, 235 - x0:875 - x0] = 255
+    gold = ((hsv[..., 0] > 15) & (hsv[..., 0] < 35) & (hsv[..., 1] > 120) & (hsv[..., 2] > 150)) | (bgr.sum(2) < 200)
+    plaque = ((plaque > 0) & gold).astype(np.uint8)
+    plaque = cv2.morphologyEx(plaque, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(plaque)
+    plaque = (lab == 1 + np.argmax(st[1:, 4])).astype(np.uint8)
+    plaque = cv2.morphologyEx(plaque, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
+    # cork texture from the clean strip along the bottom, mirror-tiled
+    strip = im[1200:1258, 300:900, :3].astype(np.float32)
+    strip = strip - cv2.GaussianBlur(strip, (0, 0), 15) + strip.mean((0, 1))
+    # random overlapping patches (raised-cosine weights) so the cork has no visible repeat
+    rng = np.random.default_rng(3)
+    P = 52
+    win = np.outer(np.hanning(P), np.hanning(P)).astype(np.float32)[..., None] + 1e-3
+    acc = np.zeros((H + P, W + P, 3), np.float32)
+    wsum = np.zeros((H + P, W + P, 1), np.float32)
+    for yy in range(0, H + 1, P // 2):
+        for xx in range(0, W + 1, P // 2):
+            sx = rng.integers(0, strip.shape[1] - P)
+            sy = rng.integers(0, strip.shape[0] - P)
+            patch = strip[sy:sy + P, sx:sx + P]
+            if rng.random() < 0.5: patch = patch[:, ::-1]
+            if rng.random() < 0.5: patch = patch[::-1]
+            acc[yy:yy + P, xx:xx + P] += patch * win
+            wsum[yy:yy + P, xx:xx + P] += win
+    tile = (acc / wsum)[:H, :W]
+    # averaging overlaps softens the grain; restore its contrast
+    tile = (tile - tile.mean((0, 1))) * 1.35 + strip.mean((0, 1))
+    # a soft inner shadow under the frame
+    d = cv2.distanceTransform((inner > 0).astype(np.uint8), cv2.DIST_L2, 5)
+    shade = (1 - 0.35 * np.exp(-d / 14))[..., None]
+    out = board[..., :3].astype(np.float32)
+    m = ((inner > 0) & (plaque == 0)).astype(np.float32)
+    m = cv2.GaussianBlur(m, (0, 0), 1.0)[..., None]
+    out = out * (1 - m) + tile * shade * m
+    res = np.dstack([np.clip(out, 0, 255).astype(np.uint8), board[..., 3]])
+    save_webp(res, "halo/corkboard.webp", quality=88, id="halo.corkboard",
+              role="sticker corkboard: real wood frame, gold MY STICKERS plaque, empty cork (stickers placed live)",
+              source="18_halo_stickers.png", inner={"x": 100 - x0, "y": 735 - y0, "w": 926, "h": 1268 - 735})
+
+
 if __name__ == "__main__":
     world_map()
     bus_sheet()
     cloud()
     scenes()
+    school()
+    corkboard()
     with open(os.path.join(OUT, "assets.json"), "w") as fh:
         json.dump({"note": "Generated by tools/prepare_field_trip.py from the Field Trip handoff references. "
                            "Every file is a temporary derivative of flattened concept art until production art exists.",
