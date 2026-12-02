@@ -12,7 +12,8 @@ import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
-import FamilyGate, { ProfileChip, usePlayer, leaveGuest, Roll, CLOUD_CSS } from "./Family.tsx"
+import FamilyGate, { ProfileChip, usePlayer, signOut, Roll, CLOUD_CSS } from "./Family.tsx"
+import { WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- settings
@@ -369,6 +370,7 @@ const CSS = `
 .ss-login-card input:-webkit-autofill{-webkit-text-fill-color:#1E1B16 !important;-webkit-box-shadow:0 0 0 1000px transparent inset !important;transition:background-color 600000s 0s !important}
 .ss-login-go{align-self:center;min-width:min(220px,100%)}
 .ss-login-msg{margin:0;padding:10px 14px;border-radius:14px;background:rgba(46,125,50,.1);color:#1E5E24;font-size:14.5px;font-weight:600;display:flex;gap:10px;align-items:center}
+.ss-login-again{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#1a4d82;text-decoration:underline;cursor:pointer}
 .ss-login-err{margin:0;color:#B3261E;font-size:14px;font-weight:500;text-align:center}
 @media (max-width:600px){
  .ss-login{padding:16px}
@@ -1461,6 +1463,17 @@ function SundayLogin() {
     const [sending, setSending] = useState(false)
     const [sent, setSent] = useState(false)
     const [err, setErr] = useState("")
+    // an expired or already-used email link comes back as #error=...&error_description=...: say so, then clear it
+    useEffect(() => {
+        try {
+            const h = new URLSearchParams(location.hash.replace(/^#/, "") || location.search)
+            const d = h.get("error_description") || h.get("error")
+            if (d) {
+                setErr(/expired|invalid/i.test(d) ? "That sign-in link has expired or was already used. Enter your email to get a new one." : d.replace(/\+/g, " "))
+                history.replaceState(null, "", location.pathname)
+            }
+        } catch {}
+    }, [])
     const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
     const send = async () => {
         if (!valid || sending) return
@@ -1514,13 +1527,23 @@ function SundayLogin() {
                             <rect x="3" y="5" width="18" height="14" rx="2.5" />
                             <path d="M4 7l8 6 8-6" />
                         </svg>
-                        Check your email to continue
+                        <span>
+                            Check <b>{email.trim()}</b> for your sign-in link.{" "}
+                            <button type="button" className="ss-login-again" onClick={() => (setSent(false), setEmail(""))}>
+                                Use a different email
+                            </button>
+                        </span>
                     </p>
                 )}
                 {err && <p className="ss-login-err">{err}</p>}
             </div>
         </div>
     )
+}
+
+function MyWave({ base, a, name }: { base: string; a: any; name: string }) {
+    const m = useAvatarManifest(base)
+    return <WavingPuppet base={base} m={m} a={a} label={`${name} waving, holding the game controller`} />
 }
 
 const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 }]
@@ -1538,7 +1561,7 @@ function SundaySchoolPage() {
     const [choose, setChoose] = useState(0)
     const [meOpen, setMeOpen] = useState(false)
     const [gateOpen, setGateOpen] = useState(true)
-    const inside = session === "in" || (session === "out" && who.kind === "guest")
+    const inside = session === "in"
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
     }, [session])
@@ -1562,13 +1585,14 @@ function SundaySchoolPage() {
             </Portal>
 
             {session !== "loading" && <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />}
-            {inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} onSignIn={leaveGuest} />}
+            {inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} />}
             {meOpen && !gateOpen && (
                 <div style={{ position: "fixed", inset: 0, zIndex: 2147482950 }}>
                     <HaloBoard
                         base={FIELD_TRIP_BASE}
                         stickers={BOARD_STICKERS}
                         onClose={() => setMeOpen(false)}
+                        onSignOut={() => (setMeOpen(false), signOut())}
                         hopSrc={HOP_PIN}
                         onHop={() => {
                             setMeOpen(false)
@@ -1591,6 +1615,7 @@ function SundaySchoolPage() {
                         notebookSrc={`${WEEK}/art/notebook-cover.webp`}
                         skyImg={SKY_IMG}
                         logo={<Logo />}
+                        tennyAvatar={who.kind === "child" ? <MyWave base={FIELD_TRIP_BASE} a={who.child.avatar} name={who.child.nickname} /> : undefined}
                         onHop={() => {
                             voice.unlock()
                             if (fieldTripOn()) {

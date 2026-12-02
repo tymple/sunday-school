@@ -428,7 +428,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                         <div className="pb-cloud pb-instr">Keep the praise on the beat!</div>
                         <div className="pb-cloud pb-count" aria-label={`${hits} of ${total}`}>
                             <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.6L9 8z" fill="#70257C" />
+                                <path d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.6L9 8z" fill="#242222" />
                             </svg>
                             <b>
                                 {hits}/{total}
@@ -464,7 +464,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                                     style={{ left: `${laneX(i, y01) / 10}%`, top: `${y01 * 100}%`, width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 }}
                                 >
                                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                                        {n.inst === "shakers" ? <path d="M14 3v11.2a3.2 3.2 0 1 1-2-2.95V3z" fill="#70257C" /> : <path d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.6L9 8z" fill="#70257C" />}
+                                        {n.inst === "shakers" ? <path d="M14 3v11.2a3.2 3.2 0 1 1-2-2.95V3z" fill="#242222" /> : <path d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.6L9 8z" fill="#242222" />}
                                     </svg>
                                 </i>
                             )
@@ -545,16 +545,16 @@ const CSS = `
 .pb-start{position:absolute;left:62%;top:30%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;animation:pb-pop .45s both}
 .pb-portrait .pb-start{left:50%;top:32%}
 .pb-pattern{background:#FFF6D6;border:4px solid #FFE600;border-radius:26px;padding:10px 16px 12px;box-shadow:0 10px 24px rgba(0,30,70,.3);text-align:center}
-.pb-pattern-title{font:900 15px/1 Nunito,sans-serif;color:#70257C;letter-spacing:.04em}
+.pb-pattern-title{font:900 15px/1 Nunito,sans-serif;color:#242222;letter-spacing:.04em}
 .pb-pattern-row{display:flex;align-items:center;gap:6px;margin-top:8px}
 .pb-chip{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:2px;cursor:pointer;border-radius:12px}
 .pb-chip img{height:46px;width:auto}
-.pb-chip b{font:900 15px/1 Anton,Impact,sans-serif;color:#70257C;letter-spacing:.03em}
+.pb-chip b{font:900 15px/1 Anton,Impact,sans-serif;color:#242222;letter-spacing:.03em}
 .pb-dot{width:7px;height:7px;border-radius:50%;background:#70257C;opacity:.7}
 
 /* play */
 .pb-top{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:10px;align-items:center;z-index:6;max-width:calc(100vw - 200px)}
-.pb-cloud{padding:20px 38px 22px;font:800 clamp(16px,1.8vw,23px)/1.15 Nunito,sans-serif;color:#70257C;text-align:center;background:radial-gradient(closest-side,#FAF5ED 72%,rgba(250,245,237,0)) center/86% 74% no-repeat,var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 6px 10px rgba(0,40,90,.25))}
+.pb-cloud{padding:20px 38px 22px;font:800 clamp(16px,1.8vw,23px)/1.15 Nunito,sans-serif;color:#242222;text-align:center;background:radial-gradient(closest-side,#FAF5ED 72%,rgba(250,245,237,0)) center/86% 74% no-repeat,var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 6px 10px rgba(0,40,90,.25))}
 .pb-count{display:flex;align-items:center;gap:6px;padding:16px 26px 18px}
 .pb-count svg{width:26px;height:26px}
 .pb-count b{font:900 clamp(20px,2.2vw,28px)/1 Nunito,sans-serif}
@@ -583,7 +583,7 @@ const CSS = `
 
 /* done */
 .pb-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(540px,92vw);background:#FAF5ED;border-radius:34px;padding:26px 26px 22px;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.7),0 22px 44px rgba(0,30,70,.35);animation:pb-pop .45s both}
-.pb-done h2{margin:0;font:400 clamp(32px,4vw,46px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
+.pb-done h2{margin:0;font:400 clamp(32px,4vw,46px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222}
 .pb-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
 .pb-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .pb-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}

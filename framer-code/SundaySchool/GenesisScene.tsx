@@ -206,13 +206,15 @@ type Props = {
     skyImg: string // still of the page's sky video, reflected in the pins
     logo: React.ReactNode
     onHop: () => void
+    /** the child's own puppet (holding the controller, waving) in place of Tenny's clip */
+    tennyAvatar?: React.ReactNode
     onLesson: (from: DOMRect | null) => void
     onTrack?: (event: string, detail?: Record<string, any>, once?: boolean) => void
 }
 type Zoom = { mode: "tv"; w: number; l: number; t: number } | { mode: "fill" }
 type R = { x: number; y: number; w: number; h: number }
 
-export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, logo, onHop, onLesson, onTrack }: Props) {
+export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, logo, onHop, tennyAvatar, onLesson, onTrack }: Props) {
     const g = (p: string) => `${base}genesis/${p}`
     const L = useLayout()
     sfx.base = g("sfx/")
@@ -542,13 +544,19 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 />
 
                 {/* Tenny with controller stands in front of the TV and starts the game */}
-                <button className="gs-tenny" style={pct(L.tenny)} onClick={onHop} aria-label="Play Hop to It, Tenny!">
-                    <video autoPlay muted loop playsInline poster={`${tennyClips}/controller-first.webp`} aria-hidden="true">
-                        <source src={`${tennyClips}/controller.mov`} type='video/quicktime; codecs="hvc1"' />
-                        <source src={`${tennyClips}/controller.webm`} type="video/webm" />
-                    </video>
-                    {/* glowing pulse on the controller's orange play button (clip x 106, y 305) */}
-                    <i className="gs-tenny-pulse" aria-hidden="true" />
+                <button className={`gs-tenny ${tennyAvatar ? "gs-tenny-me" : ""}`} style={pct(L.tenny)} onClick={onHop} aria-label="Play Hop to It, Tenny!">
+                    {tennyAvatar ? (
+                        <span className="gs-me">{tennyAvatar}</span>
+                    ) : (
+                        <>
+                            <video autoPlay muted loop playsInline poster={`${tennyClips}/controller-first.webp`} aria-hidden="true">
+                                <source src={`${tennyClips}/controller.mov`} type='video/quicktime; codecs="hvc1"' />
+                                <source src={`${tennyClips}/controller.webm`} type="video/webm" />
+                            </video>
+                            {/* glowing pulse on the controller's orange play button (clip x 106, y 305) */}
+                            <i className="gs-tenny-pulse" aria-hidden="true" />
+                        </>
+                    )}
                 </button>
 
                 {/* notebook: opens the lesson */}
@@ -1287,6 +1295,9 @@ const CSS = `
 .gs-stage .gs-spine-btn:hover{transform:translateY(-6%)}
 
 .gs-tenny{overflow:visible}
+/* the child's puppet: feet on the box bottom (like Tenny's), controller where Tenny holds his */
+.gs-me{position:absolute;left:-16%;bottom:-3%;width:112%;pointer-events:none;filter:drop-shadow(0 10px 12px rgba(20,40,80,.25))}
+.gs-me svg{display:block;width:100%;height:auto}
 .gs-tenny video{position:absolute;pointer-events:none;width:151.6%;left:-14.4%;top:-87.4%;height:auto;filter:drop-shadow(0 10px 12px rgba(20,40,80,.25))}
 
 /* the lesson book: tilts toward the pointer and lifts a little on hover (same feel as the pins) */

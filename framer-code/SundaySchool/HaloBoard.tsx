@@ -22,41 +22,31 @@ function save(p: Prog) {
     syncPlacements(p.placed)
 }
 
-// 5x7 dot-matrix digits for the score
-const DIGITS: Record<string, string[]> = {
-    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-}
-
 function HaloRing({ score }: { score: number }) {
     const s = String(Math.max(0, Math.min(100, Math.round(score))))
-    const dot = 7.2
-    const cw = 5 * dot + dot * 1.4
-    const total = s.length * cw - dot * 1.4
-    const x0 = 120 - total / 2
-    const y0 = 128 - (7 * dot) / 2 + 8
     const frac = Math.max(0, Math.min(1, score / 100))
     const R = 104
     const C = 2 * Math.PI * R
+    const size = s.length > 2 ? 78 : 96
     return (
         <svg className="hb-ring" viewBox="0 0 240 240" role="img" aria-label={`Halo Score ${s} out of 100`}>
             <defs>
                 <radialGradient id="hb-disc" cx="50%" cy="42%" r="60%">
-                    <stop offset="0" stopColor="#ffffff" stopOpacity=".86" />
-                    <stop offset="1" stopColor="#ffffff" stopOpacity=".72" />
+                    <stop offset="0" stopColor="#ffffff" stopOpacity=".97" />
+                    <stop offset="1" stopColor="#fbf7ea" stopOpacity=".94" />
                 </radialGradient>
                 <linearGradient id="hb-gold" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#FFF4A8" />
                     <stop offset=".45" stopColor="#FFE600" />
                     <stop offset="1" stopColor="#E6B23C" />
+                </linearGradient>
+                {/* foil balloon: bright band, Sunday School yellow body, warm shade at the bottom */}
+                <linearGradient id="hb-foil" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#FFFBD1" />
+                    <stop offset=".28" stopColor="#FFE600" />
+                    <stop offset=".62" stopColor="#FFE600" />
+                    <stop offset=".8" stopColor="#F2C200" />
+                    <stop offset="1" stopColor="#FFF07A" />
                 </linearGradient>
                 <filter id="hb-glow" x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="6" result="b" />
@@ -69,24 +59,28 @@ function HaloRing({ score }: { score: number }) {
             <circle cx="120" cy="120" r="112" fill="none" stroke="#FFE600" strokeOpacity=".35" strokeWidth="14" filter="url(#hb-glow)" />
             <circle cx="120" cy="120" r="98" fill="url(#hb-disc)" />
             <circle cx="120" cy="120" r={R} fill="none" stroke="url(#hb-gold)" strokeWidth="11" />
-            {/* progress toward 100 as a brighter arc */}
             <circle cx="120" cy="120" r={R} fill="none" stroke="#fffbe0" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} transform="rotate(-90 120 120)" opacity={frac ? 0.95 : 0} />
-            <text x="120" y="76" textAnchor="middle" className="hb-ring-title">
+            <text x="120" y="74" textAnchor="middle" className="hb-ring-title">
                 HALO SCORE
             </text>
-            {s.split("").map((d, i) =>
-                DIGITS[d].map((row, ry) =>
-                    row.split("").map((c, rx) => (
-                        <circle key={`${i}-${rx}-${ry}`} cx={x0 + i * cw + rx * dot + dot / 2} cy={y0 + ry * dot + dot / 2} r={dot * 0.36} fill={c === "1" ? "#F2B200" : "rgba(36,34,34,.08)"} />
-                    ))
-                )
-            )}
+            {/* the score as a foil balloon: dark outline under, foil fill, a white shine on top */}
+            <g className="hb-num" style={{ fontSize: size }}>
+                <text x="120" y="166" textAnchor="middle" stroke="#242222" strokeWidth="9" strokeLinejoin="round" fill="#242222">
+                    {s}
+                </text>
+                <text x="120" y="166" textAnchor="middle" fill="url(#hb-foil)" stroke="#C99A00" strokeWidth="1.5">
+                    {s}
+                </text>
+                <text x="116" y="160" textAnchor="middle" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="2.2" strokeDasharray="10 60" strokeLinecap="round">
+                    {s}
+                </text>
+            </g>
         </svg>
     )
 }
 
 // onHop + hopSrc: an empty board offers the landing page's white "Hop with Tenny!" button, which goes to Chicago
-export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { base: string; stickers: StickerDef[]; onClose: () => void; onHop?: () => void; hopSrc?: string }) {
+export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc, onSignOut }: { base: string; stickers: StickerDef[]; onClose: () => void; onHop?: () => void; hopSrc?: string; onSignOut?: () => void }) {
     const [prog, setProg] = useState<Prog>(() => loadProgress() as Prog)
     const who = usePlayer()
     const avatarBase = base // field-trip/ holds the avatar art too
@@ -162,13 +156,27 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                             <Puppet base={avatarBase} m={m} a={who.child.avatar} view="head" />
                         </span>
                         <div className="hb-me-txt">
-                            <h2>My Profile</h2>
                             <b>{who.child.nickname}</b>
                             <button type="button" className="hb-me-edit" onClick={() => window.dispatchEvent(new Event("ss-edit-avatar"))}>
                                 Edit Avatar
                             </button>
                         </div>
                     </div>
+                )}
+                {who.kind === "adult" && (
+                    <div className="hb-me">
+                        <span className="hb-me-pic hb-me-adult" aria-hidden="true">
+                            ☺
+                        </span>
+                        <div className="hb-me-txt">
+                            <b>Grown-up</b>
+                        </div>
+                    </div>
+                )}
+                {onSignOut && (
+                    <button type="button" className="hb-signout" onClick={onSignOut}>
+                        Sign out
+                    </button>
                 )}
                 <HaloRing score={prog.halo} />
                 <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
@@ -195,6 +203,7 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                         {earned.length === 0 &&
                             (onHop && hopSrc ? (
                                 <div className="hb-empty">
+                                    <p className="hb-first">Earn your first sticker</p>
                                     <button type="button" className="hb-hop" onClick={onHop} aria-label="Hop with Tenny! Play in Chicago to earn your first sticker">
                                         <img src={hopSrc} alt="" draggable={false} />
                                     </button>
@@ -225,18 +234,21 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
 }
 
 const CSS = `
+@import url("https://fonts.googleapis.com/css2?family=Modak&family=Anton&display=swap");
 .hb-root{position:absolute;inset:0;z-index:35;background:rgba(18,60,110,.12);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);display:flex;align-items:flex-start;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
 @keyframes hb-in{from{opacity:0}}
 .hb-col{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
 .hb-ring{width:clamp(170px,26vh,250px);height:auto;overflow:visible}
-.hb-ring-title{font:800 17px Nunito,sans-serif;fill:#242222;letter-spacing:.06em}
+.hb-ring-title{font:900 17px Nunito,sans-serif;fill:#242222;letter-spacing:.06em}
+.hb-num text{font-family:Modak,'Arial Rounded MT Bold',Nunito,sans-serif;font-weight:400}
 .hb-board{position:relative;width:min(440px,82vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
 .hb-cork{position:absolute;left:5.8%;top:20%;width:88.9%;height:71.3%;touch-action:none}
 .hb-sticker{position:absolute;padding:0;border:0;background:none;cursor:grab;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));touch-action:none}
 .hb-sticker:active{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.35))}
 .hb-sticker img{width:100%;display:block;pointer-events:none}
-.hb-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:0 12%;text-align:center;font:800 clamp(15px,2vw,20px)/1.3 Nunito,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.45)}
-.hb-hop{position:relative;width:min(150px,34%);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer;transition:transform .15s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.hb-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:0 12%;text-align:center;font:800 clamp(15px,2vw,20px)/1.3 Nunito,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.45)}
+.hb-first{margin:0;padding:5px 14px;border-radius:999px;background:#fff;color:#242222;font:900 clamp(14px,1.9vw,18px)/1.2 Nunito,sans-serif;text-shadow:none;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.hb-hop{position:relative;width:min(130px,30%);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer;transition:transform .15s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
 .hb-hop img{width:100%;height:100%;object-fit:contain;display:block}
 .hb-hop:hover{transform:scale(1.05) rotate(-2deg)}
 .hb-hop:active{transform:scale(.96)}
@@ -244,7 +256,7 @@ const CSS = `
 .hb-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#fff38a,#FFE600 55%,#e6b23c);color:#242222;font:900 20px/1 Nunito,sans-serif;cursor:pointer;z-index:2}
 .hb-new{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,25,44,.55);z-index:3;padding:16px}
 .hb-new-card{width:min(420px,100%);background:#FAF5ED;border-radius:30px;padding:24px 22px 20px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.35)}
-.hb-new-card h2{margin:0;font:400 30px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
+.hb-new-card h2{margin:0;font:400 30px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222}
 .hb-new-card p{margin:6px 0 0;font:700 16px/1.3 Nunito,sans-serif;color:#242222}
 .hb-peel{position:relative;height:250px;margin:10px auto 8px;width:240px;overflow:visible}
 .hb-btn{min-height:52px;padding:0 24px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
@@ -252,7 +264,8 @@ const CSS = `
 .hb-me{display:flex;align-items:center;gap:14px;background:rgba(250,245,237,.95);border-radius:24px;padding:8px 18px 8px 8px;box-shadow:0 6px 16px rgba(0,30,70,.2)}
 .hb-me-pic{display:block;width:84px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
 .hb-me-txt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-family:Nunito,system-ui,sans-serif}
-.hb-me-txt h2{margin:0;font:900 13px/1 Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5c6670}
 .hb-me-txt b{font:900 22px/1.1 Nunito,sans-serif;color:#242222}
 .hb-me-edit{margin-top:4px;border:3px solid #fff;border-radius:999px;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 14px Nunito,sans-serif;padding:8px 14px;min-height:36px;cursor:pointer}
+.hb-me-adult{display:grid!important;place-items:center;aspect-ratio:1;font-size:46px;color:#242222}
+.hb-signout{margin-top:-10px;border:2px solid #242222;border-radius:999px;background:#fff;color:#242222;font:800 14px Nunito,sans-serif;padding:7px 16px;cursor:pointer;box-shadow:0 3px 8px rgba(0,30,70,.2)}
 `

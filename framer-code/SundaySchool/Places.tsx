@@ -648,13 +648,13 @@ const CSS = `
 .pg-instr{animation:pg-pop .4s both}
 .pg-count{display:flex;align-items:center;gap:8px;padding:14px 22px 16px}
 .pg-count img{height:36px;width:auto}
-.pg-count b{font:900 clamp(22px,2.2vw,30px)/1 Nunito,sans-serif;color:#70257C}
+.pg-count b{font:900 clamp(22px,2.2vw,30px)/1 Nunito,sans-serif;color:#242222}
 .pg-ic-book{width:26px;height:32px;border-radius:4px;background:#70257C;box-shadow:inset -5px 0 0 #4a1652}
 .pg-ic-bin{width:26px;height:30px;border-radius:3px 3px 6px 6px;background:#008D45;box-shadow:0 -6px 0 -2px #00632f}
 @keyframes pg-pop{from{transform:scale(.8);opacity:0}}
 .pg-start{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);z-index:8;animation:pg-pop .5s cubic-bezier(.3,1.5,.5,1) both}
 .pg-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(520px,92vw);background:#FAF5ED;border-radius:34px;padding:26px 26px 22px;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.7),0 22px 44px rgba(0,30,70,.35);animation:pg-pop .45s both}
-.pg-done h2{margin:0;font:400 clamp(36px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
+.pg-done h2{margin:0;font:400 clamp(36px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222}
 .pg-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
 .pg-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .pg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}

@@ -721,13 +721,13 @@ const CSS = `
 @keyframes cg-shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .cg-spk{position:absolute;right:8px;top:50%;margin-top:-17px;width:34px;height:34px;border-radius:50%;border:0;background:#f1ede4;color:#242222;cursor:pointer;display:grid;place-items:center;padding:0}
 .cg-spk svg{width:20px;height:20px}
-.cg-feedback{margin:2px 0 0;text-align:center;font:800 clamp(14px,1.2vw,17px)/1.2 Nunito,sans-serif;color:#70257C;min-height:1.2em}
+.cg-feedback{margin:2px 0 0;text-align:center;font:800 clamp(14px,1.2vw,17px)/1.2 Nunito,sans-serif;color:#242222;min-height:1.2em}
 
 .cg-pill{position:absolute;left:50%;top:max(16px,3vh);transform:translateX(-50%);padding:14px 26px;border-radius:999px;background:#FAF5ED;font:800 20px/1 Nunito,sans-serif;color:#242222;box-shadow:0 8px 18px rgba(0,40,90,.25);animation:cg-cloudin .35s both}
 
 .cg-finale{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);min-height:320px;display:flex}
 .cg-finale-in{position:relative;flex:1;padding:12% 11% 10%;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center}
-.cg-finale h2{margin:0;font:400 clamp(34px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C;letter-spacing:.02em}
+.cg-finale h2{margin:0;font:400 clamp(34px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222;letter-spacing:.02em}
 .cg-finale p{margin:0;font:700 17px/1.35 Nunito,sans-serif;color:#242222}
 .cg-award{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:18px;background:#fff8cc;font:700 16px/1.3 Nunito,sans-serif;text-align:left}
 .cg-halo{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:900 20px/1 Nunito,sans-serif;color:#242222;background:radial-gradient(circle,#fff9c4 52%,#FFE600 56%,#E6B23C 70%,transparent 72%)}
