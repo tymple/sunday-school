@@ -125,7 +125,7 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
 | `field-trip/avatar/` (new) | Puppet layers made by `tools/prepare_avatar_boards.py` from the Baby Junebug outfit, hair and glasses boards. |
 | `ChicagoGame.tsx`, `HaloBoard.tsx`, `Places.tsx`, `Palmas.tsx` | Saves go to a per-child copy on the device (`ss-ft-progress:<child id>`) and are mirrored to the server. The Chicago award calls `sunday_grant_reward`. Guests keep the old device-only keys, so nothing changes for them. |
 | `HaloBoard.tsx` | With a child playing, it becomes **My Profile**: puppet, nickname, "Edit Avatar", Halo and stickers. |
-| `SundaySchool.tsx` | Mounts it all **only with `?profiles`** (remembered on that device; `?noprofiles` turns it off). Without the flag the page is unchanged. |
+| `SundaySchool.tsx` | Mounts it all for every visitor (the `?profiles` flag was removed on 2 Dec 2026, when profiles went live for everyone). |
 
 **Before the SQL is run**, `?profiles` shows "Profiles are coming soon" and falls back to device-only play.
 
@@ -152,5 +152,5 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
 ### Still to do before switching it on
 1. Legal review of the parental notice (marked DRAFT) and the GA question (§4.2), then turn on `email_plus` in `sunday_consent_methods`.
 2. An email service and a small Edge Function to send `sunday_consent_outbox` messages (the confirmatory email with the withdraw link).
-3. Run `001_sunday_child_profiles.sql`, test with two real family accounts using `?profiles`, then remove the flag.
+3. ~~Run `001_sunday_child_profiles.sql`, test with real family accounts, then remove the flag.~~ Done 2 Dec 2026: SQL run, flag removed, profiles on for everyone. Still open: legal review of the notice and the consent-email sender.
 4. Avatar art is done from the boards. Adding an outfit or hairstyle later means adding it to a board image and re-running `tools/prepare_avatar_boards.py`.

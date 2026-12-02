@@ -29,18 +29,6 @@ const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any)._
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@3baebc6/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
-// Child profiles (profiles/PLAN.md): off until the database script has run. Try it with ?profiles.
-const profilesOn = () => {
-    if (typeof window === "undefined") return false
-    const q = new URLSearchParams(window.location.search)
-    try {
-        if (q.has("profiles")) localStorage.setItem("ss-profiles", "1")
-        if (q.has("noprofiles")) localStorage.removeItem("ss-profiles")
-        return localStorage.getItem("ss-profiles") === "1"
-    } catch {
-        return q.has("profiles")
-    }
-}
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
 function fieldTripMusic() {
@@ -1524,12 +1512,11 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const [tripOpen, setTripOpen] = useState(false)
-    const profiles = useMemo(profilesOn, [])
     const who = usePlayer()
     const [choose, setChoose] = useState(0)
     const [meOpen, setMeOpen] = useState(false)
-    const [gateOpen, setGateOpen] = useState(profiles)
-    const inside = session === "in" || (profiles && session === "out" && who.kind === "guest")
+    const [gateOpen, setGateOpen] = useState(true)
+    const inside = session === "in" || (session === "out" && who.kind === "guest")
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
     }, [session])
@@ -1552,16 +1539,15 @@ function SundaySchoolPage() {
                 </div>
             </Portal>
 
-            {session === "out" && !profiles && <SundayLogin />}
-            {profiles && session !== "loading" && <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />}
-            {profiles && inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} onSignIn={leaveGuest} />}
-            {profiles && meOpen && !gateOpen && (
+            {session !== "loading" && <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />}
+            {inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} onSignIn={leaveGuest} />}
+            {meOpen && !gateOpen && (
                 <div style={{ position: "fixed", inset: 0, zIndex: 2147482950 }}>
                     <HaloBoard base={FIELD_TRIP_BASE} stickers={BOARD_STICKERS} onClose={() => setMeOpen(false)} />
                 </div>
             )}
 
-            {inside && !(profiles && gateOpen) && (
+            {inside && !gateOpen && (
                 <>
                     <GenesisScene
                         base={GENESIS_BASE}

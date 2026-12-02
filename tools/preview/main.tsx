@@ -1,5 +1,5 @@
 // Local preview entry: fake Supabase (signed in unless ?out), then the real page.
-// ?profiles turns on child profiles. The fake database lives in localStorage ("fake-db") so refreshes keep it and
+// Child profiles are on for everyone. The fake database lives in localStorage ("fake-db") so refreshes keep it and
 // mirrors the rules in profiles/supabase/001_sunday_child_profiles.sql: consent before adding a child, one award per
 // (child, reward), Halo capped at 100, delete needs a recent sign-in. ?db=reset clears it, ?db=missing behaves as if
 // the migration hasn't run, ?parent=b signs in as a second family (to check one family can't see another's children).
