@@ -347,7 +347,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         return (
             <>
                 {onSignInScreen}
-                <button type="button" className="fm-guest" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
+                <button type="button" className="fm-guest ss-tile" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
                     Just looking? <b>Play as a guest</b>
                     <small>Progress stays on this device until a grown-up makes a profile.</small>
                 </button>
@@ -368,15 +368,15 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
 
     const years = Array.from({ length: 90 }, (_, i) => new Date().getFullYear() - i)
     return (
-        <div className="fm-scrim" role="dialog" aria-modal="true">
+        <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }}>
             <style>{CSS}</style>
             <div className="fm-card">
                 {stage === "unavailable" && (
                     <>
                         <h2>Profiles are coming soon</h2>
                         <p>Child profiles aren’t switched on yet. You can still play — progress is kept on this device.</p>
-                        <button type="button" className="fm-btn" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
-                            Play
+                        <button type="button" className="fm-btn ss-tile ss-yellow" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
+                            <Roll>Play</Roll>
                         </button>
                     </>
                 )}
@@ -392,8 +392,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                                 </option>
                             ))}
                         </select>
-                        <button type="button" className="fm-btn" disabled={!birthYear} onClick={() => (new Date().getFullYear() - Number(birthYear) >= 18 ? setStage("notice") : setErr("Please ask a parent or guardian to set up your profile."))}>
-                            Continue
+                        <button type="button" className="fm-btn ss-tile ss-yellow" disabled={!birthYear} onClick={() => (new Date().getFullYear() - Number(birthYear) >= 18 ? setStage("notice") : setErr("Please ask a parent or guardian to set up your profile."))}>
+                            <Roll>Continue</Roll>
                         </button>
                         {methods.length === 0 && <p className="fm-note">Profile sign-up isn’t open yet.</p>}
                     </>
@@ -413,7 +413,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                             </p>
                             <p className="fm-note">Notice version {NOTICE_VERSION}. DRAFT, pending legal review.</p>
                         </div>
-                        <button type="button" className="fm-btn" disabled={busy || methods.length === 0} onClick={consent}>
+                        <button type="button" className="fm-btn ss-tile ss-yellow" disabled={busy || methods.length === 0} onClick={consent}>
                             {busy ? "One moment…" : "I’m the parent or guardian, and I agree"}
                         </button>
                         {methods.length === 0 && <p className="fm-note">Profile sign-up isn’t open yet.</p>}
@@ -423,8 +423,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                     <>
                         <h2>Almost there</h2>
                         <p>We’re verifying your consent. You’ll be able to add your child’s profile as soon as it’s confirmed.</p>
-                        <button type="button" className="fm-btn" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
-                            Play as a guest for now
+                        <button type="button" className="fm-btn ss-tile ss-yellow" onClick={() => (setPlayer({ kind: "guest" }), setStage("play"))}>
+                            <Roll>Play as a guest for now</Roll>
                         </button>
                     </>
                 )}
@@ -447,8 +447,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                             </select>
                         </label>
                         <p className="fm-note">Now hand the device to your child to design their puppet.</p>
-                        <button type="button" className="fm-btn" disabled={!nick.trim()} onClick={() => (setDraft({ nickname: nick, age: age === "" ? null : Number(age) }), setNick(""), setAge(""), setStage("avatar"))}>
-                            Make my puppet →
+                        <button type="button" className="fm-btn ss-tile ss-yellow" disabled={!nick.trim()} onClick={() => (setDraft({ nickname: nick, age: age === "" ? null : Number(age) }), setNick(""), setAge(""), setStage("avatar"))}>
+                            <Roll>Make my puppet →</Roll>
                         </button>
                         {children.length > 0 && (
                             <button type="button" className="fm-link" onClick={() => setStage("who")}>
@@ -492,11 +492,11 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                             ))}
                         </ul>
                         <div className="fm-row">
-                            <button type="button" className="fm-btn" onClick={() => setStage("add")}>
-                                + Add a child
+                            <button type="button" className="fm-btn ss-tile ss-yellow" onClick={() => setStage("add")}>
+                                <Roll>+ Add a child</Roll>
                             </button>
-                            <button type="button" className="fm-btn fm-ghost" onClick={() => setStage("who")}>
-                                Done
+                            <button type="button" className="fm-btn ss-tile ss-yellow ss-ghost" onClick={() => setStage("who")}>
+                                <Roll>Done</Roll>
                             </button>
                         </div>
                         {consentRow && (
@@ -530,12 +530,12 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                         <p>Someone finished Chicago as a guest on this device. Who was it? We’ll add the 5 Halo Points and the Tenny sticker to their profile (only once).</p>
                         <div className="fm-row">
                             {children.map((c) => (
-                                <button key={c.id} type="button" className="fm-btn" onClick={() => transferGuest(c)}>
-                                    {c.nickname}
+                                <button key={c.id} type="button" className="fm-btn ss-tile ss-yellow" onClick={() => transferGuest(c)}>
+                                    <Roll>{c.nickname}</Roll>
                                 </button>
                             ))}
-                            <button type="button" className="fm-btn fm-ghost" onClick={() => transferGuest(null)}>
-                                None of them
+                            <button type="button" className="fm-btn ss-tile ss-yellow ss-ghost" onClick={() => transferGuest(null)}>
+                                <Roll>None of them</Roll>
                             </button>
                         </div>
                     </div>
@@ -550,11 +550,11 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                         </p>
                         <input className="fm-input" inputMode="numeric" autoFocus value={gate.ans} onChange={(e) => setGate({ ...gate, ans: e.target.value })} aria-label="Answer" />
                         <div className="fm-row">
-                            <button type="button" className="fm-btn" onClick={() => (Number(gate.ans) === gate.a * gate.b ? (setGate(null), setStage("parent")) : setGate({ ...gate, ans: "" }))}>
-                                Continue
+                            <button type="button" className="fm-btn ss-tile ss-yellow" onClick={() => (Number(gate.ans) === gate.a * gate.b ? (setGate(null), setStage("parent")) : setGate({ ...gate, ans: "" }))}>
+                                <Roll>Continue</Roll>
                             </button>
-                            <button type="button" className="fm-btn fm-ghost" onClick={() => setGate(null)}>
-                                Cancel
+                            <button type="button" className="fm-btn ss-tile ss-yellow ss-ghost" onClick={() => setGate(null)}>
+                                <Roll>Cancel</Roll>
                             </button>
                         </div>
                     </div>
@@ -628,28 +628,66 @@ export function ProfileChip({ base, onOpenProfile, onSwitch, onSignIn }: { base:
     )
 }
 
-const CSS = `
+// Rolling button label, as on tymple.com/profile: the words roll up and a glow rises on hover.
+export function Roll({ children }: { children: React.ReactNode }) {
+    return (
+        <span className="ss-roll">
+            <span className="ss-roll-track">
+                <span>{children}</span>
+                <span aria-hidden="true">{children}</span>
+            </span>
+        </span>
+    )
+}
+
+// Shared by the Sunday sign-in cloud and the family cards. .ss-tile is the profile page's button hover
+// (glow rises from the bottom, label rolls with a blur, press shrinks); .ss-yellow is the sunny pill.
+export const CLOUD_CSS = `
+.ss-tile{position:relative;overflow:hidden;isolation:isolate;--tp-glow:rgba(255,255,255,.75);transition:transform .25s cubic-bezier(.2,.8,.2,1),filter .2s ease,box-shadow .25s ease;-webkit-tap-highlight-color:transparent}
+.ss-tile::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,transparent 0%,var(--tp-glow) 100%);opacity:0;transform:translateY(45%);transition:opacity .6s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
+.ss-tile:hover:not(:disabled){filter:brightness(1.05)}
+.ss-tile:hover:not(:disabled)::before,.ss-tile:active:not(:disabled)::before{opacity:1;transform:none}
+.ss-tile:active:not(:disabled){transform:scale(.97)}
+.ss-tile.fm-guest:active:not(:disabled){transform:translateX(-50%) scale(.97)}
+.ss-roll{display:inline-block;height:1.3em;line-height:1.3em;overflow:hidden;vertical-align:middle}
+.ss-roll-track{display:flex;flex-direction:column;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.ss-roll-track>span{display:block;height:1.3em;white-space:nowrap}
+.ss-tile:hover:not(:disabled) .ss-roll-track{transform:translateY(-50%)}
+.ss-tile:hover:not(:disabled) .ss-roll{animation:ssRollBlur .6s ease-out}
+@keyframes ssRollBlur{0%{filter:blur(0)}35%{filter:blur(1.6px)}100%{filter:blur(0)}}
+.ss-yellow{min-height:52px;padding:0 30px;border:0;border-radius:999px;background:linear-gradient(180deg,#FFE866 0%,#FFD526 52%,#F6B400 100%);color:#1E1B16;font:700 18px/1 Poppins,Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -3px 0 rgba(196,120,0,.35),0 6px 14px rgba(150,95,0,.3)}
+.ss-yellow:disabled{opacity:.55;cursor:default}
+.ss-yellow:focus-visible{outline:3px solid #1a4d82;outline-offset:3px}
+.ss-yellow.ss-ghost{background:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.07),0 4px 10px rgba(0,30,70,.16);--tp-glow:rgba(255,213,38,.6)}
+@media (prefers-reduced-motion:reduce){.ss-tile::before,.ss-roll-track{transition:none!important}.ss-roll{animation:none!important}}
+`
+
+const CSS = `${CLOUD_CSS}
 .fm-scrim *,.fm-chip-wrap *,.fm-guest{box-sizing:border-box}
-.fm-scrim{position:fixed;inset:0;z-index:2147483050;display:grid;place-items:center;padding:18px;background:rgba(13,30,60,.08);overflow:auto;font-family:Nunito,system-ui,sans-serif}
-.fm-card{width:min(460px,100%);background:rgba(250,245,237,.97);border-radius:28px;padding:26px 24px 22px;box-shadow:0 24px 60px rgba(0,30,70,.35);display:flex;flex-direction:column;gap:12px;color:#242222}
-.fm-card h2{margin:0;font:900 26px/1.15 Nunito,sans-serif;color:#1a4d82}
-.fm-card p{margin:0;font:700 16px/1.45 Nunito,sans-serif}
+.fm-scrim{position:fixed;inset:0;z-index:2147483050;display:grid;place-items:center;padding:28px 18px;background:rgba(13,30,60,.08);overflow:auto;overflow-x:hidden;font-family:Poppins,Nunito,system-ui,sans-serif}
+.fm-card{position:relative;isolation:isolate;width:min(380px,calc(100% - 120px));margin:clamp(110px,16vh,170px) 0 clamp(70px,10vh,120px);padding:6px 4px;display:flex;flex-direction:column;gap:12px;color:#242222}
+.fm-card::before{content:"";position:absolute;inset:calc(-26% - 60px) calc(-24% - 50px) calc(-16% - 40px);z-index:-2;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
+.fm-card::after{content:"";position:absolute;inset:-4% -2%;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(251,248,242,.85),rgba(251,248,242,0))}
+@media (max-width:520px){.fm-card{width:calc(100% - 64px)}.fm-card::before{inset:calc(-26% - 50px) calc(-8% - 26px) calc(-16% - 30px)}}
+.fm-card h2{margin:0;font:800 25px/1.15 Poppins,Nunito,sans-serif;color:#1a4d82}
+.fm-card p{margin:0;font:500 15.5px/1.5 Poppins,Nunito,sans-serif}
 .fm-note{font-size:13.5px!important;color:#5c6670}
 .fm-err{color:#b3261e!important;font-size:14.5px!important}
-.fm-input{width:100%;min-height:50px;border-radius:14px;border:2px solid #cfd8de;background:#fff;padding:0 14px;font:800 17px Nunito,sans-serif;color:#242222}
-.fm-label{display:flex;flex-direction:column;gap:6px;font:900 15px Nunito,sans-serif}
-.fm-opt{font-weight:700;color:#6b7680}
-.fm-btn{min-height:52px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;padding:0 22px;box-shadow:0 4px 0 #4a1652}
-.fm-btn:disabled{opacity:.5;cursor:default}
-.fm-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
-.fm-link{border:0;background:none;font:800 15px Nunito,sans-serif;color:#1a4d82;text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:44px}
+.fm-input{width:100%;min-height:46px;border:0;border-bottom:1.5px solid #242222;border-radius:0;background:transparent;padding:0 2px;font:500 17px Poppins,Nunito,sans-serif;color:#242222;outline:none;transition:border-color .2s}
+.fm-input::placeholder{color:#6b6b6b;font-style:italic}
+.fm-input:focus{border-bottom-color:#F6B400}
+.fm-label{display:flex;flex-direction:column;gap:4px;font:700 13.5px Poppins,Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.fm-opt{font-weight:500;color:#6b7680;text-transform:none;letter-spacing:0}
+.fm-btn{align-self:center;min-width:min(240px,100%)}
+.fm-link{border:0;background:none;font:600 14.5px Poppins,Nunito,sans-serif;color:#1a4d82;text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:44px}
 .fm-danger{color:#b3261e}
 .fm-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.fm-row .fm-btn{min-width:0}
 .fm-small{justify-content:space-between}
 .fm-notice{max-height:240px;overflow:auto;background:#fff;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .fm-notice p{font-size:15px!important;font-weight:600!important}
 .fm-kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
-.fm-kid{display:flex;flex-direction:column;align-items:center;gap:6px;border:3px solid transparent;border-radius:22px;background:#fff;padding:10px 6px 12px;cursor:pointer;font:900 17px Nunito,sans-serif;color:#242222;box-shadow:0 4px 12px rgba(0,30,70,.12)}
+.fm-kid{display:flex;flex-direction:column;align-items:center;gap:6px;border:3px solid transparent;border-radius:22px;background:#fff;padding:10px 6px 12px;cursor:pointer;font:700 16px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 4px 12px rgba(0,30,70,.12)}
 .fm-kid:hover,.fm-kid.fm-on{border-color:#FFE600}
 .fm-portrait{display:block;width:96px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
 .fm-sm{width:52px;flex:none}
@@ -659,11 +697,11 @@ const CSS = `
 .fm-name{flex:1;min-width:120px;min-height:44px}
 .fm-gate{position:fixed;inset:0;display:grid;place-items:center;background:rgba(13,30,60,.4);padding:18px}
 .fm-gate-card{width:min(340px,100%)}
-.fm-gate-card h3{margin:0;font:900 22px Nunito,sans-serif;color:#1a4d82}
-.fm-guest{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:20px;background:rgba(250,245,237,.9);padding:12px 20px;font:700 15px Nunito,sans-serif;color:#242222;cursor:pointer;box-shadow:0 8px 20px rgba(0,30,70,.25)}
+.fm-gate-card h3{margin:0;font:800 21px Poppins,Nunito,sans-serif;color:#1a4d82}
+.fm-guest{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:999px;background:#fff;padding:12px 26px;font:500 14.5px Poppins,Nunito,sans-serif;color:#242222;cursor:pointer;box-shadow:0 8px 20px rgba(0,30,70,.25);--tp-glow:rgba(255,213,38,.5)}
 .fm-guest small{font-size:12px;color:#5c6670}
 .fm-chip-wrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:2147482900;font-family:Nunito,system-ui,sans-serif}
-.fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:900 15px Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
+.fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:700 14.5px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
 .fm-chip-guest{padding:10px 16px;font-size:14px}
 .fm-menu{margin-top:8px;background:#fff;border-radius:16px;box-shadow:0 10px 24px rgba(0,30,70,.25);display:flex;flex-direction:column;overflow:hidden}
 .fm-menu button{border:0;background:none;text-align:left;padding:12px 16px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px}

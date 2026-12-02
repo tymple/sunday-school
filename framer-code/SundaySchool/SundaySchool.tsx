@@ -6,12 +6,11 @@ import * as React from "react"
 import { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
 import { RenderTarget } from "framer"
-import { SpecularButton } from "../Auth/MagicLogin.tsx"
 import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
-import FamilyGate, { ProfileChip, usePlayer, leaveGuest } from "./Family.tsx"
+import FamilyGate, { ProfileChip, usePlayer, leaveGuest, Roll, CLOUD_CSS } from "./Family.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- settings
@@ -237,7 +236,7 @@ function useFonts() {
         const l = document.createElement("link")
         l.id = "ss-fonts"
         l.rel = "stylesheet"
-        l.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gochi+Hand&family=Patrick+Hand&display=swap"
+        l.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gochi+Hand&family=Patrick+Hand&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Nunito:wght@700;800;900&display=swap"
         document.head.appendChild(l)
     }, [])
 }
@@ -373,25 +372,30 @@ const CSS = `
 .ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
-.ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,28px);padding:20px;font-family:Inter,system-ui,sans-serif}
+.ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow:hidden}
 .ss-login-logo{width:min(380px,78vw);filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
-.ss-login-card{position:relative;box-sizing:border-box;width:min(380px,92vw);padding:28px 28px 26px;border-radius:26px;background:rgba(9,17,34,.66);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(6,18,44,.35);display:flex;flex-direction:column;gap:20px}
-.ss-login-card label{color:rgba(255,255,255,.92);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+/* the cotton cloud is drawn larger than the form (::before) so the words sit inside its puffy middle */
+.ss-login-card{position:relative;isolation:isolate;box-sizing:border-box;width:min(330px,70vw);margin:clamp(96px,15vh,128px) 0 clamp(48px,8vh,66px);display:flex;flex-direction:column;gap:18px;animation:ssCloudIn .6s .15s cubic-bezier(.3,1.3,.5,1) both}
+.ss-login-card::before{content:"";position:absolute;inset:-85% -42% -42%;z-index:-1;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
+@keyframes ssCloudIn{from{opacity:0;transform:scale(.88) translateY(10px)}}
+.ss-login-card label{color:#1E1B16;font:700 14px Poppins,Nunito,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .ss-login-field{position:relative;display:flex;align-items:center}
-.ss-login-card input{width:100%;padding:10px 40px 10px 0;border:none;border-bottom:1.5px solid rgba(255,255,255,.55);font:500 18px/1.3 Inter,system-ui,sans-serif;font-style:italic;outline:none;background:transparent;color:#fff;box-sizing:border-box;transition:border-color .2s}
-.ss-login-card input::placeholder{color:rgba(255,255,255,.72);opacity:1}
-.ss-login-card input:focus{border-bottom-color:#D7F49A}
-.ss-login-card input:-webkit-autofill{-webkit-text-fill-color:#fff !important;-webkit-box-shadow:0 0 0 1000px transparent inset !important;transition:background-color 600000s 0s !important}
-.ss-login-msg{margin:0;padding:11px 14px;border-radius:14px;background:rgba(215,244,154,.14);color:#EAFBC6;font-size:15px;font-weight:600;display:flex;gap:10px;align-items:center}
-.ss-login-err{margin:0;color:#FFD0D0;font-size:14px}
+.ss-login-card input{width:100%;padding:8px 34px 8px 0;border:none;border-bottom:1.5px solid #242222;font:400 17px/1.3 Poppins,Nunito,system-ui,sans-serif;outline:none;background:transparent;color:#1E1B16;box-sizing:border-box;transition:border-color .2s}
+.ss-login-card input::placeholder{color:#6b6b6b;font-style:italic;opacity:1}
+.ss-login-card input:focus{border-bottom-color:#F6B400}
+.ss-login-card input:-webkit-autofill{-webkit-text-fill-color:#1E1B16 !important;-webkit-box-shadow:0 0 0 1000px transparent inset !important;transition:background-color 600000s 0s !important}
+.ss-login-go{align-self:center;min-width:min(220px,100%)}
+.ss-login-msg{margin:0;padding:10px 14px;border-radius:14px;background:rgba(46,125,50,.1);color:#1E5E24;font-size:14.5px;font-weight:600;display:flex;gap:10px;align-items:center}
+.ss-login-err{margin:0;color:#B3261E;font-size:14px;font-weight:500;text-align:center}
 @media (max-width:600px){
- .ss-login{gap:22px;padding:16px}
- .ss-login-logo{width:88vw}
- .ss-login-card{width:92vw;padding:30px 24px 28px;gap:24px;border-radius:28px}
+ .ss-login{padding:16px}
+ .ss-login-logo{width:84vw}
+ .ss-login-card{width:66vw;gap:20px}
+ .ss-login-card::before{inset:-85% -24% -42%}
  .ss-login-card label{font-size:15px}
- .ss-login-card input{font-size:21px;padding:12px 40px 12px 0}
- .ss-login-card .specular-button{font-size:22px !important;padding:20px 14px !important}
- .ss-login-msg{font-size:17px}
+ .ss-login-card input{font-size:18px}
+ .ss-login-go{font-size:19px;min-height:56px}
+ .ss-login-msg{font-size:15px}
 }
 
 /* logo */
@@ -1475,10 +1479,11 @@ function SundayLogin() {
         }
     }
     return (
-        <div className="ss-login">
+        <div className="ss-login" style={{ ["--cloud" as any]: `url(${FIELD_TRIP_BASE}ui/cotton-cloud.webp)` }}>
+            <style>{CLOUD_CSS}</style>
             <img className="ss-login-logo" src={`${CDN}/brand/logo.png`} alt="Sunday School" />
             <div className="ss-login-card">
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label htmlFor="ss-email">Email</label>
                     <div className="ss-login-field">
                         <input
@@ -1492,30 +1497,18 @@ function SundayLogin() {
                         />
                         {valid && (
                             <svg style={{ position: "absolute", right: 0 }} width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <circle cx="12" cy="12" r="10" stroke="#D7F49A" strokeWidth="1.8" />
-                                <path d="M7.5 12.5l3 3 6-6" stroke="#D7F49A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                <circle cx="12" cy="12" r="10" stroke="#2E7D32" strokeWidth="1.8" />
+                                <path d="M7.5 12.5l3 3 6-6" stroke="#2E7D32" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                         )}
                     </div>
                 </div>
-                <SpecularButton
-                    onClick={send}
-                    radius={14}
-                    lineColor="#ffffff"
-                    baseColor="#8a94a6"
-                    thickness={2.6}
-                    intensity={1.4}
-                    shineSize={14}
-                    glow={1.3}
-                    idleIntensity={0.5}
-                    tintOpacity={0}
-                    style={{ width: "100%", padding: "15px 14px", borderRadius: 14, border: "none", backgroundColor: "rgba(255,255,255,.06)", color: "white", fontSize: 18, fontWeight: 700, letterSpacing: "0.02em", cursor: "pointer", fontFamily: "Inter, sans-serif", fontStyle: "italic", boxShadow: "none", display: "block", lineHeight: "normal" }}
-                >
-                    {sending ? "Sending..." : "I need Sunday!"}
-                </SpecularButton>
+                <button type="button" className="ss-tile ss-yellow ss-login-go" onClick={send} disabled={sending}>
+                    <Roll>{sending ? "Sending..." : "I need Sunday!"}</Roll>
+                </button>
                 {sent && (
                     <p className="ss-login-msg" role="status">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D7F49A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <rect x="3" y="5" width="18" height="14" rx="2.5" />
                             <path d="M4 7l8 6 8-6" />
                         </svg>
