@@ -5,7 +5,8 @@
 // Timing: the Web Audio clock is the master. Every note has a scheduled time on that clock; drawing just reads
 // ctx.currentTime each frame. The beat map below is data (BPM, sections, instrument per subdivision), so a final
 // backing track and arrangement from Logic Pro can replace the temporary ones without touching gameplay.
-// Temporary audio: the backing groove and the percussion are synthesized here (original, nothing sampled).
+// Percussion: CC0 recordings (field-trip/places/palmas/sfx, see SOUNDS.md). The backing groove is still synthesized
+// here until the Shout Day instrumental arrives.
 // No points, no lives, misses never stop the music.
 import * as React from "react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -58,10 +59,41 @@ const CHORD: Record<string, { bass: number; fifth: number; pad: number[] }> = {
     F: { bass: NOTE.F2, fifth: NOTE.C3, pad: [NOTE.F3, NOTE.A3, NOTE.C4] },
     G: { bass: NOTE.G2, fifth: NOTE.D4 / 2, pad: [NOTE.G3, NOTE.B3, NOTE.D4] },
 }
+const SAMPLES: Record<string, { file: string; rate: number }> = {
+    "bongo-low": { file: "bongo-low.m4a", rate: 1.25 },
+    "bongo-high": { file: "bongo-high.m4a", rate: 1.3 },
+    "shaker-1": { file: "shaker-1.m4a", rate: 1 },
+    "shaker-2": { file: "shaker-2.m4a", rate: 1 },
+    clave: { file: "clave.m4a", rate: 1.15 },
+}
 class Band {
     ctx: AudioContext
     out: GainNode
     noise: AudioBuffer
+    buf: Record<string, AudioBuffer> = {}
+    shakeTurn = 0
+    load(dir: string) {
+        Object.entries(SAMPLES).forEach(([k, s]) => {
+            fetch(dir + s.file)
+                .then((r) => r.arrayBuffer())
+                .then((a) => this.ctx.decodeAudioData(a))
+                .then((b) => (this.buf[k] = b))
+                .catch(() => {}) // keep the synthesized fallback
+        })
+    }
+    sample(name: string, t: number, gain: number) {
+        const b = this.buf[name]
+        if (!b) return false
+        const src = this.ctx.createBufferSource()
+        src.buffer = b
+        src.playbackRate.value = SAMPLES[name].rate
+        const g = this.ctx.createGain()
+        g.gain.value = gain
+        src.connect(g)
+        g.connect(this.out)
+        src.start(t)
+        return true
+    }
     constructor() {
         this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
         this.out = this.ctx.createGain()
@@ -102,6 +134,9 @@ class Band {
         s.stop(t + decay + 0.05)
     }
     hit(inst: Inst, t = this.ctx.currentTime, high = false) {
+        if (inst === "bongos" && this.sample(high ? "bongo-high" : "bongo-low", t, 0.95)) return
+        if (inst === "shakers" && this.sample(`shaker-${1 + (this.shakeTurn++ % 2)}`, t, 0.8)) return
+        if (inst === "claves" && this.sample("clave", t, 0.85)) return
         if (inst === "bongos") {
             this.tone(t, high ? 330 : 240, "sine", 0.7, 0.003, 0.22, high ? 250 : 175)
             this.hiss(t, 1800, 1.2, 0.08, 0.03)
@@ -188,7 +223,10 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
     }, [phase])
 
     const ensureBand = () => {
-        if (!band.current) band.current = new Band()
+        if (!band.current) {
+            band.current = new Band()
+            band.current.load(`${base}places/palmas/sfx/`)
+        }
         band.current.out.gain.value = sound ? 0.9 : 0
         if (band.current.ctx.state === "suspended") band.current.ctx.resume().catch(() => {})
         return band.current
@@ -274,7 +312,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
         const rel = b.ctx.currentTime - t0.current
         setPress((p) => ({ ...p, [inst]: p[inst] + 1 }))
         if (phase !== "play" && phase !== "count") {
-            b.hit(inst) // the start screen: tap an instrument to hear it
+            b.hit(inst, b.ctx.currentTime, press[inst] % 2 === 1) // the start screen: tap an instrument to hear it
             return
         }
         // the nearest live note in this lane within the window
