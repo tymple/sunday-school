@@ -20,7 +20,7 @@ const WEEK = `${CDN}/ten-commandments`
 const GAME = `${WEEK}/game`
 const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"
 // the real lesson plan (22-page scrapbook), pinned to the commit that added it
-const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@0d21141/ten-commandments/lesson/ten-commandments-lesson-plan.pdf"
+const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@8601c20/ten-commandments/lesson/ten-commandments-lesson-plan.pdf"
 // GENESIS landing scene assets (genesis/ in the repo), pinned to a commit so jsDelivr caches them for good.
 // To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
 const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
