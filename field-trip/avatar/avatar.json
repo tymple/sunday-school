@@ -5,12 +5,12 @@
  ],
  "eyes": [
   [
-   232.39999389648438,
-   276.79998779296875
+   231.8000030517578,
+   275.5
   ],
   [
-   336.8999938964844,
-   269.5
+   337.20001220703125,
+   268.20001220703125
   ]
  ],
  "source": "Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)",
@@ -535,11 +535,11 @@
     "ctl": "avatar/pose-ctl-good-vibes.png",
     "wave": "avatar/pose-wave-good-vibes.png",
     "pivot": [
-     1192.4,
-     437.4
+     698.6,
+     433.4
     ],
     "play": [
-     260.3,
+     233.2,
      402.4,
      35.0
     ]

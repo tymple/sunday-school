@@ -22,9 +22,11 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from avatar_tint import bleed, tint_skin
+
 BOARDS = sys.argv[1]
 CHECK = sys.argv[2] if len(sys.argv) > 2 else None
-OUT = os.path.join(os.path.dirname(__file__), "..", "field-trip", "avatar")
+OUT = os.environ.get("AVATAR_OUT") or os.path.join(os.path.dirname(__file__), "..", "field-trip", "avatar")
 
 hairb = cv2.imread(os.path.join(BOARDS, "hair.png"))
 glassb = cv2.imread(os.path.join(BOARDS, "glasses.png"))
@@ -215,7 +217,31 @@ def cell_hair(hid, box, eyes):
     mouth = find_mouth(hairb, box)
     near = cv2.dilate(head_mask(hairb, (box[0] - 20, box[1] - 20, box[2] + 40, box[3] + 20), mouth).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
     y0 = box[1] - 30
-    return hair_mask(hairb, (box[0] - 30, y0, box[2] + 60, min(box[3] + 110, hairb.shape[0] - y0)), eyes, near)
+    m = hair_mask(hairb, (box[0] - 30, y0, box[2] + 60, min(box[3] + 110, hairb.shape[0] - y0)), eyes, near)
+    # hair never covers the middle of the face below the eyes: the dark inside of the mouth and the shadow
+    # under the chin look like hair to the mask, and took the hair colour
+    d = np.linalg.norm(eyes[1] - eyes[0])
+    yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+    x0, y0, w, h = box
+    face = np.zeros(m.shape, bool)
+    face[y0:y0 + h, x0:x0 + w] = fill_holes(largest(skin_of(hairb[y0:y0 + h, x0:x0 + w]) | red_of(hairb[y0:y0 + h, x0:x0 + w])))
+    face = cv2.erode(face.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    below = yy > eyes[:, 1].mean() + 0.3 * d
+    # the mouth (its red, and the dark rim inside it out to the corners), padded
+    red = largest(red_of(hairb[y0:y0 + h, x0:x0 + w]))
+    hull = np.zeros((h, w), np.uint8)
+    cv2.fillConvexPoly(hull, cv2.convexHull(np.argwhere(red)[:, ::-1].astype(np.int32)), 1)
+    r = max(3, int(0.2 * d))
+    hull = cv2.dilate(hull, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    mz = np.zeros(m.shape, bool)
+    mz[y0:y0 + h, x0:x0 + w] = hull > 0
+    mid = np.abs(xx - mouth[0]) < 0.5 * mouth[2]
+    m &= ~(below & ((face & mid) | (face & mz) | (mid & (yy > mouth[1]))))
+    nl, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))
+    for i in range(1, nl):  # crumbs left behind
+        if st[i, 4] < 40:
+            m[lab == i] = False
+    return m
 
 
 def glasses_eyes():
@@ -266,20 +292,6 @@ HAIR_COLORS = {  # id: (label, darkest RGB, lightest RGB, swatch); black is the 
 }
 
 
-def tint_skin(bgr, mask, tone_rgb):
-    lab = cv2.cvtColor(np.clip(bgr, 0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32)
-    L0, a0, b0 = [lab[..., i][mask].mean() for i in range(3)]
-    t = cv2.cvtColor(np.uint8([[tone_rgb[::-1]]]), cv2.COLOR_BGR2LAB).astype(np.float32)[0, 0]
-    k = 0.55 + 0.45 * (t[0] / L0)
-    out = lab.copy()
-    out[..., 0] = t[0] + (lab[..., 0] - L0) * k
-    out[..., 1] = t[1] + (lab[..., 1] - a0) * 0.85
-    out[..., 2] = t[2] + (lab[..., 2] - b0) * 0.85
-    res = bgr.astype(np.float32).copy()
-    res[mask] = cv2.cvtColor(np.clip(out, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)[mask]
-    return res
-
-
 def tint_hair(bgr, m, lo, hi):
     out = bgr.astype(np.float32).copy()
     lum = out.mean(axis=2)
@@ -290,7 +302,9 @@ def tint_hair(bgr, m, lo, hi):
     return out
 
 
-def save(name, bgr, mask, soften=0.6):
+def save(name, bgr, mask, soften=0.6, edge=2):
+    if edge:
+        bgr = bleed(bgr, mask, edge)
     a = cv2.GaussianBlur(mask.astype(np.uint8) * 255, (0, 0), soften)
     out = np.dstack([np.clip(bgr, 0, 255).astype(np.uint8), a])
     p = os.path.join(OUT, f"{name}.webp")
@@ -307,8 +321,32 @@ def outfit_bg():
     nl, lab = cv2.connectedComponents(((e == 0) & near).astype(np.uint8), connectivity=4)
     border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) - {0}
     bg = np.isin(lab, list(border))
+    # board showing through closed gaps (under the arms, between the legs): flat, board-coloured patches the
+    # flood can't reach. Fabric, even a white tee, has weave and shading, so it is never this flat.
+    gf = g.astype(np.float32)
+    sd = np.sqrt(np.maximum(cv2.blur(gf * gf, (5, 5)) - cv2.blur(gf, (5, 5)) ** 2, 0))
+    L = cv2.cvtColor(outb, cv2.COLOR_BGR2LAB).astype(np.float32)
+    lc = np.median(L[bg], axis=0)
+    flat = ((np.abs(L - lc).max(2) < 3.5) & (sd < 1.6)).astype(np.uint8)
+    flat = cv2.morphologyEx(flat, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    nl, lab, st, _ = cv2.connectedComponentsWithStats(flat, connectivity=4)
+    for i in range(1, nl):
+        if st[i, 4] >= 25 and np.abs(L[lab == i].mean(0) - lc).max() < 1.6:
+            bg |= lab == i
     for _ in range(3):
         bg |= cv2.dilate(bg.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & near & (e > 0)
+    # the soft grey floor shadow round the shoes: colourless, smooth, light, and touching the board
+    hh, ss, vv = hsv_of(outb)
+    shadow = (ss < 26) & (vv > 150) & (sd < 3.5) & ~bg
+    for (x0, y0, w, h) in outfit_cells:
+        low = np.zeros(bg.shape, bool)
+        low[y0 + int(0.86 * h):y0 + h, x0:x0 + w] = True
+        sh = (shadow & low).astype(np.uint8)
+        for _ in range(12):  # grow out from the board
+            sh_bg = cv2.dilate(bg.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & sh.astype(bool)
+            if not (sh_bg & ~bg).any():
+                break
+            bg |= sh_bg
     return bg
 
 
@@ -321,8 +359,15 @@ def build():
            "skin": [], "outfits": [], "hair": [], "hairColors": [], "glasses": []}
     # ---- head (bald) in every tone
     hm = head_mask(hairb, bald_box, bald_mouth)
+    # a fleck of red felt below the chin (not the mouth) rode along: drop it, and any thin spur with it
+    red = red_of(hairb) & hm
+    hm &= ~(red & ~largest(red))
+    hm = largest(cv2.morphologyEx(hm.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))).astype(bool))
+    # every felt pixel takes the tone (highlights included), only the eyes, brows and mouth keep their colour
+    _, _, vv = hsv_of(hairb)
+    feat = fill_holes(red_of(hairb) | (vv < 80)) & hm
     hrgb, ha = warp(hairb, T_head), warpm(hm, T_head)
-    hskin = ha & warpm(skin_of(hairb) & hm, T_head)
+    hskin = ha & warpm(hm & ~feat, T_head)
     for tid, (label, rgb) in TONES.items():
         save(f"head-{tid}", tint_skin(hrgb, hskin, rgb), ha)
         man["skin"].append({"id": tid, "label": label, "src": f"avatar/head-{tid}.webp", "swatch": "#%02x%02x%02x" % rgb})
@@ -370,6 +415,27 @@ def build():
         d = olab - px.mean(0)
         sk = body & (np.einsum("...i,ij,...j", d, Ci, d) < 9) & (yy < yb - 0.085 * (yb - mo[1] + 90))
         sk = cv2.morphologyEx(sk.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(bool)
+        # the lit rim of an arm or leg falls outside the face colour: grow the skin a few pixels into felt-ish
+        # pixels next to the board, so a dark tone has no pale outline
+        dist = np.einsum("...i,ij,...j", d, Ci, d)
+        hh, ss, vv = hsv_of(outb)
+        legs_end = yy < yb - 0.085 * (yb - mo[1] + 90)  # not the shoes
+        loose = body & legs_end & (dist < 40) & (hh >= 2) & (hh <= 24) & (ss > 60)
+        nearbg = cv2.dilate(bg.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        for _ in range(4):
+            sk |= cv2.dilate(sk.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & loose & nearbg
+        # shaded felt (the inside of an arm against the body) is darker than the face but still felt
+        shaded = body & legs_end & (dist < 90) & (hh >= 3) & (hh <= 20) & (ss > 85) & (vv < 200)
+        for _ in range(10):
+            sk |= cv2.dilate(sk.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & shaded
+        # near the feet, tan suede shoes match the felt's hue: only the saturated felt is leg
+        feet = yy > yb - 0.2 * (yb - mo[1] + 90)
+        sk &= ~(feet & (ss < 122))
+        sk = cv2.morphologyEx(sk.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(bool)
+        nl, lab, st, _ = cv2.connectedComponentsWithStats(sk.astype(np.uint8))
+        for i in range(1, nl):  # crumbs of tan fabric, not limbs
+            if st[i, 4] < 120:
+                sk[lab == i] = False
         rows = fig[int(mo[1]) + 20:int(mo[1]) + 40]
         cx = np.nonzero(rows)[1].mean()  # torso centre just below the old head = where the new head's mouth sits
         T = np.float32([[K, 0, ANCHOR[0] - K * cx], [0, K, ANCHOR[1] - K * mo[1]]])

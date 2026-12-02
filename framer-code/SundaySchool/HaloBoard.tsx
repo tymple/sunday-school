@@ -158,7 +158,7 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                         <div className="hb-me-txt">
                             <b>{who.child.nickname}</b>
                             <button type="button" className="hb-me-edit" onClick={() => window.dispatchEvent(new Event("ss-edit-avatar"))}>
-                                Edit Avatar
+                                Edit Profile
                             </button>
                         </div>
                     </div>
@@ -175,9 +175,9 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                             </span>
                         )}
                         <div className="hb-me-txt">
-                            <b>Grown-up</b>
+                            <b>{who.name || "Grown-up"}</b>
                             <button type="button" className="hb-me-edit" onClick={() => window.dispatchEvent(new Event("ss-edit-avatar"))}>
-                                Edit Avatar
+                                Edit Profile
                             </button>
                         </div>
                     </div>

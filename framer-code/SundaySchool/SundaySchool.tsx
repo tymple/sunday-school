@@ -1532,7 +1532,7 @@ function SundayLogin() {
                             <path d="M4 7l8 6 8-6" />
                         </svg>
                         <span>
-                            Check <b>{email.trim()}</b> for your sign-in link.{" "}
+                            Check your inbox or spam folder at <b>{email.trim()}</b> for your sign-in link.{" "}
                             <button type="button" className="ss-login-again" onClick={() => (setSent(false), setEmail(""))}>
                                 Use a different email
                             </button>

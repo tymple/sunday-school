@@ -93,18 +93,19 @@ export const api = {
 }
 
 // ---------------------------------------------------------------- the active player (shared with the games)
-type Player = { kind: "child"; child: Child } | { kind: "adult"; avatar: AvatarSel | null } | { kind: "guest" } | { kind: "none" }
+type Player = { kind: "child"; child: Child } | { kind: "adult"; avatar: AvatarSel | null; name: string } | { kind: "guest" } | { kind: "none" }
 /** The player's own puppet (a child's, or a grown-up's saved on their sign-in account), or null. */
 export const playerAvatar = (p: Player): AvatarSel | null => (p.kind === "child" ? p.child.avatar : p.kind === "adult" ? p.avatar : null)
-export const playerName = (p: Player) => (p.kind === "child" ? p.child.nickname : p.kind === "adult" ? "Grown-up" : "")
-// a grown-up's puppet lives in their tymple sign-in's user data (no table needed)
-async function adultAvatar(): Promise<AvatarSel | null> {
+export const playerName = (p: Player) => (p.kind === "child" ? p.child.nickname : p.kind === "adult" ? p.name || "Grown-up" : "")
+// a grown-up's puppet and name live in their tymple sign-in's user data (no table needed)
+const cleanName = (n: any) => (typeof n === "string" ? n.trim().slice(0, 24) : "")
+async function adultMeta(): Promise<{ avatar: AvatarSel | null; name: string }> {
     try {
         const { data } = await sb().auth.getUser()
-        const a = data?.user?.user_metadata?.sunday_avatar
-        return a ? sanitize(a, null) : null
+        const md = data?.user?.user_metadata || {}
+        return { avatar: md.sunday_avatar ? sanitize(md.sunday_avatar, null) : null, name: cleanName(md.sunday_name) }
     } catch {
-        return null
+        return { avatar: null, name: "" }
     }
 }
 let player: Player = { kind: "none" }
@@ -237,6 +238,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     const [offer, setOffer] = useState<Child | null>(null)
     const [me, setMe] = useState<AvatarSel | null>(null) // the grown-up's own puppet
     const [editingMe, setEditingMe] = useState(false)
+    const [myName, setMyName] = useState("")
 
     const refresh = async () => {
         setErr("")
@@ -251,6 +253,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         const uid = data?.user?.id || ""
         const mine = data?.user?.user_metadata?.sunday_avatar
         setMe(mine ? sanitize(mine, null) : null)
+        setMyName(cleanName(data?.user?.user_metadata?.sunday_name))
         let adult = false
         try {
             adult = !!uid && localStorage.getItem(ADULT_KEY) === uid
@@ -308,14 +311,15 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
             if (uid) localStorage.setItem(ADULT_KEY, uid)
             localStorage.removeItem(ACTIVE_KEY)
         } catch {}
-        const a = await adultAvatar()
+        const { avatar: a, name } = await adultMeta()
         setMe(a)
+        setMyName(name)
         if (!a) {
-            // everyone makes their puppet before the landing page
+            // everyone makes their puppet (and gives their name) before the landing page
             setEditingMe(true)
             return setStage("avatar")
         }
-        setPlayer({ kind: "adult", avatar: a })
+        setPlayer({ kind: "adult", avatar: a, name })
         setStage("play")
     }
     const pickChild = (c: Child) => {
@@ -358,16 +362,18 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         setBusy(false)
     }
 
-    const saveAvatar = async (a: AvatarSel) => {
+    const saveAvatar = async (a: AvatarSel, name?: string) => {
         setBusy(true)
         setErr("")
         try {
             if (editingMe) {
-                const { error } = await sb().auth.updateUser({ data: { sunday_avatar: a } })
+                const n = cleanName(name)
+                const { error } = await sb().auth.updateUser({ data: { sunday_avatar: a, sunday_name: n } })
                 if (error) throw error
                 setMe(a)
+                setMyName(n)
                 setEditingMe(false)
-                setPlayer({ kind: "adult", avatar: a })
+                setPlayer({ kind: "adult", avatar: a, name: n })
                 setStage("play")
             } else if (editing) {
                 await api.updateChild(editing.id, { avatar: a })
@@ -417,7 +423,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
             <AvatarBuilder
                 base={base}
                 initial={editingMe ? me || NEW_AVATAR : editing ? editing.avatar : NEW_AVATAR}
-                name={editingMe ? undefined : editing?.nickname || draft?.nickname}
+                name={editingMe ? myName || undefined : editing?.nickname || draft?.nickname}
+                askName={editingMe ? myName : undefined}
                 saving={busy}
                 onSave={saveAvatar}
                 onCancel={
@@ -559,7 +566,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                                         ☺
                                     </span>
                                 )}
-                                <b>Grown-up</b>
+                                <b>{myName || "Grown-up"}</b>
                             </button>
                             {/* "+": a grown-up check, then the Parent area (add a child; rename, delete, consent live there too) */}
                             <button type="button" className="fm-kid fm-add" aria-label="Add a player (grown-ups)" onClick={() => setGate({ a: 6 + Math.floor(Math.random() * 4), b: 6 + Math.floor(Math.random() * 4), ans: "" })}>

@@ -105,7 +105,7 @@ function useReadyLayers(urls: string[]) {
 
 /** The layered puppet. view="head" crops to the head (thumbnails, profile chips); "outfit" to the clothes. */
 export function Puppet({ base, m, a, view = "full", className = "", label, spinner }: { base: string; m: AvatarManifest | null; a: AvatarSel; view?: "full" | "head" | "outfit"; className?: string; label?: string; spinner?: boolean }) {
-    const box = view === "head" ? [90, 70, 420, 420] : view === "outfit" ? [20, 452, 560, 630] : [0, 60, 600, 1030] // canvas px [x, y, w, h]
+    const box = view === "head" ? [59, 74, 440, 440] : view === "outfit" ? [20, 452, 560, 630] : [0, 60, 600, 1030] // canvas px [x, y, w, h]
     const frame = { position: "relative" as const, overflow: "hidden", width: "100%", aspectRatio: `${box[2]} / ${box[3]}` }
     const L = m ? puppetLayers(m, a) : null
     const want = L ? ([L.skin, L.cloth, L.head, L.hair, L.glasses].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
@@ -211,9 +211,10 @@ const CATS: { key: Cat; label: string; title: string; icon: string }[] = [
     { key: "glasses", label: "Glasses", title: "Choose your glasses", icon: "👓" },
 ]
 
-export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }: { base: string; initial: AvatarSel; name?: string; onSave: (a: AvatarSel) => void; onCancel?: () => void; saving?: boolean }) {
+export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, saving }: { base: string; initial: AvatarSel; name?: string; /** a grown-up names themselves here (kids are named when they're added) */ askName?: string; onSave: (a: AvatarSel, name?: string) => void; onCancel?: () => void; saving?: boolean }) {
     const m = useAvatarManifest(base)
     const [a, setA] = useState<AvatarSel>(initial)
+    const [myName, setMyName] = useState(askName || "")
     const [cat, setCat] = useState(0)
     useEffect(() => {
         if (m) setA((x) => sanitize(x, m))
@@ -250,6 +251,12 @@ export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }:
                 <section className="av-book">
                     <div className="av-stage">
                         <Puppet base={base} m={m} a={a} label={name ? `${name}'s puppet` : "Your puppet"} spinner />
+                        {askName !== undefined && (
+                            <label className="av-name">
+                                <span>My name</span>
+                                <input value={myName} maxLength={24} placeholder="Your name" autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} />
+                            </label>
+                        )}
                         <div className="av-actions">
                             <button type="button" className="av-small" onClick={() => setA(initial)}>
                                 ↺ Start over
@@ -295,7 +302,7 @@ export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }:
                             ) : (
                                 <span />
                             )}
-                            <button type="button" className={`av-next ${cat === CATS.length - 1 ? "av-done" : ""}`} disabled={saving} onClick={() => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a))}>
+                            <button type="button" className={`av-next ${cat === CATS.length - 1 ? "av-done" : ""}`} disabled={saving} onClick={() => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a, askName !== undefined ? myName.trim() : undefined))}>
                                 {saving ? "Saving…" : cat < CATS.length - 1 ? "Next →" : "That’s me! ✓"}
                             </button>
                         </div>
@@ -331,6 +338,9 @@ const CSS = `
 .av-stage{position:relative;background:repeating-linear-gradient(0deg,#fff 0,#fff 29px,#e6edf1 30px,#fff 31px);padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:12px solid #29292c}
 .av-stage>.av-puppet{max-width:min(290px,calc((100vh - 260px) * .58));filter:drop-shadow(0 10px 8px rgba(74,53,43,.22))}
 .av-actions{display:flex;gap:10px;margin-top:8px}
+.av-name{display:flex;align-items:center;gap:10px;margin-top:10px;font:900 15px Nunito,sans-serif;color:#242222}
+.av-name input{width:180px;border:2px solid #29323c;border-radius:10px;padding:9px 12px;font:800 17px Nunito,sans-serif;color:#242222;background:#fff;box-shadow:2px 3px #29323c;min-height:44px}
+.av-name input:focus{outline:3px solid #FFE600;outline-offset:1px}
 .av-small{border:2px solid #29323c;background:#fff;border-radius:10px;padding:10px 14px;font:900 14px/1 Nunito,sans-serif;cursor:pointer;box-shadow:2px 3px #29323c;min-height:44px}
 .av-small:active,.av-next:active,.av-choice:active{transform:translateY(2px);box-shadow:none}
 .av-panel{padding:24px 26px;display:flex;flex-direction:column;min-width:0}
