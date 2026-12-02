@@ -42,7 +42,6 @@ function fieldTripMusic() {
         { id: "jesus-loves-me", title: "Jesus Loves Me", kind: "tape" as const },
         { id: "good-neighbor", title: "Won’t You Be a Good Neighbor", kind: "tape" as const },
         { id: "dance-revival", title: "Dance Revival", kind: "cd" as const },
-        { id: "sunday-school-may", title: "Sunday School May", kind: "cd" as const },
     ]
     return [
         { id: "theme", title: "Sunday School Song", kind: "cd" as const, src: `${CDN}/brand/music/sunday-school-song.mp3` },
