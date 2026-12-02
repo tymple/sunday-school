@@ -6,6 +6,8 @@ import * as React from "react"
 import { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
 import { RenderTarget } from "framer"
+// tymple's shared Supabase client (the same one tymple.com's login uses; it also sets window.supabase)
+import { supabase } from "https://framer.com/m/Supabase-XF1OWS.js@ePBT320b7KH1hadzQzwP"
 import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
@@ -214,6 +216,7 @@ function deviceKind() {
     const touch = (navigator.maxTouchPoints || 0) > 0
     return w < 600 ? "phone" : touch && w < 1100 ? "tablet" : "desktop"
 }
+const sb = (): any => (typeof window !== "undefined" && (window as any).supabase) || supabase
 const tracked = new Set<string>()
 function track(event: string, detail: Record<string, any> = {}, once = false) {
     try {
@@ -221,9 +224,9 @@ function track(event: string, detail: Record<string, any> = {}, once = false) {
             if (tracked.has(event)) return
             tracked.add(event)
         }
-        const sb = (window as any).supabase
-        if (!sb?.from) return
-        sb.from("sunday_events")
+        const db = sb()
+        if (!db?.from) return
+        db.from("sunday_events")
             .insert({ session_id: sessionId(), event, detail, device: deviceKind() })
             .then(() => {}, () => {})
     } catch {}
@@ -244,24 +247,14 @@ function useFonts() {
 function useSession() {
     const [state, setState] = useState<"loading" | "in" | "out">("loading")
     useEffect(() => {
-        let unsub: any = null
-        let tries = 0
+        const client = sb()
+        if (!client?.auth) return setState("out")
         let stop = false
-        const attach = () => {
-            const sb = (window as any).supabase
-            if (!sb?.auth) {
-                if (tries++ < 50 && !stop) setTimeout(attach, 100)
-                else setState("out")
-                return
-            }
-            sb.auth.getSession().then(({ data }: any) => !stop && setState(data?.session ? "in" : "out"))
-            const r = sb.auth.onAuthStateChange((_e: string, s: any) => !stop && setState(s ? "in" : "out"))
-            unsub = r?.data?.subscription
-        }
-        attach()
+        client.auth.getSession().then(({ data }: any) => !stop && setState(data?.session ? "in" : "out"), () => !stop && setState("out"))
+        const r = client.auth.onAuthStateChange((_e: string, s: any) => !stop && setState(s ? "in" : "out"))
         return () => {
             stop = true
-            unsub?.unsubscribe?.()
+            r?.data?.subscription?.unsubscribe?.()
         }
     }, [])
     return state
@@ -1465,12 +1458,12 @@ function SundayLogin() {
     const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
     const send = async () => {
         if (!valid || sending) return
-        const sb = (window as any).supabase
-        if (!sb?.auth) return setErr("Please try again in a moment.")
+        const client = sb()
+        if (!client?.auth) return setErr("Please try again in a moment.")
         setSending(true)
         setErr("")
         const inApp = typeof navigator !== "undefined" && navigator.userAgent.includes("TympleMobile")
-        const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: inApp ? "tymple://auth/callback" : REDIRECT } })
+        const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: inApp ? "tymple://auth/callback" : REDIRECT } })
         setSending(false)
         if (error) setErr(error.message)
         else {

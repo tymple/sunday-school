@@ -5,7 +5,7 @@ import path from "node:path"
 const here = path.dirname(new URL(import.meta.url).pathname)
 const stubs = {
   framer: path.join(here, "stubs/framer.tsx"),
-  "../Auth/MagicLogin.tsx": path.join(here, "stubs/MagicLogin.tsx"),
+  "https://framer.com/m/Supabase-XF1OWS.js@ePBT320b7KH1hadzQzwP": path.join(here, "stubs/Supabase.ts"), // main.tsx puts a fake on window.supabase
 }
 const ctx = await esbuild.context({
   entryPoints: [path.join(here, "main.tsx")],

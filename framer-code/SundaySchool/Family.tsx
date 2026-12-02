@@ -17,6 +17,7 @@ export type Child = { id: string; nickname: string; age: number | null; avatar: 
 type Consent = { status: "pending" | "verified" | "revoked"; method: string | null; notice_version: string } | null
 type Method = { method: string; enabled: boolean; self_serve: boolean; label: string }
 
+// window.supabase is set by tymple's shared Supabase module, which SundaySchool.tsx imports
 const sb = () => (typeof window !== "undefined" ? (window as any).supabase : null)
 const missing = (e: any) => !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202" || /does not exist|schema cache/i.test(e.message || ""))
 
