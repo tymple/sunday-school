@@ -10,6 +10,7 @@ import { SpecularButton } from "../Auth/MagicLogin.tsx"
 import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
+import FieldTrip from "./FieldTrip.tsx"
 
 // ---------------------------------------------------------------- settings
 const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@7ec5e28"
@@ -21,6 +22,9 @@ const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@0d21141/ten
 // GENESIS landing scene assets (genesis/ in the repo), pinned to a commit so jsDelivr caches them for good.
 // To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
 const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
+// Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
+const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@FIELDTRIP_COMMIT/field-trip/"
+const fieldTripOn = () => typeof window !== "undefined" && (!!(window as any).__SS_FIELD_TRIP || new URLSearchParams(window.location.search).has("fieldtrip"))
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
 const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
@@ -1499,6 +1503,7 @@ function SundaySchoolPage() {
     const [startSignal, setStartSignal] = useState(0)
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
+    const [tripOpen, setTripOpen] = useState(false)
     const inside = session === "in"
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
@@ -1534,7 +1539,10 @@ function SundaySchoolPage() {
                         logo={<Logo />}
                         onHop={() => {
                             voice.unlock()
-                            setStartSignal((s) => s + 1)
+                            if (fieldTripOn()) {
+                                track("field_trip_open")
+                                setTripOpen(true)
+                            } else setStartSignal((s) => s + 1)
                         }}
                         onLesson={openNotebook}
                         onTrack={track}
@@ -1542,6 +1550,19 @@ function SundaySchoolPage() {
 
                     <Game startSignal={startSignal} voice={voice} />
                     <Notebook open={nbOpen} onClose={closeNotebook} origin={nbOrigin} />
+                    <FieldTrip
+                        base={FIELD_TRIP_BASE}
+                        open={tripOpen}
+                        preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
+                        onExit={() => setTripOpen(false)}
+                        onPlay={(id) => {
+                            // Phase 2 bridge: Chicago's PLAY runs today's Tenny game until phase 3 moves it into the courtyard
+                            if (id !== "chicago") return
+                            track("field_trip_play", { id })
+                            setTripOpen(false)
+                            setStartSignal((s) => s + 1)
+                        }}
+                    />
                 </>
             )}
         </div>

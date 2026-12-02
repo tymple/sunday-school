@@ -1,0 +1,130 @@
+# Sunday School Field Trip — repository and asset audit
+
+**Date:** 1 December 2026 · **Branch:** `field-trip` (from `genesis-landing` @ 701b6cc)
+**Brief:** `START_HERE.md`, from the ChatGPT handoff package (`Sunday_School_Field_Trip_Claude_Handoff.zip`)
+
+Nothing in this audit has been published. tymple.com/sunday is unchanged.
+
+---
+
+## 1. How the site works today
+
+| Piece | Where | Notes |
+|---|---|---|
+| Live page | Framer project *tymple + (.com)*, Assets › Code › SundaySchool | Framer holds the live copy; `framer-code/SundaySchool/` in this repo is the backup and the source I edit. |
+| Page shell, login, game, notebook | `framer-code/SundaySchool/SundaySchool.tsx` (1,549 lines) | Login uses the tymple Supabase magic link (`window.supabase`). The page is only visible when signed in. |
+| GENESIS TV landing | `framer-code/SundaySchool/GenesisScene.tsx` | Published 1 Dec (701b6cc). **Hop with Tenny** calls `onHop` → starts `<Game>`. |
+| Tenny game "Hop to It, Tenny!" | `SundaySchool.tsx` → `Game`, `Board`, `TennyClips` | Asphalt plane drawn in canvas + CSS-3D board. Ten commandments, rounds A–D (the round is stored in `localStorage` key `ss-tc-round`). |
+| Stickers / paper effects | `StickerPeel.tsx`, `PaperCrumple.tsx` | The peel effect can be reused for the sticker board. |
+| Analytics | `track()` → Supabase table `sunday_events` | Fire-and-forget. |
+| Asset hosting | This GitHub repo through jsDelivr, pinned per commit | The repo is public, so anything pushed is publicly downloadable. |
+| Local preview | `tools/preview/` (esbuild, stubs Framer and Supabase) | `dev.sh` serves from the scratchpad. |
+
+**Rewards/progress today:** no server-side progress. The round counter is client-only, there is no Halo Score for children, and no sticker persistence. The adult Halo Score lives elsewhere in tymple and must not be reused.
+
+## 2. Existing content the Field Trip reuses (keep as-is)
+
+| Asset | Path | Count / status |
+|---|---|---|
+| Tenny keyed clips (HEVC-alpha `.mov` + VP9-alpha `.webm` + first-frame `.webp`) | `ten-commandments/game/tenny/clips/` | idle, thinking, wave, cheer, oops, drop, controller + 9 hops (bunny, skip, star, twirl, scissor, onefoot, heelclick, tuck, ballet). All share a 420×520 canvas with feet at (210, 490). ✅ |
+| Big Mama voice-over | `ten-commandments/game/vo/` + `manifest.json` | 10 commandments × title, verse (ICB), correct; × 4 scenarios (A–D) × prompt, choice-correct, choice-wrong; plus a set of wrong-answer lines. ✅ |
+| Scenario illustrations | `ten-commandments/game/scenes/` | `cNN_V_situation / choice-correct / choice-wrong.webp` for all 10 × A–D = 120 images. ✅ |
+| Game sounds | `ten-commandments/game/sfx/` | ding, ding-double, buzz. ✅ |
+| Big Mama sound button | `ten-commandments/art/big-mama-sound-button.webp` | Portrait for the question cloud. ✅ |
+| Stickers | `ten-commandments/art/stickers/` | sticker-10, sticker-tenny, sticker-commandments. ✅ The Tenny sticker is the completion collectible. |
+| Logo | `brand/logo.png` (1678×937) = package `22_logo.png` (byte-identical) | ✅ |
+| GENESIS sfx (CC0) | `genesis/sfx/` | Reusable for UI clicks. ✅ |
+| YouTube IDs | `GenesisScene.tsx` `TAPES` | 6 titles. ⚠️ Ten Commandments and Be A Good Neighbor share `MheHPCtmi7g` (existing placeholder). |
+
+## 3. Handoff package (references only, not production sprites)
+
+All the images are flattened concept renders at about **1670×941** (or 1448×1086). None has transparency except the cloud, logo and Halo sheet. The Dropbox `Sunday School/Game redesign/` folder holds the same images at the same size; I found no higher-resolution or layered masters.
+
+| Ref | Contents | How I'll use it |
+|---|---|---|
+| 01 world map | Master map, with the bus, two UI buttons and the dashed routes baked in | Base plate for the map. I'll remove the bus and buttons and cut out animated objects (see §5). |
+| 02 Big Mama sheet | Turnaround, 6 emotions, mouth range | Identity source. Head cutouts give the question-cloud portrait states. |
+| 03 bus sheet | 6 views + 4 actions + close-up | Cut out views on white → transparent sprites (about 300 px wide each). |
+| 04 Chicago courtyard | Environment authority, but Tenny, the bus and the hopscotch are baked in | Background plate. Needs Tenny and the bus removed (see gaps). |
+| 05 question cloud | UI reference | Rebuilt as live text on a cotton cloud. |
+| 06–07 Chicago storyboards | Illustrative only | Flow reference. |
+| 08–12 destinations | 4-panel storyboards | Panel 1 = environment plate; panels 3–4 = layout reference. |
+| 13 mobile game, 19 mobile landing | Layout references | Mobile layouts. |
+| 14–17 school, hallway, lockers | Environment plates | Hallway inscription must be corrected to "TO GOD BE THE GLORY". |
+| 18 Halo + stickers | Has alpha | Layout reference; the ring and corkboard get rebuilt in CSS/SVG. |
+| 20 cotton cloud | Transparent cotton cloud (1774×887) ✅ | The UI cloud for PLAY, instructions, counters and questions. |
+| 21 map asset concepts, 23 bus concept | Supporting concepts | Secondary. |
+| 24 brand guidelines, 25 GENESIS handoff, 26 checklist | PDFs | Read in full. Fonts: Anton and Nunito are free on Google Fonts. |
+
+## 4. Gaps: what doesn't exist yet
+
+**A. Essential. I'll build temporary versions now, but the final art should come from you.**
+
+1. **Clean background plates.** Every scene image has characters, the bus, UI or the interactive objects baked in.
+
+   | Scene | What has to come out of it |
+   |---|---|
+   | World map | Bus, sound/settings buttons |
+   | Chicago | Tenny, bus |
+   | Baa | Sheep |
+   | Salt | Baskets |
+   | Timbuktu | Book stacks |
+   | Bird Island | Baby birds |
+   | Happy Valley | Litter, bins |
+   | School, hallway, lockers | Fine as they are; open locker contents need a separate inner-door layer |
+
+   I can patch small areas, such as the bus over open ocean, by cloning nearby texture, and I'll label those as **temporary derivatives**. Removing Tenny and the bus from the Chicago courtyard is the hardest. A regenerated clean plate from your image tool would be far better.
+2. **Resolution.** The plates are 1670 px wide. Full-screen on a large desktop that's about 1.5× soft. Higher-resolution (≥2560 px) versions of the map and Chicago would make the biggest difference.
+3. **Bus and Big Mama sprites.** Only the reference sheet exists. I'll cut out the 6 views (about 300 px wide each).
+   - There is no top-down map view, no rear-¾-left, no front-¾-right and no separate wheel or door layers.
+   - Without those, wheel spin and door swing will be approximate.
+4. **Separated interactive objects.** Sheep, fish, bread, baskets, books, baby birds, nest, litter, bins and pen gate exist only inside flattened images. I'll cut what's cleanly separable and draw the rest in CSS/SVG as clearly marked placeholders.
+
+**B. Decisions or approvals needed before release (not blocking the preview)**
+
+5. **Halo Score and sticker persistence.** There's no child rewards table today. A grant that can't be doubled needs a new Supabase table plus an RPC that only grants once. That's a database change, so it needs your approval and probably whoever manages the tymple Supabase. Until then, the preview keeps progress locally and grants nothing on the server.
+6. **Boombox songs.** The original masters are in Dropbox:
+   - Ten Commandments
+   - Books of the Bible
+   - Jesus Loves Me
+   - Be A Good Neighbor
+   - Dance Revival
+   - Sunday School May
+   - Christian intro
+
+   Encoding them into this public repo makes them publicly downloadable. Your OK is needed before I push them.
+7. **Big Mama Field Trip lines** (arrival, destination greetings). There are no recordings. Those moments will be silent with captions, and I won't synthesize a voice.
+8. **Books of the Bible catalog.** I'll use the standard 66-book Protestant canon as a configurable list. Please confirm it.
+9. **Salt basket rule.** I'll use "one fish + one loaf per basket", as the brief suggests. Please confirm before release.
+10. **Palmas (Shout Day) rhythm game.** This is my own proposal. It stays behind a flag until you review it. "Dance Revival" may be the Shout Day song; please confirm.
+11. **Effect sounds** (bleat, chirp, bin clunk, bus engine). I'll source CC0 sounds from BigSoundBank as I did for GENESIS, with nothing purchased.
+
+## 5. Build plan
+
+The whole Field Trip lives in one new Framer code file. GENESIS stays untouched apart from where its Hop button leads.
+
+| File | Change |
+|---|---|
+| `framer-code/SundaySchool/FieldTrip.tsx` (new) | World shell, map, bus, transitions, destinations, school, Halo board, shared cloud UI and drag-and-drop engine. |
+| `framer-code/SundaySchool/SundaySchool.tsx` | `onHop` opens `<FieldTrip>` when the `fieldTrip` flag is on. The existing `Game` is kept and reused as Chicago's gameplay, with a new courtyard skin and board-as-tracker (squares gray until passed). |
+| `field-trip/` (new) | Served assets (WebP derivatives), `assets.json` manifest, `destinations.json` (release flags). |
+| `tools/prepare_field_trip.py` (new) | Repeatable cutouts and patches from the reference images. Masters are never overwritten. |
+| `tools/preview/` | Preview entry for the Field Trip and the `?fieldtrip` flag. |
+
+**Phases**, each tested in the preview before the next:
+1. ✅ Audit (this document).
+2. 🟡 **Built and tested in the preview (1 Dec).**
+   - **Done:**
+     - Full-screen map from the cleaned master plate.
+     - Bus follows the pointer on desktop; on phones you drag the bus or pan the map.
+     - Stop cards with name and availability, and a Places list for screen readers and narrow screens.
+     - Bus drives an arc to the stop, brakes, and dives through the cotton clouds to ground level.
+     - Back to World Map restores the view you left; Home returns to GENESIS.
+     - Sound and Settings controls (sound, skip travel, calm mode). Skip button during transitions. Reduced motion respected.
+   - **Still to do:** ambient animation (cut-outs) and sounds.
+3. Chicago: arrival, courtyard, Tenny game with the board as tracker, completion and local rewards.
+4. School exterior → hallway → lockers → open locker + boombox. Halo Score + sticker board.
+5. Drag-and-drop engine + Baa, Salt, Timbuktu, Bird Island, Happy Valley; Palmas behind a flag.
+6. Ambient animation, reduced motion, mobile/tablet/desktop passes, regression check of GENESIS, the lesson and login.
+
+**Release flags:** Chicago is on. Everything else is internal-preview only, and the public sees Coming Soon. The whole Field Trip stays off in production until you approve.
