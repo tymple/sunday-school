@@ -360,7 +360,7 @@ const CSS = `
 .ss-login-logo{width:min(380px,78vw);--logoW:100%;filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
 /* the cotton cloud is drawn larger than the form (::before) so the words sit inside its puffy middle */
 .ss-login-card{position:relative;isolation:isolate;box-sizing:border-box;width:min(330px,70vw);margin:clamp(96px,15vh,128px) 0 clamp(48px,8vh,66px);display:flex;flex-direction:column;gap:18px;animation:ssCloudIn .6s .15s cubic-bezier(.3,1.3,.5,1) both}
-.ss-login-card::before{content:"";position:absolute;inset:-85% -42% -42%;z-index:-1;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
+.ss-login-card::before{content:"";position:absolute;inset:-38% -26% -30%;z-index:-1;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
 @keyframes ssCloudIn{from{opacity:0;transform:scale(.88) translateY(10px)}}
 .ss-login-card label{color:#1E1B16;font:700 14px Poppins,Nunito,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .ss-login-field{position:relative;display:flex;align-items:center}
@@ -1491,7 +1491,7 @@ function SundayLogin() {
         }
     }
     return (
-        <div className="ss-login" style={{ ["--cloud" as any]: `url(${FIELD_TRIP_BASE}ui/cotton-cloud.webp)` }}>
+        <div className="ss-login" style={{ ["--cloud" as any]: `url(${FIELD_TRIP_BASE}ui/simple-cloud-wide.webp)` }}>
             <style>{CLOUD_CSS}</style>
             {/* the landing page's live logo: the letter cards pop in, swell under the pointer and wave now and then */}
             <div className="ss-login-logo">

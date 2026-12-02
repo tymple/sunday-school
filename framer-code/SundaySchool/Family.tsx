@@ -392,7 +392,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
 
     const years = Array.from({ length: 90 }, (_, i) => new Date().getFullYear() - i)
     return (
-        <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }}>
+        <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
             <style>{CSS}</style>
             <div className="fm-card">
                 {stage === "unavailable" && (
@@ -714,7 +714,7 @@ const CSS = `${CLOUD_CSS}
 .fm-scrim *,.fm-chip-wrap *,.fm-guest{box-sizing:border-box}
 .fm-scrim{position:fixed;inset:0;z-index:2147483050;display:grid;place-items:center;padding:28px 18px;background:rgba(13,30,60,.08);overflow:auto;overflow-x:hidden;font-family:Poppins,Nunito,system-ui,sans-serif}
 .fm-card{position:relative;isolation:isolate;width:min(380px,calc(100% - 120px));margin:clamp(110px,16vh,170px) 0 clamp(70px,10vh,120px);padding:6px 4px;display:flex;flex-direction:column;gap:12px;color:#242222}
-.fm-card::before{content:"";position:absolute;inset:calc(-26% - 60px) calc(-24% - 50px) calc(-16% - 40px);z-index:-2;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
+.fm-card::before{content:"";position:absolute;inset:calc(-12% - 36px) calc(-14% - 58px) calc(-10% - 32px);z-index:-2;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
 .fm-card::after{content:"";position:absolute;inset:-4% -2%;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(251,248,242,.85),rgba(251,248,242,0))}
 @media (max-width:520px){.fm-card{width:calc(100% - 64px)}.fm-card::before{inset:calc(-26% - 50px) calc(-8% - 26px) calc(-16% - 30px)}}
 .fm-card h2{margin:0;font:800 25px/1.15 Poppins,Nunito,sans-serif;color:#1a4d82}
