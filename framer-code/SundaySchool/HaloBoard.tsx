@@ -50,8 +50,8 @@ function HaloRing({ score }: { score: number }) {
         <svg className="hb-ring" viewBox="0 0 240 240" role="img" aria-label={`Halo Score ${s} out of 100`}>
             <defs>
                 <radialGradient id="hb-disc" cx="50%" cy="42%" r="60%">
-                    <stop offset="0" stopColor="#123a63" />
-                    <stop offset="1" stopColor="#07192c" />
+                    <stop offset="0" stopColor="#ffffff" stopOpacity=".86" />
+                    <stop offset="1" stopColor="#ffffff" stopOpacity=".72" />
                 </radialGradient>
                 <linearGradient id="hb-gold" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#FFF4A8" />
@@ -77,7 +77,7 @@ function HaloRing({ score }: { score: number }) {
             {s.split("").map((d, i) =>
                 DIGITS[d].map((row, ry) =>
                     row.split("").map((c, rx) => (
-                        <circle key={`${i}-${rx}-${ry}`} cx={x0 + i * cw + rx * dot + dot / 2} cy={y0 + ry * dot + dot / 2} r={dot * 0.36} fill={c === "1" ? "#FFE600" : "#1d3a58"} filter={c === "1" ? "url(#hb-glow)" : undefined} />
+                        <circle key={`${i}-${rx}-${ry}`} cx={x0 + i * cw + rx * dot + dot / 2} cy={y0 + ry * dot + dot / 2} r={dot * 0.36} fill={c === "1" ? "#F2B200" : "rgba(36,34,34,.08)"} />
                     ))
                 )
             )}
@@ -85,7 +85,8 @@ function HaloRing({ score }: { score: number }) {
     )
 }
 
-export default function HaloBoard({ base, stickers, onClose }: { base: string; stickers: StickerDef[]; onClose: () => void }) {
+// onHop + hopSrc: an empty board offers the landing page's white "Hop with Tenny!" button, which goes to Chicago
+export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { base: string; stickers: StickerDef[]; onClose: () => void; onHop?: () => void; hopSrc?: string }) {
     const [prog, setProg] = useState<Prog>(() => loadProgress() as Prog)
     const who = usePlayer()
     const avatarBase = base // field-trip/ holds the avatar art too
@@ -191,7 +192,16 @@ export default function HaloBoard({ base, stickers, onClose }: { base: string; s
                                     </button>
                                 )
                             })}
-                        {earned.length === 0 && <p className="hb-empty">Play Hop with Tenny in Chicago to earn your first sticker!</p>}
+                        {earned.length === 0 &&
+                            (onHop && hopSrc ? (
+                                <div className="hb-empty">
+                                    <button type="button" className="hb-hop" onClick={onHop} aria-label="Hop with Tenny! Play in Chicago to earn your first sticker">
+                                        <img src={hopSrc} alt="" draggable={false} />
+                                    </button>
+                                </div>
+                            ) : (
+                                <p className="hb-empty">Play Hop with Tenny in Chicago to earn your first sticker!</p>
+                            ))}
                     </div>
                 </div>
             </div>
@@ -215,30 +225,34 @@ export default function HaloBoard({ base, stickers, onClose }: { base: string; s
 }
 
 const CSS = `
-.hb-root{position:absolute;inset:0;z-index:35;background:radial-gradient(120% 90% at 50% 20%,#1b7cbf,#126CA6 45%,#0b4d7c);display:flex;align-items:flex-start;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
+.hb-root{position:absolute;inset:0;z-index:35;background:rgba(18,60,110,.12);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);display:flex;align-items:flex-start;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
 @keyframes hb-in{from{opacity:0}}
 .hb-col{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
 .hb-ring{width:clamp(170px,26vh,250px);height:auto;overflow:visible}
-.hb-ring-title{font:800 17px Nunito,sans-serif;fill:#FFE600;letter-spacing:.06em}
-.hb-board{position:relative;width:min(720px,94vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
+.hb-ring-title{font:800 17px Nunito,sans-serif;fill:#242222;letter-spacing:.06em}
+.hb-board{position:relative;width:min(440px,82vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
 .hb-cork{position:absolute;left:5.8%;top:20%;width:88.9%;height:71.3%;touch-action:none}
 .hb-sticker{position:absolute;padding:0;border:0;background:none;cursor:grab;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));touch-action:none}
 .hb-sticker:active{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.35))}
 .hb-sticker img{width:100%;display:block;pointer-events:none}
 .hb-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:0 12%;text-align:center;font:800 clamp(15px,2vw,20px)/1.3 Nunito,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.45)}
+.hb-hop{position:relative;width:min(150px,34%);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer;transition:transform .15s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.hb-hop img{width:100%;height:100%;object-fit:contain;display:block}
+.hb-hop:hover{transform:scale(1.05) rotate(-2deg)}
+.hb-hop:active{transform:scale(.96)}
 .hb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.hb-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:#70257C;color:#fff;font:900 20px/1 Nunito,sans-serif;cursor:pointer;z-index:2}
+.hb-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#fff38a,#FFE600 55%,#e6b23c);color:#242222;font:900 20px/1 Nunito,sans-serif;cursor:pointer;z-index:2}
 .hb-new{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,25,44,.55);z-index:3;padding:16px}
 .hb-new-card{width:min(420px,100%);background:#FAF5ED;border-radius:30px;padding:24px 22px 20px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.35)}
 .hb-new-card h2{margin:0;font:400 30px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
 .hb-new-card p{margin:6px 0 0;font:700 16px/1.3 Nunito,sans-serif;color:#242222}
 .hb-peel{position:relative;height:250px;margin:10px auto 8px;width:240px;overflow:visible}
-.hb-btn{min-height:52px;padding:0 24px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
+.hb-btn{min-height:52px;padding:0 24px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 @media (prefers-reduced-motion: reduce){.hb-root{animation:none}}
 .hb-me{display:flex;align-items:center;gap:14px;background:rgba(250,245,237,.95);border-radius:24px;padding:8px 18px 8px 8px;box-shadow:0 6px 16px rgba(0,30,70,.2)}
 .hb-me-pic{display:block;width:84px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
 .hb-me-txt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-family:Nunito,system-ui,sans-serif}
 .hb-me-txt h2{margin:0;font:900 13px/1 Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5c6670}
 .hb-me-txt b{font:900 22px/1.1 Nunito,sans-serif;color:#242222}
-.hb-me-edit{margin-top:4px;border:0;border-radius:999px;background:#70257C;color:#fff;font:900 14px Nunito,sans-serif;padding:8px 14px;min-height:36px;cursor:pointer}
+.hb-me-edit{margin-top:4px;border:3px solid #fff;border-radius:999px;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 14px Nunito,sans-serif;padding:8px 14px;min-height:36px;cursor:pointer}
 `

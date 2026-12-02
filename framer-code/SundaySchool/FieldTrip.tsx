@@ -8,6 +8,8 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
+import { usePlayer } from "./Family.tsx"
+import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
@@ -102,6 +104,135 @@ function tween(ms: number, step: (t: number) => void, skip?: () => boolean) {
         }
         requestAnimationFrame(tick)
     })
+}
+
+// ---------------------------------------------------------------- the entrance (landing page → world)
+// A full-screen Sunday Sky with cotton clouds at different depths. "Get on the bus for a SUNDAY SCHOOL FIELD TRIP!"
+// bounces in letter by letter while Big Mama drives in beneath it. The invitation waits until the world's pictures
+// have loaded, the letters leave, then the camera sinks: clouds fly up and outward at their own speeds, the world
+// rises from the bottom of the screen and the bus settles onto its starting spot on the map. About 5.5 s when the
+// pictures are ready. Calm mode / reduced motion: the invitation shows still, then simply fades to the map.
+const INTRO_L1 = "Get on the bus for a"
+const INTRO_L2 = "SUNDAY SCHOOL FIELD TRIP!"
+// cloud centre (vw, vh), width (vw), depth 0 = far … 1 = near
+const INTRO_CLOUDS = [
+    { x: 40, y: 7, w: 15, d: 0.05 },
+    { x: 86, y: 12, w: 22, d: 0.15 },
+    { x: 11, y: 17, w: 26, d: 0.2 },
+    { x: 69, y: 42, w: 17, d: 0.12 },
+    { x: 22, y: 63, w: 30, d: 0.5 },
+    { x: 93, y: 72, w: 34, d: 0.62 },
+    { x: 3, y: 93, w: 46, d: 0.9 },
+    { x: 60, y: 99, w: 52, d: 1 },
+]
+type IntroPhase = "in" | "out" | "descend" | "calm"
+function Letters({ text, from }: { text: string; from: number }) {
+    // letters bounce one by one; each word stays together when the line wraps
+    let i = from
+    return (
+        <>
+            {text.split(" ").map((w, wi) => (
+                <React.Fragment key={wi}>
+                    {wi > 0 && " "}
+                    <span className="fti-w">
+                        {w.split("").map((ch) => (
+                            <span key={i} className="fti-ch" style={{ ["--i" as any]: i++ }}>
+                                {ch}
+                            </span>
+                        ))}
+                    </span>
+                </React.Fragment>
+            ))}
+        </>
+    )
+}
+function FieldTripIntro({
+    base,
+    calm,
+    ready,
+    skipped,
+    target,
+    onReveal,
+    onDone,
+}: {
+    base: string
+    calm: boolean
+    ready: () => boolean // the world's essential pictures have loaded
+    skipped: () => boolean
+    target: { x: number; y: number; w: number } // where the map bus will stand (screen px, bottom centre)
+    onReveal: () => void // start raising the world
+    onDone: () => void
+}) {
+    const [phase, setPhase] = useState<IntroPhase>(calm ? "calm" : "in")
+    useEffect(() => {
+        let live = true
+        const until = async (ms: number, cond: () => boolean = () => true) => {
+            const t0 = performance.now()
+            while (live && !skipped() && (performance.now() - t0 < ms || !cond())) await wait(60)
+        }
+        ;(async () => {
+            if (calm) {
+                await until(900, ready)
+                if (!live) return
+                onReveal()
+                setPhase("descend")
+                await wait(500)
+                if (live) onDone()
+                return
+            }
+            await until(3000, ready) // letters in, bus arrives, a moment to read, and the world has loaded
+            if (!live) return
+            if (skipped()) {
+                onReveal()
+                setPhase("descend")
+                await wait(350)
+                if (live) onDone()
+                return
+            }
+            setPhase("out")
+            await wait(520)
+            if (!live) return
+            setPhase("descend")
+            onReveal()
+            await wait(2400)
+            if (live) onDone()
+        })()
+        return () => {
+            live = false
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+    const n1 = INTRO_L1.length
+    // the bus: centred under the words, then (descending) it drives forward onto its spot on the map
+    const settle = phase === "descend" && !calm
+    const busStyle: React.CSSProperties = settle ? { left: target.x, top: target.y, width: target.w * 1.15 } : {}
+    return (
+        <div className={`fti fti-${phase}`} aria-hidden="true">
+            <div className="fti-skybg" />
+            {INTRO_CLOUDS.map((c, i) => (
+                <div
+                    key={i}
+                    className="fti-cloud"
+                    style={{ ["--x" as any]: c.x, ["--y" as any]: c.y, ["--w" as any]: c.w, ["--d" as any]: c.d, ["--ox" as any]: (c.x - 50) * (0.6 + c.d), zIndex: c.d > 0.55 ? 3 : 1 }}
+                >
+                    <img src={`${base}ui/cotton-cloud.webp`} alt="" draggable={false} style={{ animationDelay: `${-i * 1.3}s` }} />
+                </div>
+            ))}
+            <div className="fti-text">
+                <div className="fti-l1">
+                    <Letters text={INTRO_L1} from={0} />
+                </div>
+                <div className="fti-l2">
+                    <Letters text={INTRO_L2} from={n1} />
+                </div>
+            </div>
+            <div className={`fti-bus ${settle ? "fti-bus-settle" : ""}`} style={busStyle}>
+                <div className="fti-bus-b">
+                    <img src={`${base}bus/front34-left.webp`} alt="" draggable={false} />
+                </div>
+            </div>
+        </div>
+    )
 }
 
 // ---------------------------------------------------------------- icons (live SVG, no baked UI)
@@ -316,7 +447,11 @@ function WorldMap({
     onGo,
     preview,
     calm,
+    below = false,
+    busHidden = false,
 }: {
+    below?: boolean // during the entrance the world waits below the screen, then rises
+    busHidden?: boolean // the entrance's bus is standing in for it
     base: string
     vp: { w: number; h: number }
     cam: Cam
@@ -413,7 +548,7 @@ function WorldMap({
     const view = BUS_VIEWS[bus.face]
     const amb = useAmbient(base, !calm)
     return (
-        <div className="ft-mapview" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
+        <div className={`ft-mapview ${below ? "ft-below" : ""}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
                 <div className="ft-sky" />
                 <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: `url(${base}map/ocean-tile.webp)` }} />
@@ -450,7 +585,7 @@ function WorldMap({
                     )
                 })}
                 <div
-                    className={`ft-bus ${bus.moving ? "ft-bus-moving" : ""}`}
+                    className={`ft-bus ${bus.moving ? "ft-bus-moving" : ""} ${busHidden ? "ft-bus-hidden" : ""}`}
                     style={{ left: bus.x, top: bus.y, width: view.w, height: view.h, transform: `translate(-50%, -${view.foot * 100}%)` }}
                     aria-label="Big Mama’s Sunday School bus"
                     role="img"
@@ -535,7 +670,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
 
 // ---------------------------------------------------------------- the whole trip
 type Stage = "map" | "dest"
-export type GameAssets = { game: string; clips: string; bigMama: string; stickers: StickerDef[] }
+export type GameAssets = { game: string; clips: string; bigMama: string; stickers: StickerDef[]; hopPin?: string } // hopPin: the landing page's "Hop with Tenny!" button art
 export default function FieldTrip({
     base,
     open,
@@ -544,6 +679,7 @@ export default function FieldTrip({
     onTrack,
     preview = false,
     music = [],
+    goTo = null,
 }: {
     base: string
     open: boolean
@@ -552,6 +688,7 @@ export default function FieldTrip({
     onTrack?: (e: string, d?: Record<string, any>) => void
     preview?: boolean
     music?: Track[] // boombox songs (original recordings only)
+    goTo?: DestId | null // open straight on the way to this place (the empty sticker board's Hop with Tenny)
 }) {
     const vp = useViewport()
     const sysReduced = useSystemReducedMotion()
@@ -576,6 +713,14 @@ export default function FieldTrip({
     const [showList, setShowList] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
     const [showHalo, setShowHalo] = useState(false)
+    // the profile button shows the child's own avatar (guests keep the halo ring)
+    const who = usePlayer()
+    const avatarM = useAvatarManifest(base)
+    // a trip asked for from outside (or from the sticker board) starts once the camera is free
+    const [pendingGo, setPendingGo] = useState<DestId | null>(null)
+    useEffect(() => {
+        if (open && goTo) setPendingGo(goTo)
+    }, [open, goTo])
     const skipRef = useRef(false)
     const savedCam = useRef<Cam | null>(null)
 
@@ -617,32 +762,36 @@ export default function FieldTrip({
         }
     }, [open])
 
-    // Arrival from the landing page: drop down out of the sky, through the clouds, onto the map.
+    // Arrival from the landing page: the entrance (FieldTripIntro) plays over the world, which waits below the
+    // screen at its opening view; the world's pictures load meanwhile.
+    const [intro, setIntro] = useState(false)
+    const [rising, setRising] = useState(false) // the world is coming up from below
+    const loaded = useRef(false)
     useEffect(() => {
         if (!open) return
-        let live = true
         skipRef.current = false
         setStage("map")
         setDestId(null)
         setSelected(null)
-        setVeil(true)
-        const start = fitCam(cover * 1.9, BUS_HOME.x, 420)
-        const end = homeCam()
-        setCam(start)
-        ;(async () => {
-            setBusy(true)
-            await wait(quick ? 30 : 350)
-            if (!live) return
-            setVeil(false)
-            await tween(quick ? 0 : 1700, (t) => {
-                const k = easeOut(t)
-                setCam({ s: start.s + (end.s - start.s) * k, x: start.x + (end.x - start.x) * k, y: start.y + (end.y - start.y) * k })
-            }, () => skipRef.current)
-            if (live) setBusy(false)
-        })()
-        return () => {
-            live = false
-        }
+        setVeil(false)
+        setCam(homeCam())
+        setBus({ x: BUS_HOME.x, y: BUS_HOME.y, face: "right", moving: false })
+        setBusy(true)
+        setRising(false)
+        setIntro(true)
+        loaded.current = false
+        const srcs = [`${base}map/world-map.webp`, `${base}map/ocean-tile.webp`, `${base}bus/map-rear34-right.webp`, `${base}bus/side-left.webp`]
+        if (!calm) srcs.push(`${base}map/world-map-live.webp`)
+        Promise.all(
+            srcs.map((src) => {
+                const im = new Image()
+                im.src = src
+                return (im.decode ? im.decode() : new Promise((r) => (im.onload = r))).catch(() => {})
+            })
+        ).then(() => (loaded.current = true))
+        // never hold the invitation forever on a slow connection
+        const t = setTimeout(() => (loaded.current = true), 12000)
+        return () => clearTimeout(t)
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open])
 
@@ -691,6 +840,14 @@ export default function FieldTrip({
         await wait(quick ? 0 : 900)
         setBusy(false)
     }
+
+    useEffect(() => {
+        if (!pendingGo || busy || stage !== "map") return
+        const id = pendingGo
+        setPendingGo(null)
+        go(id)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pendingGo, busy, stage])
 
     // Back to the map: rise through the clouds and land on the camera the child left.
     const backToMap = async () => {
@@ -771,6 +928,22 @@ export default function FieldTrip({
                     onGo={go}
                     preview={preview}
                     calm={calm}
+                    below={intro && !rising && !calm}
+                    busHidden={intro}
+                />
+            )}
+            {intro && stage === "map" && (
+                <FieldTripIntro
+                    base={base}
+                    calm={quick}
+                    ready={() => loaded.current}
+                    skipped={() => skipRef.current}
+                    target={{ x: cam.x + BUS_HOME.x * cam.s, y: cam.y + BUS_HOME.y * cam.s, w: BUS_VIEWS.right.w * cam.s }}
+                    onReveal={() => setRising(true)}
+                    onDone={() => {
+                        setIntro(false)
+                        setBusy(false)
+                    }}
                 />
             )}
             {stage === "dest" && dest && (
@@ -805,8 +978,8 @@ export default function FieldTrip({
             )}
             <div className="ft-hud ft-hud-tr">
                 {stage === "map" && (
-                    <button type="button" className="ft-round ft-halo" aria-label="My stickers and Halo Score" title="My stickers and Halo Score" onClick={() => setShowHalo(true)}>
-                        <span />
+                    <button type="button" className={`ft-round ft-halo ${who.kind === "child" ? "ft-me" : ""}`} aria-label="My profile, stickers and Halo Score" title="My profile" onClick={() => setShowHalo(true)}>
+                        {who.kind === "child" ? <Puppet base={base} m={avatarM} a={who.child.avatar} view="head" /> : <span />}
                     </button>
                 )}
                 <RoundButton kind="yellow" label={settings.sound ? "Sound on" : "Sound off"} pressed={!settings.sound} onClick={() => setSettings({ sound: !settings.sound })}>
@@ -818,8 +991,14 @@ export default function FieldTrip({
             </div>
 
             {showList && stage === "map" && (
-                <div className="ft-sheet" role="dialog" aria-label="Places to visit">
-                    <h2>Where to, baby?</h2>
+                <div className="ft-sheet ft-places" role="dialog" aria-label="Places to visit">
+                    <div className="ft-sheet-head">
+                        <img className="ft-mama" src={`${base}ui/big-mama-face.webp`} alt="" draggable={false} />
+                        <h2>Where to, baby?</h2>
+                        <button type="button" className="ft-x" aria-label="Close" onClick={() => setShowList(false)}>
+                            ×
+                        </button>
+                    </div>
                     <ul>
                         {DESTINATIONS.map((d) => {
                             const ok = d.released || preview
@@ -854,7 +1033,18 @@ export default function FieldTrip({
                 </div>
             )}
 
-            {showHalo && <HaloBoard base={base} stickers={game?.stickers || []} onClose={() => setShowHalo(false)} />}
+            {showHalo && (
+                <HaloBoard
+                    base={base}
+                    stickers={game?.stickers || []}
+                    onClose={() => setShowHalo(false)}
+                    hopSrc={game?.hopPin}
+                    onHop={() => {
+                        setShowHalo(false)
+                        setPendingGo("chicago")
+                    }}
+                />
+            )}
             <CloudVeil base={base} closed={veil} dur={vdur} />
             {busy && !quick && (
                 <button type="button" className="ft-skip" onClick={() => (skipRef.current = true)}>
@@ -876,6 +1066,38 @@ const CSS = `
 
 /* map */
 .ft-mapview{position:absolute;inset:0;cursor:grab;overflow:hidden;overflow:clip}
+/* the entrance: the world waits below the screen, then rises as the camera sinks through the clouds */
+.ft-mapview{transition:transform 2.3s cubic-bezier(.3,.62,.2,1)}
+.ft-mapview.ft-below{transform:translateY(105%);transition:none}
+.ft-bus-hidden{visibility:hidden}
+.fti{position:absolute;inset:0;z-index:45;overflow:hidden;pointer-events:none;animation:fti-fade .45s ease both}
+@keyframes fti-fade{from{opacity:0}}
+.fti-skybg{position:absolute;inset:0;background:linear-gradient(180deg,#3E98DF 0%,#55ADE7 45%,#7CC1EE 100%);transition:opacity 1.5s .55s ease}
+.fti-descend .fti-skybg{opacity:0}
+.fti-calm.fti-descend{opacity:0;transition:opacity .5s ease}
+.fti-cloud{position:absolute;left:calc(var(--x) * 1vw);top:calc(var(--y) * 1vh);width:calc(var(--w) * 1vw);min-width:calc(var(--w) * 4.2px);transform:translate(-50%,-50%);filter:blur(calc((1 - var(--d)) * 1.6px));opacity:calc(.72 + var(--d) * .28);transition:transform 2.2s cubic-bezier(.55,0,.75,.35),opacity 1.6s .6s ease}
+.fti-cloud img{width:100%;display:block;animation:fti-bob 7s ease-in-out infinite alternate}
+@keyframes fti-bob{from{transform:translate(-1.5%,0)}to{transform:translate(1.5%,-4%)}}
+.fti-descend .fti-cloud{transform:translate(-50%,-50%) translate(calc(var(--ox) * 1vw),calc((-55 - var(--d) * 95) * 1vh)) scale(calc(1 + var(--d) * .9));opacity:0}
+.fti-text{position:absolute;left:50%;top:31%;transform:translate(-50%,-50%);width:min(94vw,1100px);text-align:center;z-index:2}
+.fti-l1{font:800 clamp(22px,3.3vw,44px)/1.15 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,50,110,.22),0 8px 18px rgba(0,50,110,.2)}
+.fti-l2{margin-top:.12em;font:400 clamp(38px,7.2vw,104px)/1 Anton,Impact,sans-serif;color:#FFE600;letter-spacing:.01em;text-shadow:0 4px 0 #d6a400,0 7px 0 rgba(120,80,0,.35),0 14px 24px rgba(0,50,110,.3)}
+.fti-w{white-space:nowrap}
+.fti-ch{display:inline-block;opacity:0}
+.fti-in .fti-ch,.fti-calm .fti-ch{animation:fti-chin .75s cubic-bezier(.3,1.7,.5,1) calc(.4s + var(--i) * 32ms) both}
+.fti-calm .fti-ch{animation:none;opacity:1}
+.fti-out .fti-ch,.fti-descend .fti-ch{animation:fti-chout .42s ease-in calc(var(--i) * 12ms) both}
+@keyframes fti-chin{from{opacity:0;transform:translateY(46px) scale(.45)}60%{opacity:1}to{opacity:1;transform:none}}
+@keyframes fti-chout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-34px) scale(.75)}}
+.fti-bus{position:absolute;left:50%;top:76%;width:clamp(150px,21vw,290px);transform:translate(-50%,-100%);z-index:2;transition:left 2.1s cubic-bezier(.45,.05,.3,1),top 2.1s cubic-bezier(.45,.05,.3,1),width 2.1s cubic-bezier(.45,.05,.3,1),opacity .35s 1.9s}
+.fti-in .fti-bus,.fti-out .fti-bus{animation:fti-drive 1.7s cubic-bezier(.16,.84,.3,1) .55s both}
+@keyframes fti-drive{from{transform:translate(calc(-50% + 75vw),-100%)}to{transform:translate(-50%,-100%)}}
+.fti-bus-settle{opacity:0}
+.fti-calm .fti-bus{display:none}
+.fti-bus-b{transform-origin:50% 100%;animation:fti-susp .26s ease-in-out infinite alternate}
+.fti-bus-b img{width:100%;display:block;filter:drop-shadow(0 10px 10px rgba(0,40,90,.25))}
+@keyframes fti-susp{from{transform:translateY(0) rotate(-.4deg)}to{transform:translateY(-2.5px) rotate(.4deg)}}
+
 .ft-mapview:active{cursor:grabbing}
 .ft-map{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%)}
@@ -900,7 +1122,7 @@ const CSS = `
 .ft-card::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-11px;border:11px solid transparent;border-bottom:0;border-top-color:#FAF5ED}
 .ft-card strong{font:900 22px/1.1 Nunito,sans-serif}
 .ft-card-theme{font:700 15px/1.25 Nunito,sans-serif;color:#555}
-.ft-go{margin-top:8px;display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;background:#70257C;color:#fff;font:900 18px/1 Nunito,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 4px 0 #4a1652;min-height:48px}
+.ft-go{margin-top:8px;display:inline-flex;align-items:center;gap:8px;border:3px solid #fff;cursor:pointer;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 18px/1 Nunito,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28);min-height:48px}
 .ft-go svg{width:18px;height:18px}
 .ft-go:active{transform:translateY(3px);box-shadow:0 1px 0 #4a1652}
 .ft-soon{margin-top:8px;font:800 16px/1 Nunito,sans-serif;color:#6d6a66;background:#ece6da;padding:10px 16px;border-radius:999px}
@@ -974,6 +1196,8 @@ ${SAIL_LOOP}
 .ft-toSchool.ft-pan-school,.ft-toCourt.ft-pan-courtyard{animation:ft-panin .42s cubic-bezier(.1,.5,.4,1) both}
 @keyframes ft-panin{from{transform:translateX(60%);filter:blur(14px)}to{transform:none;filter:none}}
 .ft-halo{background:radial-gradient(circle at 50% 45%,#123a63,#07192c)}
+.ft-halo.ft-me{background:#fff;overflow:hidden}
+.ft-me > *{width:100%;height:100%}
 .ft-halo span{width:32px;height:32px;border-radius:50%;border:5px solid #FFE600;box-shadow:0 0 10px 2px rgba(255,230,0,.7)}
 
 /* cotton-cloud UI */
@@ -997,12 +1221,20 @@ ${SAIL_LOOP}
 .ft-round{width:60px;height:60px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 4px 6px rgba(255,255,255,.45),0 5px 10px rgba(0,30,70,.3);transition:transform .12s}
 .ft-round svg{width:30px;height:30px}
 .ft-round:active{transform:translateY(2px) scale(.96)}
-.ft-purple{background:radial-gradient(circle at 35% 30%,#9a4aa8,#70257C 60%,#561a60);color:#fff}
+.ft-purple{background:radial-gradient(circle at 35% 30%,#fff38a,#FFE600 55%,#e6b23c);color:#242222}
 .ft-yellow{background:radial-gradient(circle at 35% 30%,#fff38a,#FFE600 55%,#e6b23c);color:#242222}
 .ft-listbtn{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 14px;border-radius:999px;border:3px solid #fff;background:#FAF5ED;color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 5px 12px rgba(0,30,70,.3)}
 .ft-listbtn svg{width:24px;height:24px;color:#ED1C24}
 .ft-sheet{position:absolute;z-index:30;left:50%;bottom:max(84px,calc(env(safe-area-inset-bottom) + 84px));transform:translateX(-50%);width:min(420px,calc(100vw - 28px));max-height:calc(100svh - 120px);overflow:auto;background:#FAF5ED;border-radius:28px;padding:18px 18px 14px;box-shadow:0 18px 40px rgba(0,30,70,.35)}
 .ft-sheet h2{margin:2px 6px 12px;font:900 22px/1.1 Nunito,sans-serif}
+/* Places: see-through so the world shows behind it, Big Mama asking, and a close button */
+.ft-places{background:rgba(250,245,237,.8);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ft-places li button{background:rgba(255,255,255,.82)}
+.ft-sheet-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.ft-sheet-head h2{margin:0;flex:1}
+.ft-mama{width:64px;height:64px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,30,70,.25))}
+.ft-x{flex:none;width:42px;height:42px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#fff38a,#FFE600 55%,#e6b23c);color:#242222;font:900 24px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 3px 8px rgba(0,30,70,.25);display:grid;place-items:center;padding:0 0 2px}
+.ft-x:active{transform:scale(.95)}
 .ft-sheet ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ft-sheet li button{width:100%;min-height:56px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:0;border-radius:18px;background:#fff;padding:10px 16px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.08)}
 .ft-sheet li button strong{font:900 17px/1.1 Nunito,sans-serif;color:#242222}

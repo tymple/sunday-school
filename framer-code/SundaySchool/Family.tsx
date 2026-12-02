@@ -460,7 +460,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                 )}
                 {stage === "who" && (
                     <>
-                        <h2>Who’s playing?</h2>
+                        <h2 className="fm-center">Who’s playing?</h2>
                         <div className="fm-kids">
                             {children.map((c) => (
                                 <button key={c.id} type="button" className={`fm-kid ${p.kind === "child" && p.child.id === c.id ? "fm-on" : ""}`} onClick={() => pickChild(c)}>
@@ -470,10 +470,14 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                                     <b>{c.nickname}</b>
                                 </button>
                             ))}
+                            {/* "+": a grown-up check, then the Parent area (add a child; rename, delete, consent live there too) */}
+                            <button type="button" className="fm-kid fm-add" aria-label="Add a player (grown-ups)" onClick={() => setGate({ a: 6 + Math.floor(Math.random() * 4), b: 6 + Math.floor(Math.random() * 4), ans: "" })}>
+                                <span className="fm-portrait fm-plus" aria-hidden="true">
+                                    +
+                                </span>
+                                <b>&nbsp;</b>
+                            </button>
                         </div>
-                        <button type="button" className="fm-link" onClick={() => setGate({ a: 6 + Math.floor(Math.random() * 4), b: 6 + Math.floor(Math.random() * 4), ans: "" })}>
-                            Parent area
-                        </button>
                     </>
                 )}
                 {stage === "parent" && (
@@ -609,11 +613,10 @@ export function ProfileChip({ base, onOpenProfile, onSwitch, onSignIn }: { base:
     return (
         <div className="fm-chip-wrap">
             <style>{CSS}</style>
-            <button type="button" className="fm-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${p.child.nickname}'s profile`}>
-                <span className="fm-portrait fm-xs">
+            <button type="button" className="fm-chip fm-chip-pic" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${p.child.nickname}'s profile`} title={p.child.nickname}>
+                <span className="fm-portrait">
                     <Puppet base={base} m={m} a={p.child.avatar} view="head" />
                 </span>
-                <b>{p.child.nickname}</b>
             </button>
             {open && (
                 <div className="fm-menu">
@@ -687,7 +690,11 @@ const CSS = `${CLOUD_CSS}
 .fm-small{justify-content:space-between}
 .fm-notice{max-height:240px;overflow:auto;background:#fff;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .fm-notice p{font-size:15px!important;font-weight:600!important}
-.fm-kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.fm-kids{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.fm-kids > .fm-kid{width:118px}
+.fm-center{text-align:center}
+.fm-add{background:rgba(255,255,255,.6)}
+.fm-plus{display:grid!important;place-items:center;aspect-ratio:1;background:#fff!important;border:3px dashed #9fc4e4;font:300 54px/1 Poppins,Nunito,sans-serif;color:#1a4d82}
 .fm-kid{display:flex;flex-direction:column;align-items:center;gap:6px;border:3px solid transparent;border-radius:22px;background:#fff;padding:10px 6px 12px;cursor:pointer;font:700 16px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 4px 12px rgba(0,30,70,.12)}
 .fm-kid:hover,.fm-kid.fm-on{border-color:#FFE600}
 .fm-portrait{display:block;width:96px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
@@ -703,6 +710,9 @@ const CSS = `${CLOUD_CSS}
 .fm-guest small{font-size:12px;color:#5c6670}
 .fm-chip-wrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:2147482900;font-family:Nunito,system-ui,sans-serif}
 .fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:700 14.5px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
+.fm-chip-pic{padding:0;width:62px;height:62px;border-radius:50%;background:#fff;justify-content:center;overflow:hidden}
+.fm-chip-pic .fm-portrait{width:100%;height:100%;background:#fff}
+.fm-chip-pic:active{transform:scale(.96)}
 .fm-chip-guest{padding:10px 16px;font-size:14px}
 .fm-menu{margin-top:8px;background:#fff;border-radius:16px;box-shadow:0 10px 24px rgba(0,30,70,.25);display:flex;flex-direction:column;overflow:hidden}
 .fm-menu button{border:0;background:none;text-align:left;padding:12px 16px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px}

@@ -657,7 +657,7 @@ const CSS = `
 .pg-done h2{margin:0;font:400 clamp(36px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
 .pg-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
 .pg-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.pg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
+.pg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .pg-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .pg-turn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(300px,86vw);background:#FAF5ED;border-radius:30px;padding:22px 20px 18px;text-align:center;box-shadow:0 18px 40px rgba(0,30,70,.35)}
 .pg-turn p{margin:12px 0 12px;font:800 19px/1.3 Nunito,sans-serif;color:#242222}

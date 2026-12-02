@@ -732,7 +732,7 @@ const CSS = `
 .cg-award{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:18px;background:#fff8cc;font:700 16px/1.3 Nunito,sans-serif;text-align:left}
 .cg-halo{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:900 20px/1 Nunito,sans-serif;color:#242222;background:radial-gradient(circle,#fff9c4 52%,#FFE600 56%,#E6B23C 70%,transparent 72%)}
 .cg-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
-.cg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
+.cg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .cg-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 
 /* phones: the question stacks on top, Tenny and the board below */

@@ -26,6 +26,8 @@ const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@8601c20/ten
 // GENESIS landing scene assets (genesis/ in the repo), pinned to a commit so jsDelivr caches them for good.
 // To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
 const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
+// the landing page's white "Hop with Tenny!" button art (the empty sticker board reuses it)
+const HOP_PIN = `${GENESIS_BASE}genesis/pins/hop.webp`
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@3baebc6/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
@@ -354,7 +356,7 @@ const CSS = `
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
 .ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow:hidden}
-.ss-login-logo{width:min(380px,78vw);filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
+.ss-login-logo{width:min(380px,78vw);--logoW:100%;filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
 /* the cotton cloud is drawn larger than the form (::before) so the words sit inside its puffy middle */
 .ss-login-card{position:relative;isolation:isolate;box-sizing:border-box;width:min(330px,70vw);margin:clamp(96px,15vh,128px) 0 clamp(48px,8vh,66px);display:flex;flex-direction:column;gap:18px;animation:ssCloudIn .6s .15s cubic-bezier(.3,1.3,.5,1) both}
 .ss-login-card::before{content:"";position:absolute;inset:-85% -42% -42%;z-index:-1;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
@@ -423,6 +425,14 @@ const CSS = `
 .ss-dl b{position:relative;font:400 clamp(30px,5.4vw,66px)/.98 "Gochi Hand","Patrick Hand",cursive;color:#F4B400;-webkit-text-stroke:1.5px #3a2a00;paint-order:stroke fill;text-align:center;transition:text-shadow .3s,transform .3s}
 .ss-dl:hover b,.ss-dl:focus-visible b{text-shadow:0 0 10px rgba(255,214,60,.95),0 0 26px rgba(255,196,0,.85),0 0 48px rgba(255,180,0,.6);transform:scale(1.04)}
 .ss-dl:hover svg path,.ss-dl:focus-visible svg path{stroke:#FFC81F;filter:drop-shadow(0 0 6px rgba(255,214,60,1)) drop-shadow(0 0 16px rgba(255,190,0,.9))}
+.ss-dl-busy{cursor:progress}
+.ss-dl-busy b,.ss-dl-busy svg{filter:grayscale(1) opacity(.5)}
+.ss-dl-busy b{animation:ssDlPulse 1s ease-in-out infinite alternate}
+.ss-dl-busy:hover b{text-shadow:none;transform:none}
+.ss-dl-busy:hover svg path{stroke:#F4B400;filter:none}
+@keyframes ssDlPulse{to{opacity:.55}}
+.ss-dl-done b{color:#2E7D32;-webkit-text-stroke:1.5px #12391a}
+.ss-dl-done svg path{stroke:#2E7D32}
 .ss-nb-x{position:absolute;top:-16px;right:-16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#222;font:700 20px/1 Fredoka,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:9}
 .ss-crumple-hint{position:absolute;left:11%;right:0;text-align:center;font:400 16px/1 "Patrick Hand",cursive;color:#6a7b8c;z-index:3;pointer-events:none}
 
@@ -666,9 +676,10 @@ function linedPaper(w: number, h: number) {
 }
 
 const STICKERS = [
-    { src: "sticker-10.webp", w: 0.4, x: -0.21, y: -0.32, rot: -3, peel: 135, finish: "gloss" },
-    { src: "sticker-tenny.webp", w: 0.49, x: 0.18, y: -0.03, rot: 4, peel: 200, finish: "matte" },
-    { src: "sticker-commandments.webp", w: 0.83, x: 0.01, y: 0.39, rot: -3, peel: 45, finish: "holo" },
+    // widths include the even white die-cut border (tools/sticker_outline.py, 2 Dec 2026)
+    { src: "sticker-10.webp", w: 0.436, x: -0.21, y: -0.32, rot: -3, peel: 135, finish: "gloss" },
+    { src: "sticker-tenny.webp", w: 0.544, x: 0.18, y: -0.03, rot: 4, peel: 200, finish: "matte" },
+    { src: "sticker-commandments.webp", w: 0.856, x: 0.01, y: 0.39, rot: -3, peel: 45, finish: "holo" },
 ] as const
 
 function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => void; origin: DOMRect | null }) {
@@ -681,6 +692,8 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
     const [held, setHeld] = useState(false)
     const [size, setSize] = useState({ w: 0, h: 0 })
     const [visible, setVisible] = useState(false)
+    // the lesson download takes a few seconds (12 MB): the button greys out and says so, and ignores more clicks
+    const [dl, setDl] = useState<"idle" | "busy" | "done">("idle")
 
     // paper image drawn at the page's exact shape so its ruled lines match the words placed on them
     useEffect(() => {
@@ -811,7 +824,8 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                             )}
                             <div ref={titleRef} className="ss-lesson-title" style={{ opacity: held ? 0 : 1, fontSize: line * 1.7, top: line * 3.2 - line * 1.7 * 0.84 + nudge.t }}>Lesson</div>
                             <a
-                                className="ss-dl"
+                                className={`ss-dl ${dl !== "idle" ? `ss-dl-${dl}` : ""}`}
+                                aria-busy={dl === "busy"}
                                 href={LESSON_PDF}
                                 download={LESSON_FILENAME}
                                 target="_blank"
@@ -821,7 +835,10 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                 onClick={(e) => {
                                     // cross-origin files ignore the download attribute, so fetch it as a blob
                                     e.preventDefault()
+                                    if (dl === "busy") return
+                                    setDl("busy")
                                     track("lesson_download")
+                                    const finish = () => (setDl("done"), setTimeout(() => setDl("idle"), 3000))
                                     fetch(LESSON_PDF)
                                         .then((r) => r.blob())
                                         .then((b) => {
@@ -833,14 +850,15 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                             a.click()
                                             a.remove()
                                             setTimeout(() => URL.revokeObjectURL(u), 4000)
+                                            finish()
                                         })
-                                        .catch(() => window.open(LESSON_PDF, "_blank"))
+                                        .catch(() => (window.open(LESSON_PDF, "_blank"), finish()))
                                 }}
                             >
                                 <svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
                                     <path pathLength={1} d="M150 14 C 236 10, 292 52, 290 104 C 288 158, 222 190, 146 188 C 66 186, 10 152, 12 100 C 14 52, 70 16, 160 18 C 196 20, 226 28, 246 40" />
                                 </svg>
-                                <b>Download<br />Lesson</b>
+                                <b>{dl === "busy" ? <>Downloading…</> : dl === "done" ? <>Downloaded!</> : <>Download<br />Lesson</>}</b>
                             </a>
                             <div ref={hintRef} className="ss-crumple-hint" style={{ opacity: held ? 0 : 1, fontSize: line * 0.82, top: line * 20.2 - line * 0.82 * 0.8 + nudge.h }}>psst… press and hold the paper</div>
                         </div>
@@ -1462,7 +1480,10 @@ function SundayLogin() {
     return (
         <div className="ss-login" style={{ ["--cloud" as any]: `url(${FIELD_TRIP_BASE}ui/cotton-cloud.webp)` }}>
             <style>{CLOUD_CSS}</style>
-            <img className="ss-login-logo" src={`${CDN}/brand/logo.png`} alt="Sunday School" />
+            {/* the landing page's live logo: the letter cards pop in, swell under the pointer and wave now and then */}
+            <div className="ss-login-logo">
+                <Logo />
+            </div>
             <div className="ss-login-card">
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label htmlFor="ss-email">Email</label>
@@ -1502,7 +1523,7 @@ function SundayLogin() {
     )
 }
 
-const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.22 }]
+const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 }]
 
 function SundaySchoolPage() {
     useFonts()
@@ -1512,6 +1533,7 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const [tripOpen, setTripOpen] = useState(false)
+    const [tripGoTo, setTripGoTo] = useState<"chicago" | null>(null)
     const who = usePlayer()
     const [choose, setChoose] = useState(0)
     const [meOpen, setMeOpen] = useState(false)
@@ -1543,7 +1565,21 @@ function SundaySchoolPage() {
             {inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} onSignIn={leaveGuest} />}
             {meOpen && !gateOpen && (
                 <div style={{ position: "fixed", inset: 0, zIndex: 2147482950 }}>
-                    <HaloBoard base={FIELD_TRIP_BASE} stickers={BOARD_STICKERS} onClose={() => setMeOpen(false)} />
+                    <HaloBoard
+                        base={FIELD_TRIP_BASE}
+                        stickers={BOARD_STICKERS}
+                        onClose={() => setMeOpen(false)}
+                        hopSrc={HOP_PIN}
+                        onHop={() => {
+                            setMeOpen(false)
+                            voice.unlock()
+                            if (fieldTripOn()) {
+                                track("field_trip_open")
+                                setTripGoTo("chicago")
+                                setTripOpen(true)
+                            } else setStartSignal((s) => s + 1)
+                        }}
+                    />
                 </div>
             )}
 
@@ -1572,12 +1608,14 @@ function SundaySchoolPage() {
                         base={FIELD_TRIP_BASE}
                         open={tripOpen}
                         preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
-                        onExit={() => setTripOpen(false)}
+                        onExit={() => (setTripOpen(false), setTripGoTo(null))}
+                        goTo={tripGoTo}
                         game={{
                             game: GAME,
                             clips: CLIPS,
                             bigMama: `${WEEK}/art/big-mama-sound-button.webp`,
                             stickers: BOARD_STICKERS,
+                            hopPin: HOP_PIN,
                         }}
                         music={fieldTripMusic()}
                         onTrack={(e, d) => track(`ft_${e}`, d)}

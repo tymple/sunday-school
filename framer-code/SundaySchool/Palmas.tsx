@@ -586,7 +586,7 @@ const CSS = `
 .pb-done h2{margin:0;font:400 clamp(32px,4vw,46px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#70257C}
 .pb-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
 .pb-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.pb-btn{min-height:50px;padding:0 22px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
+.pb-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .pb-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 
 .pb-portrait .pb-top{flex-direction:column;gap:4px;top:calc(env(safe-area-inset-top) + 76px);max-width:calc(100vw - 24px)}

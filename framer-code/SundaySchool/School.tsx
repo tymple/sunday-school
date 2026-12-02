@@ -352,7 +352,7 @@ const CSS = `
 .sc-card{position:absolute;left:50%;bottom:max(90px,calc(env(safe-area-inset-bottom) + 90px));transform:translateX(-50%);z-index:7;width:min(380px,92vw);background:#FAF5ED;border-radius:26px;padding:18px 20px 16px;text-align:center;box-shadow:0 16px 34px rgba(0,0,0,.35)}
 .sc-card strong{font:900 21px/1.1 Nunito,sans-serif}
 .sc-card p{margin:6px 0 10px;font:700 16px/1.35 Nunito,sans-serif;color:#333}
-.sc-btn{min-height:48px;padding:0 26px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
+.sc-btn{min-height:48px;padding:0 26px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 
 .sc-player{position:absolute;z-index:7;right:max(16px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 88px);width:min(380px,calc(100vw - 32px));max-height:calc(100svh - 180px);overflow:auto;background:#242222;color:#fff;border-radius:26px;padding:16px 18px;box-shadow:0 18px 40px rgba(0,0,0,.45);border:4px solid #FFE600}
 .sc-player-head{display:flex;align-items:center;justify-content:space-between}
