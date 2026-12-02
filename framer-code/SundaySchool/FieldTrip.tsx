@@ -8,6 +8,7 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
+import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
 export type DestId = "chicago" | "baa" | "salt" | "timbuktu" | "bird-island" | "palmas" | "happy-valley"
@@ -461,6 +462,10 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
                     ) : (
                         <School base={base} quick={quick} sound={sound} tracks={music} cloudBg={cloudBg} onOutside={() => turn("courtyard")} onHalo={onHalo} onTrack={onTrack} />
                     )}
+                </div>
+            ) : (PLACE_IDS as string[]).includes(dest.id) && game ? (
+                <div className="ft-scene-live">
+                    <PlaceGame base={base} id={dest.id as PlaceId} sound={sound} quick={quick} dingSrc={`${game.game}/sfx/ding.mp3`} PlayButton={PlayButton} onTrack={onTrack} onMap={onBack} />
                 </div>
             ) : dest.scene ? (
                 <img className="ft-scene-plate" src={`${base}${dest.scene}`} alt={`${dest.label}, ground level`} draggable={false} />
@@ -936,6 +941,15 @@ const CSS = `
 .ft-calm .ft-veil img{display:none}
 .ft-calm .ft-scene-plate{transition:none}
 
+/* phones held sideways: compact controls */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  .ft-round{width:44px;height:44px}
+  .ft-round svg{width:22px;height:22px}
+  .ft-hud-tl,.ft-hud-tr{top:max(8px,env(safe-area-inset-top))}
+  .ft-hud-bl{bottom:max(8px,env(safe-area-inset-bottom))}
+  .ft-scene .ft-backmap{width:96px;height:50px}
+  .ft-scene .ft-backmap-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
 /* phones held upright: the scene's controls go top-left (the board fills the bottom) and Back to Map goes compact */
 @media (max-aspect-ratio:9/10){
   .ft-scene .ft-hud-bl{top:max(16px,env(safe-area-inset-top));bottom:auto}

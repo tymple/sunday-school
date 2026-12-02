@@ -163,7 +163,24 @@ The whole Field Trip lives in one new Framer code file. GENESIS stays untouched 
    - **Music:** the theme song is already public. The other six originals are encoded to `field-trip/music-local/`, which is git-ignored, and play in the preview only, pending your OK to host them (§4 B6). Titles come from the file names; please confirm them.
    - **Tested:** desktop 1440×900 and phone 375×812, all rooms there and back, door swing, boombox playback, sticker reveal, drag and save, no console errors.
    - **Not yet:** a real phone and tablet. Progress and sticker positions are kept on the device (server table pending, §4 B5).
-5. Drag-and-drop engine + Baa, Salt, Timbuktu, Bird Island, Happy Valley; Palmas behind a flag.
+5. 🟡 **Five places and the Palmas prototype built and tested in the preview (1 Dec).** All are preview-only (`?all`); the public sees "Coming soon".
+   - **Shared engine (`Places.tsx`):**
+     - Mouse, touch or pen drag with pointer capture; snap-and-bounce into place; a gentle walk-back when you miss.
+     - Tap an item, then a target, or use the keyboard (Enter, then the target) as the alternative to dragging.
+     - Live counters. Finishing records "done" on the device, with no Halo Points.
+     - Phones held upright show a "Turn your phone sideways to play!" card with a "Play anyway" option. Phones held sideways get compact controls.
+   - **Baa:** six woolly sheep (cut from the start panel) walk while you drag them into the pen; the gate swings shut at 6/6.
+   - **Salt:** two supply baskets that never run out and ten empty baskets, with a hint arrow. Rule: one fish and one loaf per basket, and the count goes up when a basket has both (please confirm). A second fish gets "That basket has its fish. Now some bread!"
+   - **Timbuktu:** twelve books, six from each Testament, drawn at random from the 66-book Protestant canon each round. The names are live text; books lie in stacks and stand up as spines on the shelf. A wrong shelf gets "Not quite! Mark goes on the other shelf."
+   - **Bird Island:** three baby birds go from the birdbath to the three nests, with a flutter while dragging. A taken nest gets "Try another one!"
+   - **Happy Valley:** ten pieces of litter go into the green bin, which accepts everything (no sorting).
+   - **Palmas (prototype, labelled):** four big pads (Clap, Stomp, Drum, Shake) with sounds made in the browser. Watch, then repeat; the pattern grows from 2 to 5 beats, and a miss just replays it. The background is the map's Brazil corner, because there's no storyboard.
+   - **Plates** (`tools/prepare_field_trip_places.py`): one storyboard panel per place, upscaled 2×, with labels, the PLAY cloud, arrows, hands and the movable objects removed.
+   - **Known compromises:**
+     - Soft or smeared patches where things were removed: Salt (behind basket 6 and left of the fish basket), Timbuktu (the arrow over the left bookcase, and the floor under the book stacks), Bird Island (behind the bird that was on the birdbath), Happy Valley (the road under the litter, mostly hidden by the litter).
+     - Each plate is only about 1,600 px wide after upscaling.
+     - Sprites are cut from about 100–200 px source art.
+   - **Not yet:** sounds (bleat, chirp, bin), a real phone or tablet, and Palmas' real Shout Day audio.
 6. Ambient animation, reduced motion, mobile/tablet/desktop passes, regression check of GENESIS, the lesson and login.
 
 **Release flags:** Chicago is on. Everything else is internal-preview only, and the public sees Coming Soon. The whole Field Trip stays off in production until you approve.
