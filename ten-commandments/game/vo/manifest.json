@@ -15,7 +15,7 @@
       "verse": {
         "file": "c01/c01_verse.mp3",
         "text": "“You must not have any other gods except me.” — Exodus 20:3 (ICB)",
-        "seconds": 3.14
+        "seconds": 3.6
       },
       "correct": {
         "file": "c01/c01_correct.mp3",
@@ -109,7 +109,7 @@
       "verse": {
         "file": "c02/c02_verse.mp3",
         "text": "“You must not make for yourselves an idol…” — Exodus 20:4 (ICB)",
-        "seconds": 3.6
+        "seconds": 3.28
       },
       "intro": {
         "file": "c02/c02_intro.mp3",
@@ -208,7 +208,7 @@
       "verse": {
         "file": "c03/c03_verse.mp3",
         "text": "“You must not use the name of the Lord your God thoughtlessly.” — Exodus 20:7 (ICB)",
-        "seconds": 4.14
+        "seconds": 4.47
       },
       "correct": {
         "file": "c03/c03_correct.mp3",
@@ -302,7 +302,7 @@
       "verse": {
         "file": "c04/c04_verse.mp3",
         "text": "“Remember to keep the Sabbath as a holy day.” — Exodus 20:8 (ICB)",
-        "seconds": 2.58
+        "seconds": 3.11
       },
       "correct": {
         "file": "c04/c04_correct.mp3",
@@ -396,7 +396,7 @@
       "verse": {
         "file": "c05/c05_verse.mp3",
         "text": "“Honor your father and your mother.” — Exodus 20:12 (ICB)",
-        "seconds": 2.82
+        "seconds": 3.05
       },
       "correct": {
         "file": "c05/c05_correct.mp3",
@@ -490,7 +490,7 @@
       "verse": {
         "file": "c06/c06_verse.mp3",
         "text": "“You must not murder anyone.” — Exodus 20:13 (ICB)",
-        "seconds": 1.62
+        "seconds": 2.4
       },
       "intro": {
         "file": "c06/c06_intro.mp3",
@@ -589,7 +589,7 @@
       "verse": {
         "file": "c07/c07_verse.mp3",
         "text": "“You must not be guilty of adultery.” — Exodus 20:14 (ICB)",
-        "seconds": 2.33
+        "seconds": 3.16
       },
       "intro": {
         "file": "c07/c07_intro.mp3",
@@ -617,7 +617,7 @@
           "choiceCorrect": {
             "file": "c07/c07_A_choice-correct.mp3",
             "text": "“They kept their marriage promises and treated each other with care.”",
-            "seconds": 6.89
+            "seconds": 3.82
           },
           "choiceWrong": {
             "file": "c07/c07_A_choice-wrong.mp3",
@@ -693,7 +693,7 @@
       "verse": {
         "file": "c08/c08_verse.mp3",
         "text": "“You must not steal.” — Exodus 20:15 (ICB)",
-        "seconds": 1.55
+        "seconds": 1.84
       },
       "correct": {
         "file": "c08/c08_correct.mp3",
@@ -787,7 +787,7 @@
       "verse": {
         "file": "c09/c09_verse.mp3",
         "text": "“You must not tell lies about your neighbor…” — Exodus 20:16 (ICB)",
-        "seconds": 3.74
+        "seconds": 3.11
       },
       "intro": {
         "file": "c09/c09_intro.mp3",
@@ -886,7 +886,7 @@
       "verse": {
         "file": "c10/c10_verse.mp3",
         "text": "“…You must not want to take anything that belongs to your neighbor.” — Exodus 20:17 (ICB)",
-        "seconds": 1.73
+        "seconds": 4.09
       },
       "intro": {
         "file": "c10/c10_intro.mp3",
