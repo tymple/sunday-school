@@ -204,6 +204,49 @@ function CloudVeil({ base, closed, dur }: { base: string; closed: boolean; dur: 
     )
 }
 
+// ---------------------------------------------------------------- ambient life on the map (phase 6)
+type Amb = { src?: string; x: number; y: number; w?: number; h?: number; pivot?: [number, number]; motion: string; at?: number[][] }
+let ambPromise: Promise<Record<string, Amb>> | null = null
+function useAmbient(base: string, on: boolean) {
+    const [a, setA] = useState<Record<string, Amb> | null>(null)
+    useEffect(() => {
+        if (!on) return
+        if (!ambPromise) ambPromise = fetch(`${base}map/ambient.json`).then((r) => r.json())
+        ambPromise.then(setA).catch(() => setA(null))
+    }, [base, on])
+    return on ? a : null
+}
+function Ambient({ base, amb }: { base: string; amb: Record<string, Amb> }) {
+    const entries = Object.entries(amb)
+    return (
+        <div className="ft-amb" aria-hidden="true">
+            {entries.map(([k, a], i) => {
+                if (a.motion === "ripple")
+                    return (a.at || []).map(([x, y, w, h], j) => (
+                        <i key={`${k}-${j}`} className="ft-ripple" style={{ left: x - w / 2, top: y - h / 2, width: w, height: h, animationDelay: `${-j * 1.3}s` }} />
+                    ))
+                if (a.motion === "beam")
+                    return (
+                        <div key={k} className="ft-beam" style={{ left: a.x, top: a.y }}>
+                            <i />
+                        </div>
+                    )
+                const [px, py] = a.pivot || [0.5, 1]
+                return (
+                    <img
+                        key={k}
+                        className={`ft-a ft-m-${a.motion}`}
+                        src={`${base}${a.src}`}
+                        alt=""
+                        draggable={false}
+                        style={{ left: a.x, top: a.y, width: a.w, height: a.h, transformOrigin: `${px * 100}% ${py * 100}%`, animationDelay: `${-((i * 1.7) % 9)}s`, animationDuration: a.motion === "drift" ? `${46 + i * 9}s` : undefined }}
+                    />
+                )
+            })}
+        </div>
+    )
+}
+
 // ---------------------------------------------------------------- the world map
 type Cam = { s: number; x: number; y: number }
 type Bus = { x: number; y: number; face: "right" | "left"; moving: boolean }
@@ -372,10 +415,13 @@ function WorldMap({
     }
 
     const view = BUS_VIEWS[bus.face]
+    const amb = useAmbient(base, !calm)
     return (
         <div className="ft-mapview" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => (target.current = null)} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
                 <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
+                {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
+                {amb && <Ambient base={base} amb={amb} />}
                 {DESTINATIONS.map((d) => {
                     const open = d.released || preview
                     const sel = selected === d.id
@@ -681,6 +727,14 @@ export default function FieldTrip({
         onExit()
     }
 
+    // pause the ambient animation while the tab is hidden
+    const [hidden, setHidden] = useState(false)
+    useEffect(() => {
+        const f = () => setHidden(document.hidden)
+        document.addEventListener("visibilitychange", f)
+        return () => document.removeEventListener("visibilitychange", f)
+    }, [])
+
     // Escape closes popovers, then goes back a level
     useEffect(() => {
         if (!open) return
@@ -701,7 +755,7 @@ export default function FieldTrip({
 
     return createPortal(
         <div
-            className={`ft-root ${calm ? "ft-calm" : ""} ${brake ? "ft-braking" : ""}`}
+            className={`ft-root ${calm ? "ft-calm" : ""} ${brake ? "ft-braking" : ""} ${hidden ? "ft-paused" : ""}`}
             role="application"
             aria-label="Sunday School Field Trip"
             onScrollCapture={(e) => {
@@ -853,6 +907,34 @@ const CSS = `
 .ft-go:active{transform:translateY(3px);box-shadow:0 1px 0 #4a1652}
 .ft-soon{margin-top:8px;font:800 16px/1 Nunito,sans-serif;color:#6d6a66;background:#ece6da;padding:10px 16px;border-radius:999px}
 .ft-preview-tag{margin-top:4px;font:800 11px/1 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#ED1C24}
+
+
+/* ambient life */
+.ft-amb{position:absolute;inset:0;pointer-events:none}
+.ft-a{position:absolute;display:block;animation-iteration-count:infinite;animation-timing-function:ease-in-out;will-change:transform}
+.ft-m-drift{animation-name:ft-drift2;animation-direction:alternate}
+@keyframes ft-drift2{from{transform:translateX(-26px)}to{transform:translateX(30px)}}
+.ft-m-float{animation:ft-float 8s ease-in-out infinite}
+@keyframes ft-float{0%,100%{transform:translate(0,0) rotate(-1deg)}50%{transform:translate(6px,-9px) rotate(1.5deg)}}
+.ft-m-spin{animation:ft-spin 48s linear infinite}
+@keyframes ft-spin{to{transform:rotate(360deg)}}
+.ft-m-rock{animation:ft-rock 4.6s ease-in-out infinite}
+@keyframes ft-rock{0%,100%{transform:rotate(-2.2deg) translateY(0)}50%{transform:rotate(2.2deg) translateY(1.5px)}}
+.ft-m-sway{animation:ft-sway 5.5s ease-in-out infinite}
+@keyframes ft-sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(3deg)}}
+.ft-m-breathe{animation:ft-breathe 3.4s ease-in-out infinite}
+@keyframes ft-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.028)}}
+.ft-m-graze{animation:ft-graze 7s ease-in-out infinite}
+@keyframes ft-graze{0%,55%,100%{transform:rotate(0)}65%,85%{transform:rotate(4deg)}}
+.ft-m-hop{animation:ft-hop 6s ease-in-out infinite}
+@keyframes ft-hop{0%,70%,100%{transform:translateY(0)}76%{transform:translateY(-5px) rotate(-3deg)}82%{transform:translateY(0)}88%{transform:translateY(-4px) rotate(2deg)}94%{transform:translateY(0)}}
+.ft-m-jump{animation:ft-jump 9s ease-in-out infinite}
+@keyframes ft-jump{0%,60%{transform:translate(-22px,26px) rotate(-28deg);opacity:0}66%{transform:translate(-15px,8px) rotate(-16deg);opacity:1}76%{transform:translate(0,0) rotate(0);opacity:1}86%{transform:translate(15px,9px) rotate(18deg);opacity:1}92%,100%{transform:translate(22px,26px) rotate(30deg);opacity:0}}
+.ft-ripple{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.55);animation:ft-ripple 4s ease-out infinite}
+@keyframes ft-ripple{from{transform:scale(.75);opacity:.8}to{transform:scale(1.35);opacity:0}}
+.ft-beam{position:absolute;width:0;height:0;transform:scaleY(.38)}
+.ft-beam i{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,240,170,.6) 0deg,rgba(255,240,170,0) 22deg,rgba(255,240,170,0) 180deg,rgba(255,240,170,.6) 180deg,rgba(255,240,170,0) 202deg,rgba(255,240,170,0) 360deg);-webkit-mask:radial-gradient(closest-side,#000 10%,rgba(0,0,0,.6) 55%,transparent);mask:radial-gradient(closest-side,#000 10%,rgba(0,0,0,.6) 55%,transparent);animation:ft-spin 7s linear infinite;mix-blend-mode:screen}
+.ft-paused .ft-a,.ft-paused .ft-ripple,.ft-paused .ft-beam i{animation-play-state:paused}
 
 /* bus */
 .ft-bus{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;z-index:3}

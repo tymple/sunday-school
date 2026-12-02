@@ -181,6 +181,25 @@ The whole Field Trip lives in one new Framer code file. GENESIS stays untouched 
      - Each plate is only about 1,600 px wide after upscaling.
      - Sprites are cut from about 100–200 px source art.
    - **Not yet:** sounds (bleat, chirp, bin), a real phone or tablet, and Palmas' real Shout Day audio.
-6. Ambient animation, reduced motion, mobile/tablet/desktop passes, regression check of GENESIS, the lesson and login.
+6. 🟡 **Ambient life, sounds and polish built and tested in the preview (2 Dec).**
+   - **Map motion** (`tools/prepare_field_trip_ambient.py` → `map/world-map-live.webp`, `map/amb/`, `map/ambient.json`):
+     - **Lifted off the map, with the space behind patched:** the four big clouds drift, the balloon floats, the dolphin leaps every 9 s, and the Ferris wheel turns once every 48 s.
+     - **Exact-fit copies that move in place:** the sailboat rocks, the whale tail sways, a sheep grazes and the sparrow hops.
+     - **Breathing only:** the penguin family and the kangaroo don't separate cleanly from the ice or the tan ground, so they get a soft-edged 2% stretch from the feet.
+     - **Drawn in SVG/CSS:** a turning lighthouse beam and water ripples around the islands, the whale and the dolphin.
+     - **Pausing and calm mode:** everything pauses when the tab is hidden. Calm mode and reduced motion show the original still map with no moving pieces.
+   - **Sounds** (`field-trip/sfx/`, see SOUNDS.md): CC0 from BigSoundBank, by Joseph Sardin.
+     - **Baa:** a sheep bleat, alternating between two takes.
+     - **Bird Island:** a baby-bird chirp.
+     - **Happy Valley:** a plastic bin lid.
+     - **Elsewhere:** the existing game ding.
+     - **When they play:** only after a child's action, and only with sound on.
+     - **Bus:** silent, because I found no suitable engine sound.
+   - **Tested:** desktop 1440×900, phone 375×812 upright and sideways, calm mode, sound on and off, every place to "Well done!", Chicago, and the GENESIS page (tapes, Hop, lesson). No console errors on a fresh load.
+   - **Known compromises:**
+     - The Ferris wheel's empty spaces show a faint blurred copy of the wheel behind.
+     - The sparrow and sheep copies include a sliver of branch or grass.
+     - The kangaroo and penguins only breathe; they don't move about.
+     - Map labels near the screen edge can be cut off on phones (e.g. "hicago").
 
 **Release flags:** Chicago is on. Everything else is internal-preview only, and the public sees Coming Soon. The whole Field Trip stays off in production until you approve.

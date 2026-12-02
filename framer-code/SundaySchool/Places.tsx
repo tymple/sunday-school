@@ -276,6 +276,13 @@ function DragPlace({
     }, [id, P, base])
 
     useEffect(() => {
+        const pre = id === "baa" ? ["bleat-1", "bleat-2"] : id === "bird-island" ? ["chirp"] : id === "happy-valley" ? ["bin"] : []
+        pre.forEach((n) => {
+            const a = (sfxCache[`${base}sfx/${n}.m4a`] ||= new Audio(`${base}sfx/${n}.m4a`))
+            a.preload = "auto"
+        })
+    }, [id, base])
+    useEffect(() => {
         setItems(makeItems())
         setPhase("start")
         setMsg("")
@@ -331,7 +338,8 @@ function DragPlace({
         setMsg("")
         setSettle(itemId)
         setTimeout(() => setSettle(null), 700)
-        ding(dingSrc, sound, 0.35)
+        const fx = id === "baa" ? `${base}sfx/bleat-${1 + (list.filter((o) => o.placed).length % 2)}.m4a` : id === "bird-island" ? `${base}sfx/chirp.m4a` : id === "happy-valley" ? `${base}sfx/bin.m4a` : dingSrc
+        ding(fx, sound, id === "baa" || id === "bird-island" ? 0.55 : 0.4)
         onTrack?.("place_drop", { place: id, target: t.id })
     }
 

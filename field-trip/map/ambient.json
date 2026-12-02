@@ -1,0 +1,210 @@
+{
+ "cloud-1": {
+  "src": "map/amb/cloud-1.webp",
+  "x": 9,
+  "y": 0,
+  "w": 314,
+  "h": 137,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "drift"
+ },
+ "cloud-2": {
+  "src": "map/amb/cloud-2.webp",
+  "x": 447,
+  "y": 0,
+  "w": 294,
+  "h": 105,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "drift"
+ },
+ "cloud-3": {
+  "src": "map/amb/cloud-3.webp",
+  "x": 1250,
+  "y": 52,
+  "w": 297,
+  "h": 113,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "drift"
+ },
+ "cloud-4": {
+  "src": "map/amb/cloud-4.webp",
+  "x": 997,
+  "y": 35,
+  "w": 131,
+  "h": 64,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "drift"
+ },
+ "balloon": {
+  "src": "map/amb/balloon.webp",
+  "x": 1138,
+  "y": 13,
+  "w": 99,
+  "h": 133,
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "motion": "float"
+ },
+ "dolphin": {
+  "src": "map/amb/dolphin.webp",
+  "x": 1155,
+  "y": 569,
+  "w": 103,
+  "h": 62,
+  "pivot": [
+   0.6,
+   0.9
+  ],
+  "motion": "jump"
+ },
+ "ferris-wheel": {
+  "src": "map/amb/ferris-wheel.webp",
+  "x": 267,
+  "y": 213,
+  "w": 153,
+  "h": 153,
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "motion": "spin"
+ },
+ "sailboat": {
+  "src": "map/amb/sailboat.webp",
+  "x": 97,
+  "y": 570,
+  "w": 104,
+  "h": 116,
+  "pivot": [
+   0.5,
+   0.95
+  ],
+  "motion": "rock"
+ },
+ "whale-tail": {
+  "src": "map/amb/whale-tail.webp",
+  "x": 70,
+  "y": 756,
+  "w": 165,
+  "h": 93,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "sway"
+ },
+ "penguins": {
+  "src": "map/amb/penguins.webp",
+  "x": 779,
+  "y": 773,
+  "w": 225,
+  "h": 118,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "breathe"
+ },
+ "kangaroo": {
+  "src": "map/amb/kangaroo.webp",
+  "x": 1229,
+  "y": 688,
+  "w": 117,
+  "h": 127,
+  "pivot": [
+   0.5,
+   1.0
+  ],
+  "motion": "breathe"
+ },
+ "sheep-1": {
+  "src": "map/amb/sheep-1.webp",
+  "x": 872,
+  "y": 253,
+  "w": 64,
+  "h": 48,
+  "pivot": [
+   0.25,
+   1.0
+  ],
+  "motion": "graze"
+ },
+ "sparrow": {
+  "src": "map/amb/sparrow.webp",
+  "x": 1473,
+  "y": 293,
+  "w": 88,
+  "h": 69,
+  "pivot": [
+   0.6,
+   1.0
+  ],
+  "motion": "hop"
+ },
+ "lighthouse": {
+  "x": 1577,
+  "y": 452,
+  "motion": "beam"
+ },
+ "ripples": {
+  "motion": "ripple",
+  "at": [
+   [
+    84,
+    516,
+    64,
+    16
+   ],
+   [
+    150,
+    669,
+    66,
+    15
+   ],
+   [
+    1185,
+    792,
+    74,
+    18
+   ],
+   [
+    1494,
+    556,
+    74,
+    17
+   ],
+   [
+    1110,
+    742,
+    60,
+    14
+   ],
+   [
+    215,
+    880,
+    70,
+    16
+   ],
+   [
+    1213,
+    641,
+    44,
+    9
+   ]
+  ]
+ }
+}
