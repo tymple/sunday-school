@@ -23,7 +23,7 @@ const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@0d21141/ten
 // To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
 const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
-const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@FIELDTRIP_COMMIT/field-trip/"
+const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@f027af5/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
