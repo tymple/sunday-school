@@ -675,7 +675,6 @@ function Palmas({ base, sound, PlayButton, onTrack, onMap }: { base: string; sou
             <style>{CSS}</style>
             <div className="pm-sky" aria-hidden="true" />
             <div className="pm-sign">Palmas, Brazil</div>
-            <span className="pm-proto">Prototype: not released</span>
             {phase === "start" && (
                 <div className="pg-start">
                     <PlayButton base={base} onClick={begin} />

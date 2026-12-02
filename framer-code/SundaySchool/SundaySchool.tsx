@@ -24,11 +24,11 @@ const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@0d21141/ten
 const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@FIELDTRIP_COMMIT/field-trip/"
-const fieldTripOn = () => typeof window !== "undefined" && (!!(window as any).__SS_FIELD_TRIP || new URLSearchParams(window.location.search).has("fieldtrip"))
-// Boombox songs. Only the theme song is public today; the other original recordings play in the local preview
-// (field-trip/music-local, not committed) until they're approved for public hosting.
+// The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
+const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
+// Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
 function fieldTripMusic() {
-    const local: string | undefined = typeof window !== "undefined" ? (window as any).__SS_FIELD_TRIP_MUSIC : undefined
+    const music = `${FIELD_TRIP_BASE}music/`
     const songs = [
         { id: "ten-commandments", title: "Ten Commandments", kind: "tape" as const },
         { id: "books-of-the-bible", title: "Books of the Bible", kind: "tape" as const },
@@ -39,7 +39,7 @@ function fieldTripMusic() {
     ]
     return [
         { id: "theme", title: "Sunday School Song", kind: "cd" as const, src: `${CDN}/brand/music/sunday-school-song.mp3` },
-        ...(local ? songs.map((s) => ({ ...s, src: `${local}${s.id}.m4a` })) : []),
+        ...songs.map((s) => ({ ...s, src: `${music}${s.id}.m4a` })),
     ]
 }
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
@@ -1565,7 +1565,7 @@ function SundaySchoolPage() {
                         onTrack={track}
                     />
 
-                    <Game startSignal={startSignal} voice={voice} />
+                    {!fieldTripOn() && <Game startSignal={startSignal} voice={voice} />}
                     <Notebook open={nbOpen} onClose={closeNotebook} origin={nbOrigin} />
                     <FieldTrip
                         base={FIELD_TRIP_BASE}

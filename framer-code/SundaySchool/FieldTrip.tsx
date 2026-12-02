@@ -22,12 +22,12 @@ export type Dest = {
 }
 export const DESTINATIONS: Dest[] = [
     { id: "chicago", label: "Chicago", theme: "Hop with Tenny · Ten Commandments", stop: [357, 408], released: true, scene: "scenes/chicago-courtyard.webp" },
-    { id: "baa", label: "Baa, England", theme: "Jesus Loves Me", stop: [840, 339], released: false },
-    { id: "bird-island", label: "Bird Island, China", theme: "His Eye Is on the Sparrow", stop: [1369, 342], released: false },
-    { id: "salt", label: "Salt, Jordan", theme: "Feeding the 5,000", stop: [1124, 482], released: false },
-    { id: "timbuktu", label: "Timbuktu, Mali", theme: "Books of the Bible", stop: [867, 664], released: false },
-    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day", stop: [417, 672], released: false },
-    { id: "happy-valley", label: "Happy Valley, Australia", theme: "Be a Good Neighbor", stop: [1477, 799], released: false },
+    { id: "baa", label: "Baa, England", theme: "Jesus Loves Me", stop: [840, 339], released: true },
+    { id: "bird-island", label: "Bird Island, China", theme: "His Eye Is on the Sparrow", stop: [1369, 342], released: true },
+    { id: "salt", label: "Salt, Jordan", theme: "Feeding the 5,000", stop: [1124, 482], released: true },
+    { id: "timbuktu", label: "Timbuktu, Mali", theme: "Books of the Bible", stop: [867, 664], released: true },
+    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day", stop: [417, 672], released: true },
+    { id: "happy-valley", label: "Happy Valley, Australia", theme: "Be a Good Neighbor", stop: [1477, 799], released: true },
 ]
 const MAP_W = 1671
 const MAP_H = 941
