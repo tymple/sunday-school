@@ -7,7 +7,7 @@ Every layer is a transparent WebP on the same canvas, so the app just stacks the
   face            eyes, brows, mouth (never re-tinted)
   outfit-<id>     Junebug's real shirt, overalls and shoes in different colourways (corduroy and knit texture kept)
   hair-<id>       Junebug's short hair, a short afro and afro puffs made from his real hair texture ("No hair" = none)
-  hat-beanie      Junebug's beanie
+  hair-<id>-<colour>  the same hair in brown, red and blonde (black is Junebug's own)
 Glasses are drawn by the app over the eye positions in avatar.json.
 TEMPORARY DERIVATIVES: new outfits and hairstyles need real felt-puppet renders on this same pose (see profiles/PLAN.md).
 """
@@ -266,6 +266,27 @@ styles = {
     "afro": ("Short afro", afro, None),
     "puffs": ("Afro puffs", short | puff_l | puff_r, None),
 }
+# hair colours: a gradient map over the hair's own light and shade, so the felt/fibre texture survives
+HAIR_COLORS = {  # id: (label, darkest RGB, lightest RGB, swatch)
+    "black": ("Black", None, None, "#24201e"),
+    "brown": ("Brown", (46, 27, 16), (150, 98, 60), "#6b4428"),
+    "red": ("Red", (92, 28, 12), (226, 108, 52), "#b4482a"),
+    "blonde": ("Blonde", (128, 92, 44), (246, 214, 138), "#dfb969"),
+}
+
+
+def tint_hair(rgb, m, lo, hi):
+    out = rgb.astype(np.float32).copy()
+    lum = out[..., :3].mean(axis=2)
+    v = lum[m]
+    a, b = np.percentile(v, 2), np.percentile(v, 98)
+    t = np.clip((lum - a) / max(1.0, b - a), 0, 1) ** 0.8
+    lo_bgr, hi_bgr = np.float32(lo[::-1]), np.float32(hi[::-1])
+    g = lo_bgr + t[..., None] * (hi_bgr - lo_bgr)
+    out[m] = g[m]
+    return out
+
+
 for sid, (label, m, rgb) in styles.items():
     if rgb is None:
         rgb = f.copy()
@@ -275,13 +296,18 @@ for sid, (label, m, rgb) in styles.items():
             for pm in (puff_l, puff_r):
                 rgb[pm] = (hair_tex * shade(pm, 0.45, 9))[pm]
     kb = save(f"hair-{sid}", rgb, m)
-    manifest["hair"].append({"id": sid, "label": label, "src": f"avatar/hair-{sid}.webp", "temp": sid != "short"})
-    print(f"hair-{sid:8s} {kb} KB")
+    colors = {"black": f"avatar/hair-{sid}.webp"}
+    for cid, (_, lo, hi, _) in HAIR_COLORS.items():
+        if lo is None:
+            continue
+        save(f"hair-{sid}-{cid}", tint_hair(rgb, m, lo, hi), m)
+        colors[cid] = f"avatar/hair-{sid}-{cid}.webp"
+    manifest["hair"].append({"id": sid, "label": label, "src": f"avatar/hair-{sid}.webp", "colors": colors, "temp": sid != "short"})
+    print(f"hair-{sid:8s} {kb} KB (+{len(colors) - 1} colours)")
 manifest["hair"].append({"id": "none", "label": "No hair", "src": None})
 
-kb = save("hat-beanie", f, hat & fg)
-manifest["hats"] = [{"id": "none", "label": "No hat", "src": None}, {"id": "beanie", "label": "Knit beanie", "src": "avatar/hat-beanie.webp"}]
-print("hat-beanie", kb, "KB")
+manifest["hairColors"] = [{"id": k, "label": v[0], "swatch": v[3]} for k, v in HAIR_COLORS.items()]
+del manifest["hats"]  # the hat option was taken out (2 Dec 2026)
 json.dump(manifest, open(os.path.join(OUT, "avatar.json"), "w"), indent=1)
 
 if CHECK:
@@ -295,8 +321,10 @@ if CHECK:
             bgc = bgc * (1 - a) + im[..., [2, 1, 0]] * a
         return bgc.astype(np.uint8)
     combos = [
-        ["skin-warm", "face", "outfit-junebug", "hair-short", "hat-beanie"],
         ["skin-warm", "face", "outfit-junebug", "hair-short"],
+        ["skin-porcelain", "face", "outfit-junebug", "hair-short-blonde"],
+        ["skin-peach", "face", "outfit-lavender", "hair-puffs-red"],
+        ["skin-honey", "face", "outfit-green-gold", "hair-afro-brown"],
         ["skin-deep", "face", "outfit-green-gold", "hair-afro"],
         ["skin-cocoa", "face", "outfit-lavender", "hair-puffs"],
         ["skin-porcelain", "face", "outfit-denim-red", None],

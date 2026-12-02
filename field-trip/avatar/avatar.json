@@ -112,18 +112,36 @@
    "id": "short",
    "label": "Short hair",
    "src": "avatar/hair-short.webp",
+   "colors": {
+    "black": "avatar/hair-short.webp",
+    "brown": "avatar/hair-short-brown.webp",
+    "red": "avatar/hair-short-red.webp",
+    "blonde": "avatar/hair-short-blonde.webp"
+   },
    "temp": false
   },
   {
    "id": "afro",
    "label": "Short afro",
    "src": "avatar/hair-afro.webp",
+   "colors": {
+    "black": "avatar/hair-afro.webp",
+    "brown": "avatar/hair-afro-brown.webp",
+    "red": "avatar/hair-afro-red.webp",
+    "blonde": "avatar/hair-afro-blonde.webp"
+   },
    "temp": true
   },
   {
    "id": "puffs",
    "label": "Afro puffs",
    "src": "avatar/hair-puffs.webp",
+   "colors": {
+    "black": "avatar/hair-puffs.webp",
+    "brown": "avatar/hair-puffs-brown.webp",
+    "red": "avatar/hair-puffs-red.webp",
+    "blonde": "avatar/hair-puffs-blonde.webp"
+   },
    "temp": true
   },
   {
@@ -132,17 +150,27 @@
    "src": null
   }
  ],
- "hats": [
+ "note": "Built from the Baby Junebug front view by tools/prepare_avatar.py. Temporary derivatives.",
+ "hairColors": [
   {
-   "id": "none",
-   "label": "No hat",
-   "src": null
+   "id": "black",
+   "label": "Black",
+   "swatch": "#24201e"
   },
   {
-   "id": "beanie",
-   "label": "Knit beanie",
-   "src": "avatar/hat-beanie.webp"
+   "id": "brown",
+   "label": "Brown",
+   "swatch": "#6b4428"
+  },
+  {
+   "id": "red",
+   "label": "Red",
+   "swatch": "#b4482a"
+  },
+  {
+   "id": "blonde",
+   "label": "Blonde",
+   "swatch": "#dfb969"
   }
- ],
- "note": "Built from the Baby Junebug front view by tools/prepare_avatar.py. Temporary derivatives."
+ ]
 }

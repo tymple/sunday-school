@@ -3,13 +3,14 @@
 import * as React from "react"
 import { useEffect, useMemo, useState } from "react"
 
-export type AvatarSel = { base: "boy" | "girl"; skin: string; outfit: string; hair: string; hat: string; glasses: string; v: 1 }
-type Layer = { id: string; label: string; src: string | null; swatch?: string; temp?: boolean }
-export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hats: Layer[] }
+export type AvatarSel = { base: "boy" | "girl"; skin: string; outfit: string; hair: string; hairColor: string; glasses: string; v: 1 }
+type Layer = { id: string; label: string; src: string | null; swatch?: string; temp?: boolean; colors?: Record<string, string> }
+type Swatch = { id: string; label: string; swatch: string }
+export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[] }
 
 export const DEFAULTS: Record<"boy" | "girl", Omit<AvatarSel, "skin" | "v">> = {
-    boy: { base: "boy", outfit: "junebug", hair: "short", hat: "beanie", glasses: "none" },
-    girl: { base: "girl", outfit: "lavender", hair: "puffs", hat: "none", glasses: "none" },
+    boy: { base: "boy", outfit: "junebug", hair: "short", hairColor: "black", glasses: "none" },
+    girl: { base: "girl", outfit: "lavender", hair: "puffs", hairColor: "black", glasses: "none" },
 }
 export const NEW_AVATAR: AvatarSel = { ...DEFAULTS.boy, skin: "warm", v: 1 }
 export const GLASSES = [
@@ -41,7 +42,7 @@ export function sanitize(a: any, m: AvatarManifest | null): AvatarSel {
         skin: m ? ok(m.skin, a?.skin, d.skin) : a?.skin || d.skin,
         outfit: m ? ok(m.outfits, a?.outfit, d.outfit) : a?.outfit || d.outfit,
         hair: m ? ok(m.hair, a?.hair, d.hair) : a?.hair || d.hair,
-        hat: m ? ok(m.hats, a?.hat, d.hat) : a?.hat || d.hat,
+        hairColor: m ? ok(m.hairColors as any, a?.hairColor, "black") : a?.hairColor || "black", // older saves had a hat field: ignored now
         glasses: GLASSES.some((g) => g.id === a?.glasses) ? a.glasses : "none",
         v: 1,
     }
@@ -76,8 +77,9 @@ export function Puppet({ base, m, a, view = "full", className = "", label }: { b
     if (!m) return <div className={`av-puppet av-${view} ${className}`} aria-hidden="true" />
     const [W, H] = m.canvas
     const find = (list: Layer[], id: string) => list.find((x) => x.id === id)?.src || null
-    const hair = a.hat !== "none" && a.hair === "puffs" ? "short" : a.hair // a hat flattens puffs
-    const layers = [find(m.skin, a.skin), "avatar/face.webp", find(m.outfits, a.outfit), find(m.hair, hair), find(m.hats, a.hat)].filter(Boolean) as string[]
+    const h = m.hair.find((x) => x.id === a.hair)
+    const hairSrc = h ? h.colors?.[a.hairColor] || h.src : null
+    const layers = [find(m.skin, a.skin), "avatar/face.webp", find(m.outfits, a.outfit), hairSrc].filter(Boolean) as string[]
     // crop boxes in canvas px: [x, y, w, h]
     const box = view === "head" ? [130, 20, 520, 520] : view === "outfit" ? [40, 420, 800, 720] : [0, 0, W, H]
     const sc = 100 / box[2]
@@ -94,12 +96,11 @@ export function Puppet({ base, m, a, view = "full", className = "", label }: { b
 }
 
 // ---------------------------------------------------------------- the builder (My Profile)
-type Cat = "about" | "clothes" | "hair" | "hat" | "glasses"
+type Cat = "about" | "clothes" | "hair" | "glasses"
 const CATS: { key: Cat; label: string; title: string; icon: string }[] = [
     { key: "about", label: "About me", title: "Boy or girl?", icon: "☺" },
     { key: "clothes", label: "Clothes", title: "Choose your clothes", icon: "👕" },
     { key: "hair", label: "Hair", title: "Choose your hair", icon: "✂" },
-    { key: "hat", label: "Hat", title: "Choose your hat", icon: "🧢" },
     { key: "glasses", label: "Glasses", title: "Choose your glasses", icon: "👓" },
 ]
 
@@ -113,18 +114,14 @@ export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }:
     const c = CATS[cat]
     const set = (patch: Partial<AvatarSel>) =>
         setA((x) => {
-            const n = { ...x, ...patch }
-            if (patch.hair) n.hat = "none" // picking hair shows it without a hat (as in the prototype)
-            if (patch.hat && patch.hat !== "none" && n.hair === "puffs") n.hair = "short"
-            return n
+            return { ...x, ...patch }
         })
     const choices = useMemo(() => {
         if (!m) return []
         if (c.key === "about")
             return (["boy", "girl"] as const).map((b) => ({ id: b, label: b === "boy" ? "Boy" : "Girl", on: a.base === b, pick: () => setA((x) => ({ ...x, ...DEFAULTS[b] })), preview: { ...a, ...DEFAULTS[b] } as AvatarSel, view: "head" as const }))
         if (c.key === "clothes") return m.outfits.map((o) => ({ id: o.id, label: o.label, on: a.outfit === o.id, pick: () => set({ outfit: o.id }), preview: { ...a, outfit: o.id }, view: "outfit" as const }))
-        if (c.key === "hair") return m.hair.map((o) => ({ id: o.id, label: o.label, on: a.hair === o.id, pick: () => set({ hair: o.id }), preview: { ...a, hair: o.id, hat: "none" }, view: "head" as const }))
-        if (c.key === "hat") return m.hats.map((o) => ({ id: o.id, label: o.label, on: a.hat === o.id, pick: () => set({ hat: o.id }), preview: { ...a, hat: o.id }, view: "head" as const }))
+        if (c.key === "hair") return m.hair.map((o) => ({ id: o.id, label: o.label, on: a.hair === o.id, pick: () => set({ hair: o.id }), preview: { ...a, hair: o.id }, view: "head" as const }))
         return GLASSES.map((g) => ({ id: g.id, label: g.label, on: a.glasses === g.id, pick: () => set({ glasses: g.id }), preview: { ...a, glasses: g.id }, view: "head" as const }))
     }, [m, c.key, a])
 
@@ -132,7 +129,7 @@ export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }:
         if (!m) return
         const r = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]
         const b = r(["boy", "girl"] as const)
-        setA({ base: b, skin: r(m.skin).id, outfit: r(m.outfits).id, hair: r(m.hair).id, hat: r(m.hats).id, glasses: r(GLASSES).id, v: 1 })
+        setA({ base: b, skin: r(m.skin).id, outfit: r(m.outfits).id, hair: r(m.hair).id, hairColor: r(m.hairColors).id, glasses: r(GLASSES).id, v: 1 })
     }
 
     return (
@@ -170,6 +167,17 @@ export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }:
                                     {m.skin.map((t) => (
                                         <button key={t.id} type="button" role="radio" aria-checked={a.skin === t.id} aria-label={t.label} className={`av-choice av-skin ${a.skin === t.id ? "av-on" : ""}`} onClick={() => set({ skin: t.id })}>
                                             <span className="av-swatch" style={{ background: t.swatch }} />
+                                        </button>
+                                    ))}
+                                </>
+                            )}
+                            {c.key === "hair" && m && a.hair !== "none" && (
+                                <>
+                                    <h3 className="av-skin-h">Hair color</h3>
+                                    {m.hairColors.map((t) => (
+                                        <button key={t.id} type="button" role="radio" aria-checked={a.hairColor === t.id} aria-label={`${t.label} hair`} className={`av-choice av-skin ${a.hairColor === t.id ? "av-on" : ""}`} onClick={() => set({ hairColor: t.id })}>
+                                            <span className="av-swatch" style={{ background: t.swatch }} />
+                                            <span>{t.label}</span>
                                         </button>
                                     ))}
                                 </>
@@ -231,7 +239,7 @@ const CSS = `
 .av-none{font-size:40px;color:#9aa7b2;line-height:1.6}
 .av-skin-h{grid-column:1/-1;margin:8px 0 0;color:#214e82;font:900 17px Nunito,sans-serif}
 .av-skin{min-height:68px}
-.av-swatch{width:54px;height:54px;border-radius:50%;border:2px solid #0002;box-shadow:inset 3px 4px 5px #fff4,inset -4px -4px 6px #0002}
+.av-swatch{flex:none;width:54px;height:54px;border-radius:50%;border:2px solid #0002;box-shadow:inset 3px 4px 5px #fff4,inset -4px -4px 6px #0002}
 .av-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:16px}
 .av-next{border:2px solid #25282b;border-radius:12px;background:#a9d46c;color:#23351d;box-shadow:3px 4px #26303c;padding:12px 22px;font:900 16px/1 Nunito,sans-serif;cursor:pointer;min-height:48px}
 .av-next.av-done{background:#ffd66a}

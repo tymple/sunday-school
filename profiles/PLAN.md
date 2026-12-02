@@ -67,7 +67,7 @@ How this meets the acceptance tests:
 
 **Avatar data:** stored as asset IDs, not images, for example:
 ```
-{"base":"girl","skin":"cocoa","outfit":"sunday-varsity","hair":"afro-puffs","hat":"none","glasses":"round","v":1}
+{"base":"girl","skin":"cocoa","outfit":"lavender","hair":"puffs","hairColor":"red","glasses":"round","v":1}
 ```
 The puppet is rebuilt from layered artwork on load, so new outfits never need a migration.
 
@@ -108,7 +108,7 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
 | 2. Family layer | new `framer-code/SundaySchool/Family.tsx` | Over the existing sky video: sign-in / register / guest choice, then the parent age gate (birth year, neutral), then the existing magic link, then the parental notice and consent request, then add a child (nickname, optional age), then the avatar builder, then into Sunday School. |
 | 3. Who's Playing? | `Family.tsx` | Puppet portraits and names for returning families. The active child is remembered per device (child id only), and siblings can switch without a new email. |
 | 4. Parent area | `Family.tsx` | Add, rename and delete children (delete needs a fresh magic link), see progress and consent status, sign out. Optional device PIN for convenience. |
-| 5. My Profile and avatar builder | new `Avatar.tsx` | Following `my_profile_v2.html`:<br>• **Title:** "My Profile" only.<br>• **Categories:** Boy/Girl + skin, Clothes, Hair, Hat, Glasses.<br>• **Names:** "No hair" (not "Bald"), and no outfit named Megan.<br>• **Background:** the cotton-ball cloud.<br>• **Saves:** asset IDs to `sunday_children.avatar`. |
+| 5. My Profile and avatar builder | new `Avatar.tsx` | Following `my_profile_v2.html`:<br>• **Title:** "My Profile" only.<br>• **Categories:** Boy/Girl + skin, Clothes, Hair + hair color (black, brown, red, blonde), Glasses. The Hat option was removed on 2 Dec 2026.<br>• **Names:** "No hair" (not "Bald"), and no outfit named Megan.<br>• **Background:** the cotton-ball cloud.<br>• **Saves:** asset IDs to `sunday_children.avatar`. |
 | 6. Saves | `ChicagoGame.tsx`, `HaloBoard.tsx`, `Places.tsx`, `Palmas.tsx` | At the existing award moment, call `sunday_grant_reward('chicago_first_complete')`. Load Halo, stickers, placements and progress for the active child. |
 | 7. Guest play | `FieldTrip.tsx` | Guests play with device-only saves, as today. When a parent creates a profile, rewards earned as a guest are offered for transfer through the same grant function (so still credited once, under the same rules). |
 | 8. QA | | The brief's acceptance tests: two siblings on two devices, refresh and retry, rename, unauthorized access with a second test account, adult pages unchanged, desktop and phone. |
