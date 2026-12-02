@@ -3,7 +3,7 @@
 **Date:** 1 December 2026 · **Branch:** `field-trip` (from `genesis-landing` @ 701b6cc)
 **Brief:** `START_HERE.md`, from the ChatGPT handoff package (`Sunday_School_Field_Trip_Claude_Handoff.zip`)
 
-Nothing in this audit has been published. tymple.com/sunday is unchanged.
+**Live on tymple.com/sunday since 2 Dec 2026** (Framer main, code from `ea62f11`, assets pinned to `f027af5`). Hop with Tenny opens the Field Trip for everyone, all seven places are open, and the boombox plays the six original songs (field-trip/music). `?nofieldtrip` brings back the old hopscotch page.
 
 ---
 
