@@ -73,7 +73,13 @@ All the images are flattened concept renders at about **1670×941** (or 1448×10
    | Happy Valley | Litter, bins |
    | School, hallway, lockers | Fine as they are; open locker contents need a separate inner-door layer |
 
-   I can patch small areas, such as the bus over open ocean, by cloning nearby texture, and I'll label those as **temporary derivatives**. Removing Tenny and the bus from the Chicago courtyard is the hardest. A regenerated clean plate from your image tool would be far better.
+   I can patch small areas, such as the bus over open ocean, by cloning nearby texture, and I'll label those as **temporary derivatives**.
+   - **Update, 1 Dec:** you asked me to patch the plates myself. The map and Chicago are done.
+   - **Replacements in Dropbox › Game redesign** (reviewed 1 Dec):
+     - The hallway fixes "TO GOD BE THE GLORY".
+     - "Front of lockers" and "inside of locker" are newer versions.
+     - "Happy Valley" still has the start-screen banner the brief removes, so I'm keeping the package version.
+     - "World map", the bus sheet and Timbuktu match the package.
 2. **Resolution.** The plates are 1670 px wide. Full-screen on a large desktop that's about 1.5× soft. Higher-resolution (≥2560 px) versions of the map and Chicago would make the biggest difference.
 3. **Bus and Big Mama sprites.** Only the reference sheet exists. I'll cut out the 6 views (about 300 px wide each).
    - There is no top-down map view, no rear-¾-left, no front-¾-right and no separate wheel or door layers.
@@ -122,7 +128,23 @@ The whole Field Trip lives in one new Framer code file. GENESIS stays untouched 
      - Back to World Map restores the view you left; Home returns to GENESIS.
      - Sound and Settings controls (sound, skip travel, calm mode). Skip button during transitions. Reduced motion respected.
    - **Still to do:** ambient animation (cut-outs) and sounds.
-3. Chicago: arrival, courtyard, Tenny game with the board as tracker, completion and local rewards.
+3. 🟡 **Chicago built and tested in the preview (1 Dec).**
+   - **Done:**
+     - Courtyard plate with Tenny and the bus patched out (`tools/field_trip_fill.py`).
+     - The approved passenger-side bus pulls in on the black road and brakes. The bus painted in the reference was mirrored (door and driver on the same side), so it isn't used.
+     - Start screen is the scene and PLAY only, with Tenny waving beside square 1.
+     - Question on a cotton cloud: number, title, verse, Big Mama portrait (replays her reading), scenario text, situation picture and two illustrated choices with neutral styling until picked.
+     - Wrong answer: gentle line and Big Mama's retry voice. Right answer: cheer, then Tenny hops.
+     - A live board sits on the painted one in the same perspective; squares stay gray until passed.
+     - Rounds A–D; the round is shared with the old game (`ss-tc-round`).
+     - First completion gives +5 Halo Points and the Tenny sticker once; replays give nothing.
+     - Phone portrait: the question stacks on top, with Tenny and the board below.
+   - **Tested:** all ten answers in rounds 1 and 2, the right scenario set for each round, no double reward, desktop 1440×900 and phone 375×812.
+   - **Not yet:** a real phone and tablet; server-side rewards (§4 B5); a separate Halo/sticker view (Phase 4).
+   - **Known compromises:**
+     - The patch under the parked bus (kerb, flowers) is rough, but the bus covers it once it has pulled in.
+     - The bus sprite comes from a 323 px reference view.
+     - Big Mama appears only as the portrait in the question cloud: the brief keeps her out of the scene, and there's no in-seat art facing this way.
 4. School exterior → hallway → lockers → open locker + boombox. Halo Score + sticker board.
 5. Drag-and-drop engine + Baa, Salt, Timbuktu, Bird Island, Happy Valley; Palmas behind a flag.
 6. Ambient animation, reduced motion, mobile/tablet/desktop passes, regression check of GENESIS, the lesson and login.

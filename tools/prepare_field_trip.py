@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image
 
 REF = sys.argv[1]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "field-trip")
 manifest = []
@@ -180,9 +181,61 @@ def cloud():
 
 # ------------------------------------------------------------------ destination plates (flattened, as supplied)
 def scenes():
-    im = cv2.imread(ref("04_chicago_courtyard.jpeg"))
-    save_webp(im, "scenes/chicago-courtyard.webp", quality=88, id="scene.chicago",
-              role="Chicago courtyard. STILL HAS Tenny and the bus baked in: placeholder until a clean plate exists",
+    chicago()
+
+
+# ------------------------------------------------------------------ Chicago courtyard: Tenny and the (mirrored) bus removed
+def chicago():
+    from field_trip_fill import fill, finish
+    im = cv2.imread(ref("04_chicago_courtyard.jpeg")); H, W = im.shape[:2]
+    # Tenny traced on a 2x enlargement from (540, 360); the bus on a 2x enlargement from (0, 380)
+    T=lambda p:(int(540+p[0]/2),int(360+p[1]/2))
+    B=lambda p:(int(p[0]/2),int(380+p[1]/2))
+    tenny=[T(p) for p in [(200,40),(450,50),(470,190),(610,200),(612,292),(470,305),(455,420),(452,548),(300,548),(288,604),(140,608),(148,540),(180,420),(170,362),(72,348),(78,298),(190,280),(195,100)]]
+    bus=[B(p) for p in [(150,20),(420,55),(600,105),(648,200),(655,280),(740,405),(762,540),(725,605),(645,662),(320,662),(150,575),(55,575),(0,490),(0,30)]]
+    m=np.zeros((H,W),np.uint8)
+    cv2.fillPoly(m,[np.array(tenny)],255); cv2.fillPoly(m,[np.array(bus)],255)
+    cv2.fillPoly(m,[np.array([T(p) for p in [(50,270),(210,260),(215,400),(50,370)]])],255)
+    m=cv2.dilate(m,np.ones((9,9),np.uint8))
+    fi = im.astype(int); b, g, r = fi[..., 0], fi[..., 1], fi[..., 2]
+    tenny = m.copy(); tenny[:, :450] = 0
+    bus = m.copy(); bus[:, 450:] = 0
+    brick = (r > g + 30) & (r > b + 30) & (g < 175) & (b < g + 25)
+    floor = np.zeros((H, W), np.uint8); floor[425:725, 300:1210] = 1
+    for x0, y0, x1, y1 in [(300, 470, 555, 650), (455, 395, 570, 470), (1100, 515, 1280, 640), (1040, 280, 1290, 470), (1255, 430, 1340, 525)]:
+        floor[y0:y1, x0:x1] = 0
+    paint = ((np.abs(r - g) < 45) & (fi.min(2) > 160)) | (b > r + 15) | (g > r + 5) | (fi.max(2) < 60)
+    okp = (floor > 0) & brick & ~paint & (m == 0)
+    okp = cv2.erode(okp.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    low = tenny.copy(); low[:428] = 0
+    up = tenny.copy(); up[428:] = 0
+    cands = [(dx, dy) for dy in range(-90, 91, 6) for dx in range(-420, 421, 4) if abs(dx) > 30 or abs(dy) > 30]
+    f = fill(im, low, okp, chunk=40, cands=cands)
+    band = np.zeros((H, W), bool); band[360:440, 300:820] = True; band[390:475, 450:575] = False
+    f = fill(im, up, band & (m == 0), chunk=40, seed=f, cands=[(dx, dy) for dy in (-4, 0, 4) for dx in range(-400, 401, 3)])
+    # bus, upper: wall and flowers from the right (bench excluded); fence strip by copying the fence from above
+    bu = bus.copy(); bu[505:] = 0; bu[:, :46] = 0
+    okb = np.zeros((H, W), bool); okb[370:520, 300:700] = True; okb[385:480, 450:580] = False; okb[:, 255:300] = False; okb &= (m == 0)
+    f = fill(im, bu, okb, chunk=40, seed=f, cands=[(dx, dy) for dy in (-6, 0, 6) for dx in range(60, 650, 3)])
+    fence = bus.copy(); fence[:, 46:] = 0; fence[505:] = 0
+    okf = np.zeros((H, W), bool); okf[250:400, 0:64] = True; okf &= (m == 0)
+    f = fill(im, fence, okf, chunk=62, band=6, seed=f, cands=[(dx, dy) for dx in (6, 8, 10) for dy in range(-200, -40, 2)])
+    # bus, lower: along the kerb from the right
+    bl = bus.copy(); bl[:505] = 0
+    okl = np.zeros((H, W), bool); okl[480:800, 360:900] = True; okl &= (m == 0)
+    pd = cv2.dilate((paint & (np.arange(W)[None, :] > 560)).astype(np.uint8), np.ones((31, 31), np.uint8)) > 0
+    okl &= ~pd
+    f = fill(im, bl, okl, slope=0.0865, chunk=50, seed=f, dxs=list(range(60, 700, 3)))
+    # lamp post: carry the pole straight down to the pavement
+    pole = im[383:393, 268:290].astype(np.float32).mean(0)
+    dark = pole.sum(1) < 330
+    for y in range(393, 600):
+        if m[y, 268:290].any():
+            f[y, 268:290][dark] = pole[dark]
+    out = finish(im, f, m)
+    save_webp(out, "scenes/chicago-courtyard.webp", quality=88, id="scene.chicago",
+              role="Chicago courtyard with Tenny and the bus patched out (the live Tenny and the approved bus go on top). "
+                   "The patch under the parked bus is rough; it is hidden once the bus has pulled in.",
               source="04_chicago_courtyard.jpeg")
 
 

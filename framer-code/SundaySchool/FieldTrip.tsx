@@ -5,6 +5,7 @@
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import ChicagoGame from "./ChicagoGame.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
 export type DestId = "chicago" | "baa" | "salt" | "timbuktu" | "bird-island" | "palmas" | "happy-valley"
@@ -158,7 +159,7 @@ function BackToMap({ base, onClick }: { base: string; onClick: () => void }) {
     return (
         <CloudPanel base={base} as="button" className="ft-backmap" onClick={onClick} aria-label="Back to world map">
             <img src={`${base}bus/side-left.webp`} alt="" draggable={false} />
-            <span>
+            <span className="ft-backmap-text">
                 Back to
                 <br />
                 World Map
@@ -421,10 +422,26 @@ function WorldMap({
 }
 
 // ---------------------------------------------------------------- a destination at ground level
-function DestinationScene({ base, dest, landing, onBack, onHome, onPlay }: { base: string; dest: Dest; landing: boolean; onBack: () => void; onHome: () => void; onPlay: () => void }) {
+function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, sound, onTrack }: { base: string; dest: Dest; landing: boolean; onBack: () => void; onHome: () => void; game?: GameAssets; quick: boolean; sound: boolean; onTrack?: (e: string, d?: Record<string, any>) => void }) {
     return (
         <div className={`ft-scene ${landing ? "ft-scene-landing" : ""}`}>
-            {dest.scene ? (
+            {dest.id === "chicago" && game ? (
+                <div className="ft-scene-live">
+                    <ChicagoGame
+                        base={base}
+                        game={game.game}
+                        clips={game.clips}
+                        bigMama={game.bigMama}
+                        sound={sound}
+                        quick={quick}
+                        landing={landing}
+                        cloudBg={`url(${base}ui/cotton-cloud.webp)`}
+                        onTrack={onTrack}
+                        onMap={onBack}
+                        PlayButton={PlayButton}
+                    />
+                </div>
+            ) : dest.scene ? (
                 <img className="ft-scene-plate" src={`${base}${dest.scene}`} alt={`${dest.label}, ground level`} draggable={false} />
             ) : (
                 <div className="ft-scene-missing">
@@ -435,7 +452,6 @@ function DestinationScene({ base, dest, landing, onBack, onHome, onPlay }: { bas
                     </p>
                 </div>
             )}
-            <div className="ft-scene-play">{dest.id === "chicago" && <PlayButton base={base} onClick={onPlay} />}</div>
             <div className="ft-hud ft-hud-bl">
                 <RoundButton kind="purple" label="Home" onClick={onHome}>
                     {Icon.home}
@@ -448,17 +464,20 @@ function DestinationScene({ base, dest, landing, onBack, onHome, onPlay }: { bas
 
 // ---------------------------------------------------------------- the whole trip
 type Stage = "map" | "dest"
+export type GameAssets = { game: string; clips: string; bigMama: string }
 export default function FieldTrip({
     base,
     open,
     onExit,
-    onPlay,
+    game,
+    onTrack,
     preview = false,
 }: {
     base: string
     open: boolean
     onExit: () => void
-    onPlay?: (id: DestId) => void
+    game?: GameAssets // the existing Tenny game content (voice-over, scenes, clips)
+    onTrack?: (e: string, d?: Record<string, any>) => void
     preview?: boolean
 }) {
     const vp = useViewport()
@@ -685,7 +704,10 @@ export default function FieldTrip({
                     landing={landing}
                     onBack={backToMap}
                     onHome={exit}
-                    onPlay={() => onPlay?.(dest.id)}
+                    game={game}
+                    quick={quick}
+                    sound={settings.sound}
+                    onTrack={onTrack}
                 />
             )}
 
@@ -821,7 +843,8 @@ const CSS = `
 .ft-scene-missing{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#55ADE7,#9fd3f3 60%,#647D35 60%)}
 .ft-scene-missing p{font:900 34px/1.2 Nunito,sans-serif;text-align:center;color:#242222;background:#FAF5ED;padding:24px 34px;border-radius:30px}
 .ft-scene-missing small{font-size:18px;color:#6d6a66}
-.ft-scene-play{position:absolute;left:50%;bottom:clamp(90px,16vh,170px);transform:translateX(-50%)}
+.ft-scene-live{position:absolute;inset:0;transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
+.ft-scene-landing .ft-scene-live{transform:scale(1.18) translateY(-6%);transition:none}
 
 /* cotton-cloud UI */
 .ft-cloud{position:relative;display:inline-grid;place-items:center;border:0;background:var(--cloud) center/100% 100% no-repeat;padding:0;filter:drop-shadow(0 8px 10px rgba(0,40,90,.22))}
@@ -874,6 +897,12 @@ const CSS = `
 .ft-calm .ft-veil img{display:none}
 .ft-calm .ft-scene-plate{transition:none}
 
+/* phones held upright: the scene's controls go top-left (the board fills the bottom) and Back to Map goes compact */
+@media (max-aspect-ratio:9/10){
+  .ft-scene .ft-hud-bl{top:max(16px,env(safe-area-inset-top));bottom:auto}
+  .ft-scene .ft-backmap{width:108px;height:56px}
+  .ft-scene .ft-backmap-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
 @media (max-width:640px){
   .ft-round{width:52px;height:52px}
   .ft-round svg{width:26px;height:26px}

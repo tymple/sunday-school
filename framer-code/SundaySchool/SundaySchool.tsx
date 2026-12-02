@@ -1555,13 +1555,8 @@ function SundaySchoolPage() {
                         open={tripOpen}
                         preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
                         onExit={() => setTripOpen(false)}
-                        onPlay={(id) => {
-                            // Phase 2 bridge: Chicago's PLAY runs today's Tenny game until phase 3 moves it into the courtyard
-                            if (id !== "chicago") return
-                            track("field_trip_play", { id })
-                            setTripOpen(false)
-                            setStartSignal((s) => s + 1)
-                        }}
+                        game={{ game: GAME, clips: CLIPS, bigMama: `${WEEK}/art/big-mama-sound-button.webp` }}
+                        onTrack={(e, d) => track(`ft_${e}`, d)}
                     />
                 </>
             )}

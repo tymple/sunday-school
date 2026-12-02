@@ -54,7 +54,7 @@
       "id": "bus.front",
       "file": "bus/front.webp",
       "w": 217,
-      "h": 235,
+      "h": 217,
       "alpha": true,
       "kb": 15,
       "status": "temporary derivative",
@@ -111,9 +111,9 @@
       "w": 1536,
       "h": 864,
       "alpha": false,
-      "kb": 421,
+      "kb": 423,
       "status": "temporary derivative",
-      "role": "Chicago courtyard. STILL HAS Tenny and the bus baked in: placeholder until a clean plate exists",
+      "role": "Chicago courtyard with Tenny and the bus patched out (the live Tenny and the approved bus go on top). The patch under the parked bus is rough; it is hidden once the bus has pulled in.",
       "source": "04_chicago_courtyard.jpeg"
     }
   ]
