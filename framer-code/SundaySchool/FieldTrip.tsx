@@ -26,7 +26,7 @@ export const DESTINATIONS: Dest[] = [
     { id: "bird-island", label: "Bird Island, China", theme: "His Eye Is on the Sparrow", stop: [1369, 342], released: true },
     { id: "salt", label: "Salt, Jordan", theme: "Feeding the 5,000", stop: [1124, 482], released: true },
     { id: "timbuktu", label: "Timbuktu, Mali", theme: "Books of the Bible", stop: [867, 664], released: true },
-    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day", stop: [417, 672], released: true },
+    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day · Praise on the Beat", stop: [417, 672], released: true },
     { id: "happy-valley", label: "Happy Valley, Australia", theme: "Be a Good Neighbor", stop: [1477, 799], released: true },
 ]
 const MAP_W = 1671
@@ -511,7 +511,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
                 </div>
             ) : (PLACE_IDS as string[]).includes(dest.id) && game ? (
                 <div className="ft-scene-live">
-                    <PlaceGame base={base} id={dest.id as PlaceId} sound={sound} quick={quick} dingSrc={`${game.game}/sfx/ding.mp3`} PlayButton={PlayButton} onTrack={onTrack} onMap={onBack} />
+                    <PlaceGame base={base} id={dest.id as PlaceId} sound={sound} quick={quick} dingSrc={`${game.game}/sfx/ding.mp3`} PlayButton={PlayButton} onTrack={onTrack} onMap={onBack} bigMama={game.bigMama} />
                 </div>
             ) : dest.scene ? (
                 <img className="ft-scene-plate" src={`${base}${dest.scene}`} alt={`${dest.label}, ground level`} draggable={false} />

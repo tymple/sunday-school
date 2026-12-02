@@ -13,7 +13,8 @@ import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
 
 // ---------------------------------------------------------------- settings
-const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@7ec5e28"
+// moved from 7ec5e28 to pick up the ICB verse voice-overs (da2be09); everything else there is unchanged
+const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@f667386"
 const WEEK = `${CDN}/ten-commandments`
 const GAME = `${WEEK}/game`
 const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"

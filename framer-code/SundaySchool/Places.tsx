@@ -5,6 +5,7 @@
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import PraiseOnTheBeat from "./Palmas.tsx"
 
 export type PlaceId = "baa" | "salt" | "timbuktu" | "bird-island" | "happy-valley" | "palmas"
 export const PLACE_IDS: PlaceId[] = ["baa", "salt", "timbuktu", "bird-island", "happy-valley", "palmas"]
@@ -581,145 +582,6 @@ function DragPlace({
     )
 }
 
-// ---------------------------------------------------------------- Palmas, Brazil: Shout Day rhythm memory (prototype)
-type Pad = { id: string; label: string; color: string; icon: React.ReactNode; freq: number; noise: boolean }
-const PADS: Pad[] = [
-    { id: "clap", label: "Clap", color: "#FF9138", noise: true, freq: 1800, icon: (<svg viewBox="0 0 64 64"><path d="M20 40c-6-6-9-15-7-17 2-2 5 0 8 4l-6-12c-1-3 3-5 5-2l7 11-8-15c-2-3 2-5 4-2l9 14-5-10c-1-3 3-4 5-1l8 14c4 8 2 16-4 20-7 4-12 2-16-4z" fill="#fff" /><path d="M44 10l4-5M50 16l6-2M40 8l-1-6" stroke="#fff" strokeWidth="3" strokeLinecap="round" /></svg>) },
-    { id: "stomp", label: "Stomp", color: "#008D45", noise: false, freq: 70, icon: (<svg viewBox="0 0 64 64"><ellipse cx="30" cy="40" rx="11" ry="16" fill="#fff" /><circle cx="22" cy="18" r="4" fill="#fff" /><circle cx="30" cy="15" r="4.5" fill="#fff" /><circle cx="38" cy="16" r="4" fill="#fff" /><circle cx="44" cy="21" r="3.5" fill="#fff" /></svg>) },
-    { id: "drum", label: "Drum", color: "#ED1C24", noise: false, freq: 150, icon: (<svg viewBox="0 0 64 64"><ellipse cx="32" cy="24" rx="20" ry="7" fill="#fff" /><path d="M12 24v18c0 4 9 8 20 8s20-4 20-8V24" fill="none" stroke="#fff" strokeWidth="4" /><path d="M14 8l14 14M50 8L36 22" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>) },
-    { id: "shake", label: "Shake", color: "#005BAA", noise: true, freq: 6000, icon: (<svg viewBox="0 0 64 64"><ellipse cx="26" cy="22" rx="12" ry="14" fill="#fff" /><rect x="22" y="34" width="7" height="22" rx="3" fill="#fff" /><path d="M44 12l6-4M46 22h7M44 31l6 4" stroke="#fff" strokeWidth="3" strokeLinecap="round" /></svg>) },
-]
-let actx: AudioContext | null = null
-function beat(p: Pad, sound: boolean) {
-    if (!sound) return
-    try {
-        actx ||= new (window.AudioContext || (window as any).webkitAudioContext)()
-        const t = actx.currentTime
-        const g = actx.createGain()
-        g.connect(actx.destination)
-        g.gain.setValueAtTime(0.0001, t)
-        g.gain.exponentialRampToValueAtTime(0.35, t + 0.01)
-        g.gain.exponentialRampToValueAtTime(0.0001, t + (p.noise ? 0.18 : 0.35))
-        if (p.noise) {
-            const len = Math.floor(actx.sampleRate * 0.2)
-            const buf = actx.createBuffer(1, len, actx.sampleRate)
-            const d = buf.getChannelData(0)
-            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len)
-            const src = actx.createBufferSource()
-            src.buffer = buf
-            const f = actx.createBiquadFilter()
-            f.type = "bandpass"
-            f.frequency.value = p.freq
-            src.connect(f)
-            f.connect(g)
-            src.start(t)
-        } else {
-            const o = actx.createOscillator()
-            o.type = "sine"
-            o.frequency.setValueAtTime(p.freq * 2, t)
-            o.frequency.exponentialRampToValueAtTime(p.freq, t + 0.12)
-            o.connect(g)
-            o.start(t)
-            o.stop(t + 0.4)
-        }
-    } catch {}
-}
-
-function Palmas({ base, sound, PlayButton, onTrack, onMap }: { base: string; sound: boolean; PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>; onTrack?: (e: string, d?: Record<string, any>) => void; onMap: () => void }) {
-    const GOAL = 5
-    const [phase, setPhase] = useState<"start" | "watch" | "you" | "done">("start")
-    const [seq, setSeq] = useState<number[]>([])
-    const [pos, setPos] = useState(0)
-    const [lit, setLit] = useState<number | null>(null)
-    const [msg, setMsg] = useState("")
-    const timers = useRef<number[]>([])
-    useEffect(() => () => timers.current.forEach(clearTimeout), [])
-    const show = (s: number[]) => {
-        setPhase("watch")
-        setMsg("Watch and listen…")
-        s.forEach((p, i) => {
-            timers.current.push(window.setTimeout(() => (setLit(p), beat(PADS[p], sound)), 700 + i * 750))
-            timers.current.push(window.setTimeout(() => setLit(null), 700 + i * 750 + 450))
-        })
-        timers.current.push(window.setTimeout(() => (setPhase("you"), setPos(0), setMsg("Your turn!")), 700 + s.length * 750))
-    }
-    const begin = () => {
-        const s = [Math.floor(Math.random() * 4), Math.floor(Math.random() * 4)]
-        setSeq(s)
-        onTrack?.("place_start", { place: "palmas" })
-        show(s)
-    }
-    const press = (i: number) => {
-        if (phase !== "you") return
-        beat(PADS[i], sound)
-        setLit(i)
-        timers.current.push(window.setTimeout(() => setLit(null), 220))
-        if (i !== seq[pos]) {
-            setMsg("Almost! Let’s watch it again.")
-            timers.current.push(window.setTimeout(() => show(seq), 900))
-            return
-        }
-        if (pos + 1 < seq.length) return setPos(pos + 1)
-        if (seq.length >= GOAL) {
-            setPhase("done")
-            onTrack?.("place_complete", { place: "palmas" })
-            return
-        }
-        const n = [...seq, Math.floor(Math.random() * 4)]
-        setSeq(n)
-        setMsg("Yes! One more beat…")
-        timers.current.push(window.setTimeout(() => show(n), 900))
-    }
-    return (
-        <div className="pg-root pg-palmas" style={{ backgroundImage: `url(${base}map/world-map.webp)`, ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }}>
-            <style>{CSS}</style>
-            <div className="pm-sky" aria-hidden="true" />
-            <div className="pm-sign">Palmas, Brazil</div>
-            {phase === "start" && (
-                <div className="pg-start">
-                    <PlayButton base={base} onClick={begin} />
-                </div>
-            )}
-            {(phase === "watch" || phase === "you") && (
-                <>
-                    <div className="pg-top" style={{ top: "calc(env(safe-area-inset-top) + 18px)" }}>
-                        <div className="pg-cloud pg-instr" role="status">
-                            {msg}
-                        </div>
-                        <div className="pg-cloud pg-count" aria-label={`${seq.length - 1} of ${GOAL - 1}`}>
-                            <b>
-                                {Math.max(0, seq.length - 2)}/{GOAL - 1}
-                            </b>
-                        </div>
-                    </div>
-                    <div className="pm-pads">
-                        {PADS.map((p, i) => (
-                            <button key={p.id} type="button" className={`pm-pad ${lit === i ? "pm-lit" : ""}`} style={{ background: p.color }} onClick={() => press(i)} disabled={phase !== "you"} aria-label={p.label}>
-                                {p.icon}
-                                <span>{p.label}</span>
-                            </button>
-                        ))}
-                    </div>
-                </>
-            )}
-            {phase === "done" && (
-                <div className="pg-done" role="dialog" aria-label="Well done">
-                    <h2>Shout Day!</h2>
-                    <p>You kept the beat all the way to {GOAL}! Make a joyful noise to the Lord!</p>
-                    <div className="pg-row">
-                        <button type="button" className="pg-btn" onClick={() => (setPhase("start"), setSeq([]))}>
-                            Play again
-                        </button>
-                        <button type="button" className="pg-btn pg-ghost" onClick={onMap}>
-                            Back to World Map
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
-    )
-}
-
 // ---------------------------------------------------------------- entry
 export default function PlaceGame(props: {
     base: string
@@ -730,10 +592,11 @@ export default function PlaceGame(props: {
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    bigMama?: string
 }) {
     const data = usePlaces(props.base)
-    if (props.id === "palmas") return <Palmas {...props} />
     if (!data || !data[props.id]) return <div className="pg-loading">Loading…</div>
+    if (props.id === "palmas") return <PraiseOnTheBeat base={props.base} data={data.palmas} sound={props.sound} quick={props.quick} PlayButton={props.PlayButton} bigMama={props.bigMama} onTrack={props.onTrack} onMap={props.onMap} />
     return <DragPlace {...props} id={props.id} data={data} />
 }
 
@@ -803,18 +666,6 @@ const CSS = `
 .pg-portrait .pg-top{flex-direction:column;gap:6px;max-width:calc(100vw - 24px)}
 .pg-portrait .pg-cloud{font-size:15px;padding:12px 18px 14px}
 
-/* Palmas */
-.pg-palmas{background-size:420% auto;background-position:22% 76%}
-.pm-sky{position:absolute;inset:0;background:linear-gradient(rgba(85,173,231,.25),rgba(255,145,56,.25));backdrop-filter:blur(3px)}
-.pm-sign{position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 84px);padding:10px 18px;border-radius:12px;background:#89603D;color:#FAF5ED;font:800 20px/1 Nunito,sans-serif;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 6px 12px rgba(0,0,0,.3)}
-.pm-proto{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 90px);font:800 11px/1 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#ED1C24;padding:6px 10px;border-radius:999px}
-.pm-pads{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,2vw,22px);width:min(860px,94vw)}
-.pm-pad{aspect-ratio:1;border-radius:28px;border:5px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:inset 0 -10px 0 rgba(0,0,0,.18),0 10px 20px rgba(0,0,0,.3);transition:transform .12s,filter .12s}
-.pm-pad svg{width:56%;height:auto}
-.pm-pad span{font:900 clamp(14px,1.8vw,20px)/1 Nunito,sans-serif;color:#fff}
-.pm-pad:disabled{cursor:default}
-.pm-lit{transform:scale(1.08);filter:brightness(1.25);box-shadow:0 0 0 8px rgba(255,230,0,.9),0 0 40px 14px rgba(255,230,0,.6)}
-@media (max-aspect-ratio:1/1){.pm-pads{grid-template-columns:repeat(2,minmax(0,1fr));width:min(420px,86vw)}}
 
 .pg-short .pg-top{gap:6px}
 .pg-short .pg-cloud{font-size:13px;padding:10px 20px 12px}

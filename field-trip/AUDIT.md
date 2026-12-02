@@ -203,3 +203,25 @@ The whole Field Trip lives in one new Framer code file. GENESIS stays untouched 
      - Map labels near the screen edge can be cut off on phones (e.g. "hicago").
 
 **Release flags:** Chicago is on. Everything else is internal-preview only, and the public sees Coming Soon. The whole Field Trip stays off in production until you approve.
+
+## Palmas, Brazil: Praise on the Beat (2 Dec 2026)
+
+Built to `Palmas_Praise_on_the_Beat_Claude_Handoff.pdf`, which replaces the earlier rhythm-memory prototype. Code: `framer-code/SundaySchool/Palmas.tsx`. Art: `tools/prepare_field_trip_palmas.py`.
+
+- **Arrival:** the bus pulls in with Big Mama driving, and her line shows as a caption with her portrait. There's no recording yet, so it's silent. Skip is available.
+- **Start screen:** bongos, shakers and claves sit on the woven mat; tap one to hear it. The rhythm card shows BOOM • SHAKE • CLACK • SHAKE, the groove the song builds to, with PLAY on a cotton cloud.
+- **Gameplay:**
+  - Four-beat count-in, then 12 bars at 80 BPM, about 40 s.
+  - Bars 1–4 are BOOM and CLACK only, bars 5–8 the backbeat, bars 9–12 the full groove. That's 56 notes, never two at once.
+  - Notes slide down three perspective lanes (green, yellow, blue). Tap the instrument, or press ←, ↓ or →, when a note reaches the line, within ±0.26 s.
+  - A hit plays the sound, the instrument moves, and the note glows. Misses never stop the music, and nothing is lost.
+- **Finish:** "You made a joyful noise!" with the number of beats kept, then Play again or Back to World Map. No Halo Points.
+- **Timing:** everything runs off the Web Audio clock. The arrangement is the `BEAT_MAP` at the top of Palmas.tsx (BPM, bars, chords, offset, tolerance, travel time), so the final Logic Pro track can be dropped in.
+- **Temporary audio:** the backing groove (bass and soft chords, I–IV–V–I) and the percussion are synthesized in the browser. The audio pauses when the tab is hidden.
+- **Still needed:** the Shout Day instrumental, real percussion samples, the exact BPM and offset, and Big Mama's recording.
+- **Compromises:**
+  - The claves are one crossed-pair sprite rather than two separate sticks.
+  - The plaza around the mat is patched where the storyboard's instruments were; the live instruments cover it.
+  - The plate is about 1,500 px wide.
+- **Tested:** desktop and phone portrait in the preview. Every key-press hit; a full round ran 41 s to the finish screen.
+- **Not tested:** note sync and smoothness at full frame rate on a visible screen and a real phone. The preview pane was hidden, so the browser was throttling its frames.

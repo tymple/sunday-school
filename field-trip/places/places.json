@@ -343,5 +343,44 @@
    344,
    560
   ]
+ },
+ "palmas": {
+  "sprites": {
+   "bongos": {
+    "src": "places/palmas/bongos.webp",
+    "w": 389,
+    "h": 250
+   },
+   "shakers": {
+    "src": "places/palmas/shakers.webp",
+    "w": 307,
+    "h": 247
+   },
+   "claves": {
+    "src": "places/palmas/claves.webp",
+    "w": 368,
+    "h": 211
+   }
+  },
+  "plate": "places/palmas/plate.webp",
+  "w": 1520,
+  "h": 748,
+  "mat": {
+   "bongos": [
+    1124,
+    632,
+    380
+   ],
+   "shakers": [
+    864,
+    692,
+    264
+   ],
+   "claves": [
+    1230,
+    708,
+    240
+   ]
+  }
  }
 }
