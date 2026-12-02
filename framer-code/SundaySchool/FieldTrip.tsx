@@ -8,7 +8,7 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
-import { usePlayer, signOut } from "./Family.tsx"
+import { usePlayer, playerAvatar } from "./Family.tsx"
 import { Puppet, WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
@@ -705,8 +705,8 @@ export default function FieldTrip({
             } catch {}
             return n
         })
-    const calm = sysReduced || settings.calm
-    const quick = calm || settings.skipTravel
+    const calm = sysReduced // the device's reduced-motion setting (the in-game settings sheet is gone)
+    const quick = calm
 
     const [stage, setStage] = useState<Stage>("map")
     const [destId, setDestId] = useState<DestId | null>(null)
@@ -715,7 +715,6 @@ export default function FieldTrip({
     const [busy, setBusy] = useState(false)
     const [landing, setLanding] = useState(false)
     const [showList, setShowList] = useState(false)
-    const [showSettings, setShowSettings] = useState(false)
     const [showHalo, setShowHalo] = useState(false)
     // the profile button shows the child's own avatar (guests keep the halo ring)
     const who = usePlayer()
@@ -894,8 +893,7 @@ export default function FieldTrip({
         if (!open) return
         const k = (e: KeyboardEvent) => {
             if (e.key !== "Escape") return
-            if (showSettings) setShowSettings(false)
-            else if (showList) setShowList(false)
+            if (showList) setShowList(false)
             else if (selected) setSelected(null)
             else if (stage === "dest") backToMap()
         }
@@ -944,7 +942,7 @@ export default function FieldTrip({
                     skipped={() => skipRef.current}
                     target={{ x: cam.x + BUS_HOME.x * cam.s, y: cam.y + BUS_HOME.y * cam.s, w: BUS_VIEWS.right.w * cam.s }}
                     onReveal={() => setRising(true)}
-                    kid={who.kind === "child" ? <WavingPuppet base={base} m={avatarM} a={who.child.avatar} hold={false} /> : undefined}
+                    kid={playerAvatar(who) ? <WavingPuppet base={base} m={avatarM} a={playerAvatar(who)!} wave={false} /> : undefined}
                     onDone={() => {
                         setIntro(false)
                         setBusy(false)
@@ -983,15 +981,12 @@ export default function FieldTrip({
             )}
             <div className="ft-hud ft-hud-tr">
                 {stage === "map" && (
-                    <button type="button" className={`ft-round ft-halo ${who.kind === "child" ? "ft-me" : ""}`} aria-label="My profile, stickers and Halo Score" title="My profile" onClick={() => setShowHalo(true)}>
-                        {who.kind === "child" ? <Puppet base={base} m={avatarM} a={who.child.avatar} view="head" /> : <span />}
+                    <button type="button" className={`ft-round ft-halo ${playerAvatar(who) ? "ft-me" : ""}`} aria-label="My profile, stickers and Halo Score" title="My profile" onClick={() => setShowHalo(true)}>
+                        {playerAvatar(who) ? <Puppet base={base} m={avatarM} a={playerAvatar(who)!} view="head" /> : <span />}
                     </button>
                 )}
                 <RoundButton kind="yellow" label={settings.sound ? "Sound on" : "Sound off"} pressed={!settings.sound} onClick={() => setSettings({ sound: !settings.sound })}>
                     {settings.sound ? Icon.soundOn : Icon.soundOff}
-                </RoundButton>
-                <RoundButton kind="purple" label="Settings" onClick={() => setShowSettings((s) => !s)} pressed={showSettings}>
-                    {Icon.gear}
                 </RoundButton>
             </div>
 
@@ -1019,34 +1014,12 @@ export default function FieldTrip({
                     </ul>
                 </div>
             )}
-            {showSettings && (
-                <div className="ft-sheet ft-settings" role="dialog" aria-label="Settings">
-                    <h2>Settings</h2>
-                    <label>
-                        <input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} /> Sound
-                    </label>
-                    <label>
-                        <input type="checkbox" checked={settings.skipTravel} onChange={(e) => setSettings({ skipTravel: e.target.checked })} /> Skip travel animations
-                    </label>
-                    <label>
-                        <input type="checkbox" checked={calm || false} disabled={sysReduced} onChange={(e) => setSettings({ calm: e.target.checked })} /> Calm mode (less movement)
-                    </label>
-                    {sysReduced && <p className="ft-note">Your device asks for reduced motion, so calm mode is on.</p>}
-                    <button type="button" className="ft-go" onClick={() => setShowSettings(false)}>
-                        Done
-                    </button>
-                </div>
-            )}
 
             {showHalo && (
                 <HaloBoard
                     base={base}
                     stickers={game?.stickers || []}
                     onClose={() => setShowHalo(false)}
-                    onSignOut={() => {
-                        setShowHalo(false)
-                        signOut()
-                    }}
                     hopSrc={game?.hopPin}
                     onHop={() => {
                         setShowHalo(false)
@@ -1102,11 +1075,11 @@ const CSS = `
 .fti-in .fti-bus,.fti-out .fti-bus{animation:fti-drive 1.7s cubic-bezier(.16,.84,.3,1) .55s both}
 @keyframes fti-drive{from{transform:translate(calc(-50% + 75vw),-100%)}to{transform:translate(-50%,-100%)}}
 .fti-bus-settle{opacity:0}
-.fti-kid{position:absolute;left:76%;bottom:-3%;width:54%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.05s both}
+.fti-kid{position:absolute;left:-32%;bottom:-3%;width:54%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.05s both}
 .fti-kid svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 8px rgba(0,40,90,.25))}
 .fti-out .fti-kid,.fti-descend .fti-kid{animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.05s both,fti-kid-board .5s ease-in forwards}
 @keyframes fti-kid-in{from{opacity:0;transform:scale(.3) translateY(10%)}}
-@keyframes fti-kid-board{to{opacity:0;transform:translateX(-38%) scale(.82)}}
+@keyframes fti-kid-board{to{opacity:0;transform:translateX(42%) scale(.82)}}
 @media (prefers-reduced-motion:reduce){.fti-kid{animation:none!important}}
 .fti-calm .fti-bus{display:none}
 .fti-bus-b{transform-origin:50% 100%;animation:fti-susp .26s ease-in-out infinite alternate}
@@ -1244,7 +1217,7 @@ ${SAIL_LOOP}
 .ft-sheet h2{margin:2px 6px 12px;font:900 22px/1.1 Nunito,sans-serif}
 /* Places: see-through so the world shows behind it, Big Mama asking, and a close button */
 .ft-places{background:rgba(250,245,237,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.6)}
-.ft-places li button{background:#fff;box-shadow:0 3px 8px rgba(0,30,70,.16)}
+.ft-places li button{background:rgba(255,255,255,.8);box-shadow:0 3px 8px rgba(0,30,70,.16)}
 .ft-sheet-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .ft-sheet-head h2{margin:0;flex:1}
 .ft-mama{width:64px;height:64px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,30,70,.25))}
@@ -1255,9 +1228,6 @@ ${SAIL_LOOP}
 .ft-sheet li button strong{font:900 17px/1.1 Nunito,sans-serif;color:#242222}
 .ft-sheet li button span{font:700 14px/1.2 Nunito,sans-serif;color:#555}
 .ft-sheet li button:disabled{opacity:.6;cursor:default}
-.ft-settings{top:max(88px,calc(env(safe-area-inset-top) + 88px));bottom:auto;left:auto;right:max(16px,env(safe-area-inset-right));transform:none;width:min(340px,calc(100vw - 28px))}
-.ft-settings label{display:flex;align-items:center;gap:12px;min-height:48px;font:800 17px/1.2 Nunito,sans-serif;cursor:pointer}
-.ft-settings input{width:24px;height:24px;accent-color:#008D45}
 .ft-note{margin:4px 0 8px;font:700 14px/1.3 Nunito,sans-serif;color:#555}
 
 /* the cloud bank */

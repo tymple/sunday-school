@@ -1296,7 +1296,7 @@ const CSS = `
 
 .gs-tenny{overflow:visible}
 /* the child's puppet: feet on the box bottom (like Tenny's), controller where Tenny holds his */
-.gs-me{position:absolute;left:-16%;bottom:-3%;width:112%;pointer-events:none;filter:drop-shadow(0 10px 12px rgba(20,40,80,.25))}
+.gs-me{position:absolute;left:2%;bottom:-3%;width:116%;pointer-events:none;filter:drop-shadow(0 10px 12px rgba(20,40,80,.25))}
 .gs-me svg{display:block;width:100%;height:auto}
 .gs-tenny video{position:absolute;pointer-events:none;width:151.6%;left:-14.4%;top:-87.4%;height:auto;filter:drop-shadow(0 10px 12px rgba(20,40,80,.25))}
 

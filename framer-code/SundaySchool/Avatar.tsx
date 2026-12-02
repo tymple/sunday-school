@@ -7,10 +7,10 @@ export type AvatarSel = { base: "boy" | "girl"; skin: string; outfit: string; ha
 type Layer = { id: string; label: string; src: string | null; swatch?: string; colors?: Record<string, string>; skin?: Record<string, string> }
 type Swatch = { id: string; label: string; swatch: string }
 // layers cut from the Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)
-type Joints = { shoulder: [number, number]; elbow: [number, number]; hand: [number, number] }
-// arm rig per outfit (tools/prepare_avatar_rig.py): "long" sleeves move with the arm; "short" = only the felt arm moves, under the clothes
-type Rig = { kind: "long" | "short"; l: Joints; r: Joints }
-export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; rig?: Record<string, Rig> }
+// Pose B per outfit (tools/prepare_avatar_pose.py), on a wider canvas shifted `offset` px left of the head canvas
+type PoseOutfit = { src: string; skin: Record<string, string>; still: string; ctl: string; wave: string; pivot: [number, number]; play: [number, number, number] }
+type Pose = { canvas: [number, number]; offset: number; outfits: Record<string, PoseOutfit> }
+export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; pose?: Pose }
 
 export const DEFAULTS: Record<"boy" | "girl", Omit<AvatarSel, "skin" | "v">> = {
     boy: { base: "boy", outfit: "varsity-s", hair: "short-afro", hairColor: "black", glasses: "none" },
@@ -126,120 +126,79 @@ export function Puppet({ base, m, a, view = "full", className = "", label, spinn
 }
 
 // ---------------------------------------------------------------- the waving puppet (landing page, field-trip entrance)
-/** Grey game controller (the landing page's design: d-pad, two buttons, the orange play button), centred on 0,0, 170 wide. */
-function Controller({ pulse }: { pulse?: boolean }) {
-    return (
-        <g>
-            <path d="M-62-22h124c22 0 32 14 34 34l6 38c3 20-10 30-24 22l-30-18c-6-4-12-6-20-6h-56c-8 0-14 2-20 6l-30 18c-14 8-27-2-24-22l6-38c2-20 12-34 34-34z" fill="#d9d4d6" stroke="#a9a2a6" strokeWidth="3" />
-            <path d="M-62-22h124c16 0 25 8 30 20h-184c5-12 14-20 30-20z" fill="#efeaec" />
-            <rect x="-58" y="-34" width="30" height="14" rx="7" fill="#4a4448" />
-            <rect x="28" y="-34" width="30" height="14" rx="7" fill="#4a4448" />
-            <path d="M-62-6h12v12h12v12h-12v12h-12v-12h-12v-12h12z" fill="#3b3539" />
-            <rect x="-17" y="-12" width="34" height="9" rx="4.5" fill="#3b3539" />
-            <rect x="-12" y="6" width="9" height="5" rx="2.5" fill="#6b6468" />
-            <rect x="3" y="6" width="9" height="5" rx="2.5" fill="#6b6468" />
-            <circle cx="-22" cy="26" r="12" fill="#3b3539" />
-            <circle cx="20" cy="26" r="12" fill="#3b3539" />
-            <circle cx="52" cy="2" r="22" fill="#f37321" stroke="#c95512" strokeWidth="3" />
-            <path d="M45-9l18 11-18 11z" fill="#fff" />
-            {pulse && <circle className="wv-pulse" cx="52" cy="2" r="22" fill="none" stroke="#ffb347" strokeWidth="5" />}
-        </g>
-    )
-}
-
-/** The child's puppet holding the controller in its right hand and waving with its left. Head and body stay still;
- *  only the arms turn (shoulder and elbow), so every hairstyle, outfit and skin tone works without new art. */
-export function WavingPuppet({ base, m, a, className = "", label, wave = true, hold = true }: { base: string; m: AvatarManifest | null; a: AvatarSel; className?: string; label?: string; wave?: boolean; hold?: boolean }) {
+/** The child's puppet in "Pose B" from the Outfit Pose Board: controller in its right hand, waving with its left.
+ *  The pose art (tools/prepare_avatar_pose.py) replaces the arms; the child's own head, hair and glasses sit on top,
+ *  and the two raised hands are drawn again above the hair so big hairstyles never cover them. With wave on, only the
+ *  waving hand rocks a little about the forearm; the head and body stay still. */
+export function WavingPuppet({ base, m, a, className = "", label, wave = true }: { base: string; m: AvatarManifest | null; a: AvatarSel; className?: string; label?: string; wave?: boolean }) {
     const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "")
-    const refs = React.useRef<Record<string, SVGGElement | null>>({})
+    const handRef = React.useRef<SVGGElement | null>(null)
     const L = m ? puppetLayers(m, a) : null
-    const rig = m && L ? m.rig?.[L.s.outfit] : undefined
-    const want = L ? ([L.skin, L.cloth, L.head, L.hair, L.glasses].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
-    const masks = rig && L ? ["body", "lu", "lf", "ru", "rf"].map((k) => `${base}avatar/rig-${L.s.outfit}-${k}.png`) : []
-    const { urls, loading } = useReadyLayers([...want, ...masks])
+    const P = m && L ? m.pose?.outfits[L.s.outfit] : undefined
+    const skin = P && L ? P.skin[L.s.skin] || Object.values(P.skin)[0] : null
+    const want = P && L ? ([skin, P.src, L.head, L.hair, L.glasses, P.still, P.ctl, P.wave].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
+    const { loading } = useReadyLayers(want)
     useEffect(() => {
-        if (!rig || loading) return
-        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        if (!P || loading || !wave) return
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
         const t0 = performance.now()
         let raf = 0
-        const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
-        const set = (k: string, deg: number, p: [number, number]) => {
-            const v = `rotate(${deg.toFixed(2)} ${p[0]} ${p[1]})`
-            for (const sfx of ["", "c"]) refs.current[k + sfx]?.setAttribute("transform", v)
-        }
         const frame = (now: number) => {
-            const t = reduce ? 9 : (now - t0) / 1000
-            const up = ease(t / 0.9)
-            const bob = reduce ? 0 : Math.sin(t * 1.4)
-            const lu = hold ? 34 * up + 2 * bob : 3 * bob
-            const lf = hold ? 58 * up + 3 * Math.sin(t * 1.4 + 1) : 4 * up
-            const cyc = (t - 0.9) % 4.6
-            const w = !reduce && wave && t > 0.9 && cyc < 2.8 ? Math.min(1, cyc / 0.3, (2.8 - cyc) / 0.3) : 0 // wave in bursts
-            const ru = -108 * up + 3 * bob
-            const rf = -34 * up + 22 * w * Math.sin(t * Math.PI * 2 * 1.6)
-            set("lu", lu, rig.l.shoulder)
-            set("lf", lf, rig.l.elbow)
-            set("ru", ru, rig.r.shoulder)
-            set("rf", rf, rig.r.elbow)
-            // keep the controller level in the hand
-            const h = rig.l.hand
-            refs.current.ctl?.setAttribute("transform", `translate(${h[0] + 10} ${h[1] - 34}) rotate(${(-(lu + lf)).toFixed(2)}) scale(.82)`)
-            if (!reduce) raf = requestAnimationFrame(frame)
+            const t = (now - t0) / 1000
+            const cyc = t % 4.2
+            const on = cyc < 2.4 ? Math.min(1, cyc / 0.35, (2.4 - cyc) / 0.35) : 0 // wave in bursts
+            const deg = on * 7 * Math.sin(t * Math.PI * 2 * 1.5)
+            handRef.current?.setAttribute("transform", `rotate(${deg.toFixed(2)} ${P.pivot[0]} ${P.pivot[1]})`)
+            raf = requestAnimationFrame(frame)
         }
         raf = requestAnimationFrame(frame)
         return () => cancelAnimationFrame(raf)
-    }, [rig, loading, wave, hold])
+    }, [P, loading, wave])
 
     const vb = "-170 40 940 1050"
-    if (!m || !L || !rig || loading)
-        return <svg className={`wv-puppet ${className}`} viewBox={vb} aria-hidden="true" />
+    if (!m || !L || !P || loading) return <svg className={`wv-puppet ${className}`} viewBox={vb} aria-hidden="true" />
     const [W, H] = m.canvas
+    const [PW, PH] = m.pose!.canvas
+    const ox = -m.pose!.offset
     const img = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={W} height={H} preserveAspectRatio="none" /> : null)
-    const mk = (k: string) => `url(#${uid}${k})`
-    const long = rig.kind === "long"
-    const arm = (side: "l" | "r", top: boolean) => {
-        // top = the copy drawn above the clothes (controller only, for "short" outfits)
-        const u = side + "u", f = side + "f"
-        return (
-            <g ref={(el) => { refs.current[u + (top ? "c" : "")] = el }}>
-                {!top && <g mask={mk(u)}>{img(L.skin)}{long && img(L.cloth)}</g>}
-                <g ref={(el) => { refs.current[f + (top ? "c" : "")] = el }}>
-                    {!top && <g mask={mk(f)}>{img(L.skin)}{long && img(L.cloth)}</g>}
-                    {side === "l" && top && (
-                        <g ref={(el) => { refs.current.ctl = el }}>
-                            <Controller pulse />
-                        </g>
-                    )}
-                </g>
-            </g>
-        )
-    }
+    const pimg = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={PW} height={PH} preserveAspectRatio="none" /> : null)
+    const body = (
+        <>
+            {pimg(skin)}
+            {pimg(P.src)}
+        </>
+    )
+    const mask = (k: string, src: string) => (
+        <mask id={uid + k} maskUnits="userSpaceOnUse" x={0} y={0} width={PW} height={PH}>
+            {pimg(src)}
+        </mask>
+    )
     return (
         <svg className={`wv-puppet ${className}`} viewBox={vb} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} overflow="visible">
             <style>{WV_CSS}</style>
-            <defs>
-                {["body", "lu", "lf", "ru", "rf"].map((k) => (
-                    <mask key={k} id={uid + k} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
-                        <image href={`${base}avatar/rig-${L.s.outfit}-${k}.png`} x={0} y={0} width={W} height={H} preserveAspectRatio="none" />
-                    </mask>
-                ))}
-            </defs>
-            <g mask={mk("body")}>
-                {img(L.skin)}
-                {long && img(L.cloth)}
+            <g transform={`translate(${ox} 0)`}>
+                <defs>
+                    {mask("s", P.still)}
+                    {mask("c", P.ctl)}
+                    {mask("w", P.wave)}
+                </defs>
+                <g mask={`url(#${uid}s)`}>{body}</g>
             </g>
-            {arm("l", false)}
-            {arm("r", false)}
-            {!long && img(L.cloth)}
             {img(L.head)}
             {img(L.hair)}
             {img(L.glasses)}
-            {hold && arm("l", true)}
+            <g transform={`translate(${ox} 0)`}>
+                <g mask={`url(#${uid}c)`}>{body}</g>
+                <g ref={handRef}>
+                    <g mask={`url(#${uid}w)`}>{body}</g>
+                </g>
+                <circle className="wv-pulse" cx={P.play[0]} cy={P.play[1]} r={P.play[2]} fill="none" stroke="#ffb347" strokeWidth="6" />
+            </g>
         </svg>
     )
 }
 
-const WV_CSS = `.wv-pulse{transform-box:fill-box;transform-origin:center;animation:wvPulse 1.6s ease-out infinite}
+const WV_CSS = `.wv-pulse{transform-box:fill-box;transform-origin:center;animation:wvPulse 1.6s ease-out infinite;pointer-events:none}
 @keyframes wvPulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
 @media(prefers-reduced-motion:reduce){.wv-pulse{animation:none;opacity:0}}`
 

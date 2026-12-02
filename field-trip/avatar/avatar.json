@@ -412,252 +412,211 @@
    "src": "avatar/glasses-sun.webp"
   }
  ],
- "rig": {
-  "varsity-s": {
-   "kind": "long",
-   "l": {
-    "shoulder": [
-     150.0,
-     505.0
+ "pose": {
+  "canvas": [
+   920,
+   1100
+  ],
+  "offset": 160,
+  "outfits": {
+   "varsity-s": {
+    "src": "avatar/pose-varsity-s.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-varsity-s-porcelain.webp",
+     "peach": "avatar/pose-skin-varsity-s-peach.webp",
+     "honey": "avatar/pose-skin-varsity-s-honey.webp",
+     "golden": "avatar/pose-skin-varsity-s-golden.webp",
+     "warm": "avatar/pose-skin-varsity-s-warm.webp",
+     "chestnut": "avatar/pose-skin-varsity-s-chestnut.webp",
+     "cocoa": "avatar/pose-skin-varsity-s-cocoa.webp",
+     "deep": "avatar/pose-skin-varsity-s-deep.webp"
+    },
+    "still": "avatar/pose-still-varsity-s.png",
+    "ctl": "avatar/pose-ctl-varsity-s.png",
+    "wave": "avatar/pose-wave-varsity-s.png",
+    "pivot": [
+     702.4,
+     433.0
     ],
-    "elbow": [
-     104.0,
-     605.0
-    ],
-    "hand": [
-     58.0,
-     705.0
+    "play": [
+     238.1,
+     410.1,
+     35.5
     ]
    },
-   "r": {
-    "shoulder": [
-     449.0,
-     505.0
+   "christian-tee": {
+    "src": "avatar/pose-christian-tee.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-christian-tee-porcelain.webp",
+     "peach": "avatar/pose-skin-christian-tee-peach.webp",
+     "honey": "avatar/pose-skin-christian-tee-honey.webp",
+     "golden": "avatar/pose-skin-christian-tee-golden.webp",
+     "warm": "avatar/pose-skin-christian-tee-warm.webp",
+     "chestnut": "avatar/pose-skin-christian-tee-chestnut.webp",
+     "cocoa": "avatar/pose-skin-christian-tee-cocoa.webp",
+     "deep": "avatar/pose-skin-christian-tee-deep.webp"
+    },
+    "still": "avatar/pose-still-christian-tee.png",
+    "ctl": "avatar/pose-ctl-christian-tee.png",
+    "wave": "avatar/pose-wave-christian-tee.png",
+    "pivot": [
+     689.2,
+     433.0
     ],
-    "elbow": [
-     495.0,
-     605.0
-    ],
-    "hand": [
-     541.0,
-     705.0
-    ]
-   }
-  },
-  "christian-tee": {
-   "kind": "short",
-   "l": {
-    "shoulder": [
-     122.0,
-     565.0
-    ],
-    "elbow": [
-     97.0,
-     635.0
-    ],
-    "hand": [
-     72.0,
-     705.0
+    "play": [
+     238.3,
+     406.1,
+     34.0
     ]
    },
-   "r": {
-    "shoulder": [
-     477.0,
-     565.0
+   "john316-tee": {
+    "src": "avatar/pose-john316-tee.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-john316-tee-porcelain.webp",
+     "peach": "avatar/pose-skin-john316-tee-peach.webp",
+     "honey": "avatar/pose-skin-john316-tee-honey.webp",
+     "golden": "avatar/pose-skin-john316-tee-golden.webp",
+     "warm": "avatar/pose-skin-john316-tee-warm.webp",
+     "chestnut": "avatar/pose-skin-john316-tee-chestnut.webp",
+     "cocoa": "avatar/pose-skin-john316-tee-cocoa.webp",
+     "deep": "avatar/pose-skin-john316-tee-deep.webp"
+    },
+    "still": "avatar/pose-still-john316-tee.png",
+    "ctl": "avatar/pose-ctl-john316-tee.png",
+    "wave": "avatar/pose-wave-john316-tee.png",
+    "pivot": [
+     685.8,
+     433.0
     ],
-    "elbow": [
-     502.0,
-     635.0
-    ],
-    "hand": [
-     527.0,
-     705.0
-    ]
-   }
-  },
-  "john316-tee": {
-   "kind": "short",
-   "l": {
-    "shoulder": [
-     118.0,
-     568.0
-    ],
-    "elbow": [
-     92.0,
-     640.0
-    ],
-    "hand": [
-     66.0,
-     712.0
+    "play": [
+     236.4,
+     402.0,
+     35.5
     ]
    },
-   "r": {
-    "shoulder": [
-     481.0,
-     568.0
+   "varsity-b": {
+    "src": "avatar/pose-varsity-b.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-varsity-b-porcelain.webp",
+     "peach": "avatar/pose-skin-varsity-b-peach.webp",
+     "honey": "avatar/pose-skin-varsity-b-honey.webp",
+     "golden": "avatar/pose-skin-varsity-b-golden.webp",
+     "warm": "avatar/pose-skin-varsity-b-warm.webp",
+     "chestnut": "avatar/pose-skin-varsity-b-chestnut.webp",
+     "cocoa": "avatar/pose-skin-varsity-b-cocoa.webp",
+     "deep": "avatar/pose-skin-varsity-b-deep.webp"
+    },
+    "still": "avatar/pose-still-varsity-b.png",
+    "ctl": "avatar/pose-ctl-varsity-b.png",
+    "wave": "avatar/pose-wave-varsity-b.png",
+    "pivot": [
+     682.5,
+     433.1
     ],
-    "elbow": [
-     507.0,
-     640.0
-    ],
-    "hand": [
-     533.0,
-     712.0
-    ]
-   }
-  },
-  "varsity-b": {
-   "kind": "long",
-   "l": {
-    "shoulder": [
-     150.0,
-     508.0
-    ],
-    "elbow": [
-     104.0,
-     609.0
-    ],
-    "hand": [
-     58.0,
-     710.0
+    "play": [
+     231.8,
+     401.0,
+     34.5
     ]
    },
-   "r": {
-    "shoulder": [
-     449.0,
-     508.0
+   "good-vibes": {
+    "src": "avatar/pose-good-vibes.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-good-vibes-porcelain.webp",
+     "peach": "avatar/pose-skin-good-vibes-peach.webp",
+     "honey": "avatar/pose-skin-good-vibes-honey.webp",
+     "golden": "avatar/pose-skin-good-vibes-golden.webp",
+     "warm": "avatar/pose-skin-good-vibes-warm.webp",
+     "chestnut": "avatar/pose-skin-good-vibes-chestnut.webp",
+     "cocoa": "avatar/pose-skin-good-vibes-cocoa.webp",
+     "deep": "avatar/pose-skin-good-vibes-deep.webp"
+    },
+    "still": "avatar/pose-still-good-vibes.png",
+    "ctl": "avatar/pose-ctl-good-vibes.png",
+    "wave": "avatar/pose-wave-good-vibes.png",
+    "pivot": [
+     1192.4,
+     437.4
     ],
-    "elbow": [
-     495.0,
-     609.0
-    ],
-    "hand": [
-     541.0,
-     710.0
-    ]
-   }
-  },
-  "good-vibes": {
-   "kind": "short",
-   "l": {
-    "shoulder": [
-     122.0,
-     562.0
-    ],
-    "elbow": [
-     96.0,
-     634.0
-    ],
-    "hand": [
-     70.0,
-     706.0
+    "play": [
+     260.3,
+     402.4,
+     35.0
     ]
    },
-   "r": {
-    "shoulder": [
-     477.0,
-     562.0
+   "smiley-tee": {
+    "src": "avatar/pose-smiley-tee.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-smiley-tee-porcelain.webp",
+     "peach": "avatar/pose-skin-smiley-tee-peach.webp",
+     "honey": "avatar/pose-skin-smiley-tee-honey.webp",
+     "golden": "avatar/pose-skin-smiley-tee-golden.webp",
+     "warm": "avatar/pose-skin-smiley-tee-warm.webp",
+     "chestnut": "avatar/pose-skin-smiley-tee-chestnut.webp",
+     "cocoa": "avatar/pose-skin-smiley-tee-cocoa.webp",
+     "deep": "avatar/pose-skin-smiley-tee-deep.webp"
+    },
+    "still": "avatar/pose-still-smiley-tee.png",
+    "ctl": "avatar/pose-ctl-smiley-tee.png",
+    "wave": "avatar/pose-wave-smiley-tee.png",
+    "pivot": [
+     676.9,
+     434.5
     ],
-    "elbow": [
-     503.0,
-     634.0
-    ],
-    "hand": [
-     529.0,
-     706.0
-    ]
-   }
-  },
-  "smiley-tee": {
-   "kind": "short",
-   "l": {
-    "shoulder": [
-     112.0,
-     598.0
-    ],
-    "elbow": [
-     91.0,
-     657.0
-    ],
-    "hand": [
-     70.0,
-     716.0
+    "play": [
+     206.9,
+     392.9,
+     35.0
     ]
    },
-   "r": {
-    "shoulder": [
-     487.0,
-     598.0
+   "flannel": {
+    "src": "avatar/pose-flannel.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-flannel-porcelain.webp",
+     "peach": "avatar/pose-skin-flannel-peach.webp",
+     "honey": "avatar/pose-skin-flannel-honey.webp",
+     "golden": "avatar/pose-skin-flannel-golden.webp",
+     "warm": "avatar/pose-skin-flannel-warm.webp",
+     "chestnut": "avatar/pose-skin-flannel-chestnut.webp",
+     "cocoa": "avatar/pose-skin-flannel-cocoa.webp",
+     "deep": "avatar/pose-skin-flannel-deep.webp"
+    },
+    "still": "avatar/pose-still-flannel.png",
+    "ctl": "avatar/pose-ctl-flannel.png",
+    "wave": "avatar/pose-wave-flannel.png",
+    "pivot": [
+     676.2,
+     435.4
     ],
-    "elbow": [
-     508.0,
-     657.0
-    ],
-    "hand": [
-     529.0,
-     716.0
-    ]
-   }
-  },
-  "flannel": {
-   "kind": "long",
-   "l": {
-    "shoulder": [
-     150.0,
-     512.0
-    ],
-    "elbow": [
-     105.0,
-     612.0
-    ],
-    "hand": [
-     60.0,
-     712.0
+    "play": [
+     198.8,
+     400.9,
+     33.5
     ]
    },
-   "r": {
-    "shoulder": [
-     449.0,
-     512.0
+   "utility-skirt": {
+    "src": "avatar/pose-utility-skirt.webp",
+    "skin": {
+     "porcelain": "avatar/pose-skin-utility-skirt-porcelain.webp",
+     "peach": "avatar/pose-skin-utility-skirt-peach.webp",
+     "honey": "avatar/pose-skin-utility-skirt-honey.webp",
+     "golden": "avatar/pose-skin-utility-skirt-golden.webp",
+     "warm": "avatar/pose-skin-utility-skirt-warm.webp",
+     "chestnut": "avatar/pose-skin-utility-skirt-chestnut.webp",
+     "cocoa": "avatar/pose-skin-utility-skirt-cocoa.webp",
+     "deep": "avatar/pose-skin-utility-skirt-deep.webp"
+    },
+    "still": "avatar/pose-still-utility-skirt.png",
+    "ctl": "avatar/pose-ctl-utility-skirt.png",
+    "wave": "avatar/pose-wave-utility-skirt.png",
+    "pivot": [
+     676.9,
+     435.4
     ],
-    "elbow": [
-     494.0,
-     612.0
-    ],
-    "hand": [
-     539.0,
-     712.0
-    ]
-   }
-  },
-  "utility-skirt": {
-   "kind": "short",
-   "l": {
-    "shoulder": [
-     150.0,
-     515.0
-    ],
-    "elbow": [
-     106.0,
-     611.5
-    ],
-    "hand": [
-     62.0,
-     708.0
-    ]
-   },
-   "r": {
-    "shoulder": [
-     449.0,
-     515.0
-    ],
-    "elbow": [
-     493.0,
-     611.5
-    ],
-    "hand": [
-     537.0,
-     708.0
+    "play": [
+     212.3,
+     390.4,
+     34.0
     ]
    }
   }

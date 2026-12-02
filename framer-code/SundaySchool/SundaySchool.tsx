@@ -12,7 +12,7 @@ import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
-import FamilyGate, { ProfileChip, usePlayer, signOut, Roll, CLOUD_CSS } from "./Family.tsx"
+import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, Roll, CLOUD_CSS } from "./Family.tsx"
 import { WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
@@ -356,10 +356,10 @@ const CSS = `
 .ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg.ss-blur{filter:blur(14px) saturate(1.05);transform:scale(1.06)}
-.ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow:hidden}
-.ss-login-logo{width:min(380px,78vw);--logoW:100%;filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
+.ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow-x:hidden;overflow-y:auto}
+.ss-login-logo{flex:none;width:min(380px,78vw,46vh);--logoW:100%;filter:drop-shadow(0 10px 22px rgba(10,30,70,.35));animation:ssSunIn .8s cubic-bezier(.2,1.4,.4,1) both}
 /* the cotton cloud is drawn larger than the form (::before) so the words sit inside its puffy middle */
-.ss-login-card{position:relative;isolation:isolate;box-sizing:border-box;width:min(330px,70vw);margin:clamp(96px,15vh,128px) 0 clamp(48px,8vh,66px);display:flex;flex-direction:column;gap:18px;animation:ssCloudIn .6s .15s cubic-bezier(.3,1.3,.5,1) both}
+.ss-login-card{position:relative;isolation:isolate;box-sizing:border-box;flex:none;width:min(330px,70vw);margin:clamp(70px,15vh,128px) 0 clamp(34px,8vh,66px);display:flex;flex-direction:column;gap:18px;animation:ssCloudIn .6s .15s cubic-bezier(.3,1.3,.5,1) both}
 .ss-login-card::before{content:"";position:absolute;inset:-38% -26% -30%;z-index:-1;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
 @keyframes ssCloudIn{from{opacity:0;transform:scale(.88) translateY(10px)}}
 .ss-login-card label{color:#1E1B16;font:700 14px Poppins,Nunito,sans-serif;letter-spacing:.04em;text-transform:uppercase}
@@ -371,6 +371,7 @@ const CSS = `
 .ss-login-go{align-self:center;min-width:min(220px,100%)}
 .ss-login-msg{margin:0;padding:10px 14px;border-radius:14px;background:rgba(46,125,50,.1);color:#1E5E24;font-size:14.5px;font-weight:600;display:flex;gap:10px;align-items:center}
 .ss-login-again{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#1a4d82;text-decoration:underline;cursor:pointer}
+@media (max-height:600px){.ss-login-card{gap:12px;margin:clamp(56px,13vh,96px) 0 clamp(26px,6vh,48px)}.ss-login-card label{font-size:12px}}
 .ss-login-err{margin:0;color:#B3261E;font-size:14px;font-weight:500;text-align:center}
 @media (max-width:600px){
  .ss-login{padding:16px}
@@ -1519,7 +1520,7 @@ function SundayLogin() {
                     </div>
                 </div>
                 <button type="button" className="ss-tile ss-yellow ss-login-go" onClick={send} disabled={sending}>
-                    <Roll>{sending ? "Sending..." : "I need Sunday!"}</Roll>
+                    <Roll>{sending ? "Sending..." : "Let’s Go!"}</Roll>
                 </button>
                 {sent && (
                     <p className="ss-login-msg" role="status">
@@ -1592,7 +1593,6 @@ function SundaySchoolPage() {
                         base={FIELD_TRIP_BASE}
                         stickers={BOARD_STICKERS}
                         onClose={() => setMeOpen(false)}
-                        onSignOut={() => (setMeOpen(false), signOut())}
                         hopSrc={HOP_PIN}
                         onHop={() => {
                             setMeOpen(false)
@@ -1615,7 +1615,7 @@ function SundaySchoolPage() {
                         notebookSrc={`${WEEK}/art/notebook-cover.webp`}
                         skyImg={SKY_IMG}
                         logo={<Logo />}
-                        tennyAvatar={who.kind === "child" ? <MyWave base={FIELD_TRIP_BASE} a={who.child.avatar} name={who.child.nickname} /> : undefined}
+                        tennyAvatar={playerAvatar(who) ? <MyWave base={FIELD_TRIP_BASE} a={playerAvatar(who)} name={playerName(who)} /> : undefined}
                         onHop={() => {
                             voice.unlock()
                             if (fieldTripOn()) {

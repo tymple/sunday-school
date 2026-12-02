@@ -93,7 +93,20 @@ export const api = {
 }
 
 // ---------------------------------------------------------------- the active player (shared with the games)
-type Player = { kind: "child"; child: Child } | { kind: "adult" } | { kind: "guest" } | { kind: "none" }
+type Player = { kind: "child"; child: Child } | { kind: "adult"; avatar: AvatarSel | null } | { kind: "guest" } | { kind: "none" }
+/** The player's own puppet (a child's, or a grown-up's saved on their sign-in account), or null. */
+export const playerAvatar = (p: Player): AvatarSel | null => (p.kind === "child" ? p.child.avatar : p.kind === "adult" ? p.avatar : null)
+export const playerName = (p: Player) => (p.kind === "child" ? p.child.nickname : p.kind === "adult" ? "Grown-up" : "")
+// a grown-up's puppet lives in their tymple sign-in's user data (no table needed)
+async function adultAvatar(): Promise<AvatarSel | null> {
+    try {
+        const { data } = await sb().auth.getUser()
+        const a = data?.user?.user_metadata?.sunday_avatar
+        return a ? sanitize(a, null) : null
+    } catch {
+        return null
+    }
+}
 let player: Player = { kind: "none" }
 const subs = new Set<() => void>()
 function setPlayer(p: Player) {
@@ -222,6 +235,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     const [userId, setUserId] = useState("")
     const [consentRow, setConsentRow] = useState<Consent>(null)
     const [offer, setOffer] = useState<Child | null>(null)
+    const [me, setMe] = useState<AvatarSel | null>(null) // the grown-up's own puppet
+    const [editingMe, setEditingMe] = useState(false)
 
     const refresh = async () => {
         setErr("")
@@ -234,6 +249,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         const { data } = await sb().auth.getUser()
         setUserId(data?.user?.id || "")
         const uid = data?.user?.id || ""
+        const mine = data?.user?.user_metadata?.sunday_avatar
+        setMe(mine ? sanitize(mine, null) : null)
         let adult = false
         try {
             adult = !!uid && localStorage.getItem(ADULT_KEY) === uid
@@ -286,12 +303,19 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
             return false
         }
     }
-    const playAdult = (uid = userId) => {
+    const playAdult = async (uid = userId) => {
         try {
             if (uid) localStorage.setItem(ADULT_KEY, uid)
             localStorage.removeItem(ACTIVE_KEY)
         } catch {}
-        setPlayer({ kind: "adult" })
+        const a = await adultAvatar()
+        setMe(a)
+        if (!a) {
+            // everyone makes their puppet before the landing page
+            setEditingMe(true)
+            return setStage("avatar")
+        }
+        setPlayer({ kind: "adult", avatar: a })
         setStage("play")
     }
     const pickChild = (c: Child) => {
@@ -338,7 +362,14 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         setBusy(true)
         setErr("")
         try {
-            if (editing) {
+            if (editingMe) {
+                const { error } = await sb().auth.updateUser({ data: { sunday_avatar: a } })
+                if (error) throw error
+                setMe(a)
+                setEditingMe(false)
+                setPlayer({ kind: "adult", avatar: a })
+                setStage("play")
+            } else if (editing) {
                 await api.updateChild(editing.id, { avatar: a })
                 const upd = { ...editing, avatar: a }
                 setChildren((l) => l.map((x) => (x.id === editing.id ? upd : x)))
@@ -364,6 +395,9 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
             if (c) {
                 setEditing(c)
                 setStage("avatar")
+            } else if (player.kind === "adult") {
+                setEditingMe(true)
+                setStage("avatar")
             }
         }
         window.addEventListener("ss-edit-avatar", f)
@@ -382,11 +416,17 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         return (
             <AvatarBuilder
                 base={base}
-                initial={editing ? editing.avatar : NEW_AVATAR}
-                name={editing?.nickname || draft?.nickname}
+                initial={editingMe ? me || NEW_AVATAR : editing ? editing.avatar : NEW_AVATAR}
+                name={editingMe ? undefined : editing?.nickname || draft?.nickname}
                 saving={busy}
                 onSave={saveAvatar}
-                onCancel={() => (editing ? (setEditing(null), setStage(player.kind === "child" ? "play" : "parent")) : setStage("add"))}
+                onCancel={
+                    editingMe
+                        ? player.kind === "adult" // editing from My Profile: back to the page; first time: back to the choice
+                            ? () => (setEditingMe(false), setStage("play"))
+                            : () => (setEditingMe(false), setStage(children.length ? "who" : "start"))
+                        : () => (editing ? (setEditing(null), setStage(player.kind === "child" ? "play" : "parent")) : setStage("add"))
+                }
             />
         )
 
@@ -394,7 +434,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     return (
         <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
             <style>{CSS}</style>
-            <div className="fm-card">
+            <div className={`fm-card ${stage === "who" ? "fm-wide" : ""}`}>
                 {stage === "unavailable" && (
                     <>
                         <h2>Profiles are coming soon</h2>
@@ -510,9 +550,15 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                                 </button>
                             ))}
                             <button type="button" className="fm-kid" onClick={() => playAdult()}>
-                                <span className="fm-portrait fm-plus fm-me" aria-hidden="true">
-                                    ☺
-                                </span>
+                                {me ? (
+                                    <span className="fm-portrait">
+                                        <Puppet base={base} m={m} a={me} view="head" />
+                                    </span>
+                                ) : (
+                                    <span className="fm-portrait fm-plus fm-me" aria-hidden="true">
+                                        ☺
+                                    </span>
+                                )}
                                 <b>Grown-up</b>
                             </button>
                             {/* "+": a grown-up check, then the Parent area (add a child; rename, delete, consent live there too) */}
@@ -652,12 +698,13 @@ export function ProfileChip({ base, onOpenProfile, onSwitch }: { base: string; o
     const p = usePlayer()
     const [open, setOpen] = useState(false)
     if (p.kind !== "child" && p.kind !== "adult") return null
-    const name = p.kind === "child" ? p.child.nickname : "Grown-up"
+    const name = playerName(p)
+    const a = playerAvatar(p)
     return (
         <div className="fm-chip-wrap">
             <style>{CSS}</style>
             <button type="button" className="fm-chip fm-chip-pic" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${name}'s profile`} title={name}>
-                <span className="fm-portrait">{p.kind === "child" ? <Puppet base={base} m={m} a={p.child.avatar} view="head" /> : <span className="fm-me-ico">☺</span>}</span>
+                <span className="fm-portrait">{a ? <Puppet base={base} m={m} a={a} view="head" /> : <span className="fm-me-ico">☺</span>}</span>
             </button>
             {open && (
                 <div className="fm-menu">
@@ -665,7 +712,7 @@ export function ProfileChip({ base, onOpenProfile, onSwitch }: { base: string; o
                         My Profile
                     </button>
                     <button type="button" onClick={() => (setOpen(false), onSwitch())}>
-                        {p.kind === "adult" ? "Add a child" : "Switch player"}
+                        Switch player
                     </button>
                     <button type="button" onClick={() => (setOpen(false), signOut())}>
                         Sign out
@@ -734,8 +781,10 @@ const CSS = `${CLOUD_CSS}
 .fm-small{justify-content:space-between}
 .fm-notice{max-height:240px;overflow:auto;background:#fff;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .fm-notice p{font-size:15px!important;font-weight:600!important}
-.fm-kids{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.fm-kids > .fm-kid{width:118px}
+.fm-kids{display:flex;flex-wrap:nowrap;justify-content:center;gap:clamp(6px,1.6vw,12px);max-width:100%;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.fm-kids > .fm-kid{flex:0 1 118px;min-width:84px}
+.fm-kids .fm-portrait{width:100%;max-width:96px}
+.fm-card.fm-wide{width:min(620px,calc(100% - 40px))}
 .fm-center{text-align:center}
 .fm-add{background:rgba(255,255,255,.6)}
 .fm-plus{display:grid!important;place-items:center;aspect-ratio:1;background:#fff!important;border:3px dashed #9fc4e4;font:300 54px/1 Poppins,Nunito,sans-serif;color:#1a4d82}

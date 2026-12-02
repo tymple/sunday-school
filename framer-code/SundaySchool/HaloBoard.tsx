@@ -80,7 +80,7 @@ function HaloRing({ score }: { score: number }) {
 }
 
 // onHop + hopSrc: an empty board offers the landing page's white "Hop with Tenny!" button, which goes to Chicago
-export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc, onSignOut }: { base: string; stickers: StickerDef[]; onClose: () => void; onHop?: () => void; hopSrc?: string; onSignOut?: () => void }) {
+export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { base: string; stickers: StickerDef[]; onClose: () => void; onHop?: () => void; hopSrc?: string }) {
     const [prog, setProg] = useState<Prog>(() => loadProgress() as Prog)
     const who = usePlayer()
     const avatarBase = base // field-trip/ holds the avatar art too
@@ -165,18 +165,22 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc, onSi
                 )}
                 {who.kind === "adult" && (
                     <div className="hb-me">
-                        <span className="hb-me-pic hb-me-adult" aria-hidden="true">
-                            ☺
-                        </span>
+                        {who.avatar ? (
+                            <span className="hb-me-pic">
+                                <Puppet base={avatarBase} m={m} a={who.avatar} view="head" />
+                            </span>
+                        ) : (
+                            <span className="hb-me-pic hb-me-adult" aria-hidden="true">
+                                ☺
+                            </span>
+                        )}
                         <div className="hb-me-txt">
                             <b>Grown-up</b>
+                            <button type="button" className="hb-me-edit" onClick={() => window.dispatchEvent(new Event("ss-edit-avatar"))}>
+                                Edit Avatar
+                            </button>
                         </div>
                     </div>
-                )}
-                {onSignOut && (
-                    <button type="button" className="hb-signout" onClick={onSignOut}>
-                        Sign out
-                    </button>
                 )}
                 <HaloRing score={prog.halo} />
                 <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
@@ -267,5 +271,4 @@ const CSS = `
 .hb-me-txt b{font:900 22px/1.1 Nunito,sans-serif;color:#242222}
 .hb-me-edit{margin-top:4px;border:3px solid #fff;border-radius:999px;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 14px Nunito,sans-serif;padding:8px 14px;min-height:36px;cursor:pointer}
 .hb-me-adult{display:grid!important;place-items:center;aspect-ratio:1;font-size:46px;color:#242222}
-.hb-signout{margin-top:-10px;border:2px solid #242222;border-radius:999px;background:#fff;color:#242222;font:800 14px Nunito,sans-serif;padding:7px 16px;cursor:pointer;box-shadow:0 3px 8px rgba(0,30,70,.2)}
 `

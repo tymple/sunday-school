@@ -145,11 +145,16 @@ const rpcs: Record<string, (a: any) => any> = {
 }
 
 const listeners = new Set<(e: string, s: any) => void>()
-const session = () => (signedIn ? { user: { id: uid, email: `${uid}@example.test` } } : null)
+const meta = () => JSON.parse(localStorage.getItem(`fake-meta:${uid}`) || "{}")
+const session = () => (signedIn ? { user: { id: uid, email: `${uid}@example.test`, user_metadata: meta() } } : null)
 ;(window as any).supabase = {
   auth: {
     getSession: async () => ({ data: { session: session() } }),
     getUser: async () => ({ data: { user: session()?.user || null } }),
+    updateUser: async ({ data }: any) => {
+      localStorage.setItem(`fake-meta:${uid}`, JSON.stringify({ ...meta(), ...data }))
+      return { data: { user: session()?.user }, error: null }
+    },
     onAuthStateChange: (f: any) => (listeners.add(f), { data: { subscription: { unsubscribe: () => listeners.delete(f) } } }),
     signInWithOtp: async () => {
       // the preview has no email: pretend the parent clicked the magic link straight away
