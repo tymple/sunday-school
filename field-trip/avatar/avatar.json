@@ -1,156 +1,363 @@
 {
  "canvas": [
-  880,
-  1140
+  600,
+  1100
  ],
  "eyes": [
   [
-   340,
-   268
+   232.39999389648438,
+   276.79998779296875
   ],
   [
-   452,
-   230
+   336.8999938964844,
+   269.5
   ]
  ],
- "head": {
-  "cx": 404,
-  "cy": 300,
-  "rx": 180,
-  "ry": 176
- },
+ "source": "Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)",
  "skin": [
   {
    "id": "porcelain",
    "label": "Porcelain",
-   "src": "avatar/skin-porcelain.webp",
+   "src": "avatar/head-porcelain.webp",
    "swatch": "#f3d3b3"
   },
   {
    "id": "peach",
    "label": "Peach",
-   "src": "avatar/skin-peach.webp",
+   "src": "avatar/head-peach.webp",
    "swatch": "#e6b58a"
   },
   {
    "id": "honey",
    "label": "Honey",
-   "src": "avatar/skin-honey.webp",
+   "src": "avatar/head-honey.webp",
    "swatch": "#d5a16d"
   },
   {
    "id": "golden",
    "label": "Golden brown",
-   "src": "avatar/skin-golden.webp",
+   "src": "avatar/head-golden.webp",
    "swatch": "#c48a5e"
   },
   {
    "id": "warm",
    "label": "Warm brown",
-   "src": "avatar/skin-warm.webp",
+   "src": "avatar/head-warm.webp",
    "swatch": "#ba805c"
   },
   {
    "id": "chestnut",
    "label": "Chestnut",
-   "src": "avatar/skin-chestnut.webp",
+   "src": "avatar/head-chestnut.webp",
    "swatch": "#96603e"
   },
   {
    "id": "cocoa",
    "label": "Cocoa",
-   "src": "avatar/skin-cocoa.webp",
+   "src": "avatar/head-cocoa.webp",
    "swatch": "#704630"
   },
   {
    "id": "deep",
    "label": "Deep cocoa",
-   "src": "avatar/skin-deep.webp",
+   "src": "avatar/head-deep.webp",
    "swatch": "#4e3225"
   }
  ],
  "outfits": [
   {
-   "id": "junebug",
-   "label": "Junebug overalls",
-   "src": "avatar/outfit-junebug.webp",
-   "temp": false
+   "id": "varsity-s",
+   "label": "Varsity jacket",
+   "src": "avatar/outfit-varsity-s.webp",
+   "skin": {
+    "porcelain": "avatar/skin-varsity-s-porcelain.webp",
+    "peach": "avatar/skin-varsity-s-peach.webp",
+    "honey": "avatar/skin-varsity-s-honey.webp",
+    "golden": "avatar/skin-varsity-s-golden.webp",
+    "warm": "avatar/skin-varsity-s-warm.webp",
+    "chestnut": "avatar/skin-varsity-s-chestnut.webp",
+    "cocoa": "avatar/skin-varsity-s-cocoa.webp",
+    "deep": "avatar/skin-varsity-s-deep.webp"
+   }
   },
   {
-   "id": "green-gold",
-   "label": "Green & gold",
-   "src": "avatar/outfit-green-gold.webp",
-   "temp": true
+   "id": "christian-tee",
+   "label": "Christian tee",
+   "src": "avatar/outfit-christian-tee.webp",
+   "skin": {
+    "porcelain": "avatar/skin-christian-tee-porcelain.webp",
+    "peach": "avatar/skin-christian-tee-peach.webp",
+    "honey": "avatar/skin-christian-tee-honey.webp",
+    "golden": "avatar/skin-christian-tee-golden.webp",
+    "warm": "avatar/skin-christian-tee-warm.webp",
+    "chestnut": "avatar/skin-christian-tee-chestnut.webp",
+    "cocoa": "avatar/skin-christian-tee-cocoa.webp",
+    "deep": "avatar/skin-christian-tee-deep.webp"
+   }
   },
   {
-   "id": "denim-red",
-   "label": "Denim & red",
-   "src": "avatar/outfit-denim-red.webp",
-   "temp": true
+   "id": "john316-tee",
+   "label": "John 3:16 tee",
+   "src": "avatar/outfit-john316-tee.webp",
+   "skin": {
+    "porcelain": "avatar/skin-john316-tee-porcelain.webp",
+    "peach": "avatar/skin-john316-tee-peach.webp",
+    "honey": "avatar/skin-john316-tee-honey.webp",
+    "golden": "avatar/skin-john316-tee-golden.webp",
+    "warm": "avatar/skin-john316-tee-warm.webp",
+    "chestnut": "avatar/skin-john316-tee-chestnut.webp",
+    "cocoa": "avatar/skin-john316-tee-cocoa.webp",
+    "deep": "avatar/skin-john316-tee-deep.webp"
+   }
   },
   {
-   "id": "lavender",
-   "label": "Lavender & yellow",
-   "src": "avatar/outfit-lavender.webp",
-   "temp": true
+   "id": "varsity-b",
+   "label": "Varsity track suit",
+   "src": "avatar/outfit-varsity-b.webp",
+   "skin": {
+    "porcelain": "avatar/skin-varsity-b-porcelain.webp",
+    "peach": "avatar/skin-varsity-b-peach.webp",
+    "honey": "avatar/skin-varsity-b-honey.webp",
+    "golden": "avatar/skin-varsity-b-golden.webp",
+    "warm": "avatar/skin-varsity-b-warm.webp",
+    "chestnut": "avatar/skin-varsity-b-chestnut.webp",
+    "cocoa": "avatar/skin-varsity-b-cocoa.webp",
+    "deep": "avatar/skin-varsity-b-deep.webp"
+   }
   },
   {
-   "id": "sunday-navy",
-   "label": "Sunday navy",
-   "src": "avatar/outfit-sunday-navy.webp",
-   "temp": true
+   "id": "good-vibes",
+   "label": "Good vibes",
+   "src": "avatar/outfit-good-vibes.webp",
+   "skin": {
+    "porcelain": "avatar/skin-good-vibes-porcelain.webp",
+    "peach": "avatar/skin-good-vibes-peach.webp",
+    "honey": "avatar/skin-good-vibes-honey.webp",
+    "golden": "avatar/skin-good-vibes-golden.webp",
+    "warm": "avatar/skin-good-vibes-warm.webp",
+    "chestnut": "avatar/skin-good-vibes-chestnut.webp",
+    "cocoa": "avatar/skin-good-vibes-cocoa.webp",
+    "deep": "avatar/skin-good-vibes-deep.webp"
+   }
   },
   {
-   "id": "mustard",
-   "label": "Mustard & teal",
-   "src": "avatar/outfit-mustard.webp",
-   "temp": true
+   "id": "smiley-tee",
+   "label": "Smiley tee",
+   "src": "avatar/outfit-smiley-tee.webp",
+   "skin": {
+    "porcelain": "avatar/skin-smiley-tee-porcelain.webp",
+    "peach": "avatar/skin-smiley-tee-peach.webp",
+    "honey": "avatar/skin-smiley-tee-honey.webp",
+    "golden": "avatar/skin-smiley-tee-golden.webp",
+    "warm": "avatar/skin-smiley-tee-warm.webp",
+    "chestnut": "avatar/skin-smiley-tee-chestnut.webp",
+    "cocoa": "avatar/skin-smiley-tee-cocoa.webp",
+    "deep": "avatar/skin-smiley-tee-deep.webp"
+   }
+  },
+  {
+   "id": "flannel",
+   "label": "Flannel hoodie",
+   "src": "avatar/outfit-flannel.webp",
+   "skin": {
+    "porcelain": "avatar/skin-flannel-porcelain.webp",
+    "peach": "avatar/skin-flannel-peach.webp",
+    "honey": "avatar/skin-flannel-honey.webp",
+    "golden": "avatar/skin-flannel-golden.webp",
+    "warm": "avatar/skin-flannel-warm.webp",
+    "chestnut": "avatar/skin-flannel-chestnut.webp",
+    "cocoa": "avatar/skin-flannel-cocoa.webp",
+    "deep": "avatar/skin-flannel-deep.webp"
+   }
+  },
+  {
+   "id": "utility-skirt",
+   "label": "Utility vest & skirt",
+   "src": "avatar/outfit-utility-skirt.webp",
+   "skin": {
+    "porcelain": "avatar/skin-utility-skirt-porcelain.webp",
+    "peach": "avatar/skin-utility-skirt-peach.webp",
+    "honey": "avatar/skin-utility-skirt-honey.webp",
+    "golden": "avatar/skin-utility-skirt-golden.webp",
+    "warm": "avatar/skin-utility-skirt-warm.webp",
+    "chestnut": "avatar/skin-utility-skirt-chestnut.webp",
+    "cocoa": "avatar/skin-utility-skirt-cocoa.webp",
+    "deep": "avatar/skin-utility-skirt-deep.webp"
+   }
   }
  ],
  "hair": [
   {
-   "id": "short",
-   "label": "Short hair",
-   "src": "avatar/hair-short.webp",
+   "id": "short-afro",
+   "label": "Short Afro",
+   "src": "avatar/hair-short-afro-black.webp",
    "colors": {
-    "black": "avatar/hair-short.webp",
-    "brown": "avatar/hair-short-brown.webp",
-    "red": "avatar/hair-short-red.webp",
-    "blonde": "avatar/hair-short-blonde.webp"
-   },
-   "temp": false
+    "black": "avatar/hair-short-afro-black.webp",
+    "brown": "avatar/hair-short-afro-brown.webp",
+    "red": "avatar/hair-short-afro-red.webp",
+    "blonde": "avatar/hair-short-afro-blonde.webp"
+   }
   },
   {
-   "id": "afro",
-   "label": "Short afro",
-   "src": "avatar/hair-afro.webp",
+   "id": "low-fade",
+   "label": "Low Fade",
+   "src": "avatar/hair-low-fade-black.webp",
    "colors": {
-    "black": "avatar/hair-afro.webp",
-    "brown": "avatar/hair-afro-brown.webp",
-    "red": "avatar/hair-afro-red.webp",
-    "blonde": "avatar/hair-afro-blonde.webp"
-   },
-   "temp": true
+    "black": "avatar/hair-low-fade-black.webp",
+    "brown": "avatar/hair-low-fade-brown.webp",
+    "red": "avatar/hair-low-fade-red.webp",
+    "blonde": "avatar/hair-low-fade-blonde.webp"
+   }
   },
   {
-   "id": "puffs",
-   "label": "Afro puffs",
-   "src": "avatar/hair-puffs.webp",
+   "id": "coils",
+   "label": "Coils",
+   "src": "avatar/hair-coils-black.webp",
    "colors": {
-    "black": "avatar/hair-puffs.webp",
-    "brown": "avatar/hair-puffs-brown.webp",
-    "red": "avatar/hair-puffs-red.webp",
-    "blonde": "avatar/hair-puffs-blonde.webp"
-   },
-   "temp": true
+    "black": "avatar/hair-coils-black.webp",
+    "brown": "avatar/hair-coils-brown.webp",
+    "red": "avatar/hair-coils-red.webp",
+    "blonde": "avatar/hair-coils-blonde.webp"
+   }
+  },
+  {
+   "id": "twist-top",
+   "label": "Twist Top",
+   "src": "avatar/hair-twist-top-black.webp",
+   "colors": {
+    "black": "avatar/hair-twist-top-black.webp",
+    "brown": "avatar/hair-twist-top-brown.webp",
+    "red": "avatar/hair-twist-top-red.webp",
+    "blonde": "avatar/hair-twist-top-blonde.webp"
+   }
+  },
+  {
+   "id": "cornrows",
+   "label": "Cornrows",
+   "src": "avatar/hair-cornrows-black.webp",
+   "colors": {
+    "black": "avatar/hair-cornrows-black.webp",
+    "brown": "avatar/hair-cornrows-brown.webp",
+    "red": "avatar/hair-cornrows-red.webp",
+    "blonde": "avatar/hair-cornrows-blonde.webp"
+   }
+  },
+  {
+   "id": "short-locs",
+   "label": "Short Locs",
+   "src": "avatar/hair-short-locs-black.webp",
+   "colors": {
+    "black": "avatar/hair-short-locs-black.webp",
+    "brown": "avatar/hair-short-locs-brown.webp",
+    "red": "avatar/hair-short-locs-red.webp",
+    "blonde": "avatar/hair-short-locs-blonde.webp"
+   }
+  },
+  {
+   "id": "waves",
+   "label": "Waves",
+   "src": "avatar/hair-waves-black.webp",
+   "colors": {
+    "black": "avatar/hair-waves-black.webp",
+    "brown": "avatar/hair-waves-brown.webp",
+    "red": "avatar/hair-waves-red.webp",
+    "blonde": "avatar/hair-waves-blonde.webp"
+   }
+  },
+  {
+   "id": "afro-puffs",
+   "label": "Afro Puffs",
+   "src": "avatar/hair-afro-puffs-black.webp",
+   "colors": {
+    "black": "avatar/hair-afro-puffs-black.webp",
+    "brown": "avatar/hair-afro-puffs-brown.webp",
+    "red": "avatar/hair-afro-puffs-red.webp",
+    "blonde": "avatar/hair-afro-puffs-blonde.webp"
+   }
+  },
+  {
+   "id": "box-braids",
+   "label": "Box Braids",
+   "src": "avatar/hair-box-braids-black.webp",
+   "colors": {
+    "black": "avatar/hair-box-braids-black.webp",
+    "brown": "avatar/hair-box-braids-brown.webp",
+    "red": "avatar/hair-box-braids-red.webp",
+    "blonde": "avatar/hair-box-braids-blonde.webp"
+   }
+  },
+  {
+   "id": "long-twist",
+   "label": "Long Twist",
+   "src": "avatar/hair-long-twist-black.webp",
+   "colors": {
+    "black": "avatar/hair-long-twist-black.webp",
+    "brown": "avatar/hair-long-twist-brown.webp",
+    "red": "avatar/hair-long-twist-red.webp",
+    "blonde": "avatar/hair-long-twist-blonde.webp"
+   }
+  },
+  {
+   "id": "curly-bob",
+   "label": "Curly Bob",
+   "src": "avatar/hair-curly-bob-black.webp",
+   "colors": {
+    "black": "avatar/hair-curly-bob-black.webp",
+    "brown": "avatar/hair-curly-bob-brown.webp",
+    "red": "avatar/hair-curly-bob-red.webp",
+    "blonde": "avatar/hair-curly-bob-blonde.webp"
+   }
+  },
+  {
+   "id": "ponytail",
+   "label": "Ponytail",
+   "src": "avatar/hair-ponytail-black.webp",
+   "colors": {
+    "black": "avatar/hair-ponytail-black.webp",
+    "brown": "avatar/hair-ponytail-brown.webp",
+    "red": "avatar/hair-ponytail-red.webp",
+    "blonde": "avatar/hair-ponytail-blonde.webp"
+   }
+  },
+  {
+   "id": "double-buns",
+   "label": "Double Buns",
+   "src": "avatar/hair-double-buns-black.webp",
+   "colors": {
+    "black": "avatar/hair-double-buns-black.webp",
+    "brown": "avatar/hair-double-buns-brown.webp",
+    "red": "avatar/hair-double-buns-red.webp",
+    "blonde": "avatar/hair-double-buns-blonde.webp"
+   }
+  },
+  {
+   "id": "straight-bob",
+   "label": "Straight Bob",
+   "src": "avatar/hair-straight-bob-black.webp",
+   "colors": {
+    "black": "avatar/hair-straight-bob-black.webp",
+    "brown": "avatar/hair-straight-bob-brown.webp",
+    "red": "avatar/hair-straight-bob-red.webp",
+    "blonde": "avatar/hair-straight-bob-blonde.webp"
+   }
+  },
+  {
+   "id": "side-part",
+   "label": "Side Part",
+   "src": "avatar/hair-side-part-black.webp",
+   "colors": {
+    "black": "avatar/hair-side-part-black.webp",
+    "brown": "avatar/hair-side-part-brown.webp",
+    "red": "avatar/hair-side-part-red.webp",
+    "blonde": "avatar/hair-side-part-blonde.webp"
+   }
   },
   {
    "id": "none",
-   "label": "No hair",
+   "label": "No Hair",
    "src": null
   }
  ],
- "note": "Built from the Baby Junebug front view by tools/prepare_avatar.py. Temporary derivatives.",
  "hairColors": [
   {
    "id": "black",
@@ -171,6 +378,38 @@
    "id": "blonde",
    "label": "Blonde",
    "swatch": "#dfb969"
+  }
+ ],
+ "glasses": [
+  {
+   "id": "none",
+   "label": "No glasses",
+   "src": null
+  },
+  {
+   "id": "round",
+   "label": "Round",
+   "src": "avatar/glasses-round.webp"
+  },
+  {
+   "id": "rectangle",
+   "label": "Rectangle",
+   "src": "avatar/glasses-rectangle.webp"
+  },
+  {
+   "id": "blue",
+   "label": "Blue frames",
+   "src": "avatar/glasses-blue.webp"
+  },
+  {
+   "id": "pink",
+   "label": "Pink frames",
+   "src": "avatar/glasses-pink.webp"
+  },
+  {
+   "id": "sun",
+   "label": "Sunglasses",
+   "src": "avatar/glasses-sun.webp"
   }
  ]
 }

@@ -91,12 +91,7 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
      - **An email-sending service for the confirmatory email.** Supabase Auth only sends its own sign-in emails. Options are Resend or Postmark (free tiers), or the SMTP tymple already uses, if any. Setting one up is an account step I'll leave to you.
      - **The parental notice text and its version label.**
    - **Text Plus** additionally needs a verified phone number (Supabase phone OTP via an SMS provider).
-3. **Avatar art: build from Baby Junebug.** The front view of `Baby Junebug Puppet Character Reference Sheet.png` becomes the base. What I can make from it:
-   - **Skin:** the real felt body and head re-tinted into the 8 skin tones. Re-tinting keeps the fleece texture.
-   - **Junebug's own pieces:** the striped overalls, short black hair and blue beanie, cut out as separate layers.
-   - **Glasses:** drawn as layers sized to the face.
-
-   What I can't make: the other outfits and hairstyles as real 3D felt. They're new artwork, not edits, so they'd stay as clearly marked placeholders until you supply renders on the same Junebug pose.
+3. **Avatar art: the Baby Junebug boards (updated 2 Dec 2026).** Layers are cut from your three boards by `tools/prepare_avatar_boards.py`: the 8 outfits from the Outfit Board (their beanie heads removed), the 15 hairstyles plus "No Hair" from the Hair Style Board, and the 5 glasses from the Glasses Board. Every piece is lined up on the board's bald head by the eyes. Skin is re-tinted into 8 tones (head, arms, hands, legs); hair comes in black, brown, red and blonde. There is no hat option.
 4. **Google Analytics: kept on /sunday for now.** See the Email Plus condition above.
 5. **Running the SQL:** you or tymple's Supabase admin, in the SQL Editor.
 
@@ -127,7 +122,7 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
 |---|---|
 | `framer-code/SundaySchool/Family.tsx` (new) | Guest choice on the sign-in screen, parent age gate, parental notice and consent, add a child, Who's Playing?, Parent area (behind a grown-up question: rename, edit puppet, delete, consent status, withdraw consent, sign out), the name chip, guest-reward transfer. All server calls are in `api`. |
 | `framer-code/SundaySchool/Avatar.tsx` (new) | The My Profile builder and the layered Baby Junebug puppet. |
-| `field-trip/avatar/` (new) | Puppet layers made by `tools/prepare_avatar.py` from the Junebug sheet. |
+| `field-trip/avatar/` (new) | Puppet layers made by `tools/prepare_avatar_boards.py` from the Baby Junebug outfit, hair and glasses boards. |
 | `ChicagoGame.tsx`, `HaloBoard.tsx`, `Places.tsx`, `Palmas.tsx` | Saves go to a per-child copy on the device (`ss-ft-progress:<child id>`) and are mirrored to the server. The Chicago award calls `sunday_grant_reward`. Guests keep the old device-only keys, so nothing changes for them. |
 | `HaloBoard.tsx` | With a child playing, it becomes **My Profile**: puppet, nickname, "Edit Avatar", Halo and stickers. |
 | `SundaySchool.tsx` | Mounts it all **only with `?profiles`** (remembered on that device; `?noprofiles` turns it off). Without the flag the page is unchanged. |
@@ -158,4 +153,4 @@ The puppet is rebuilt from layered artwork on load, so new outfits never need a 
 1. Legal review of the parental notice (marked DRAFT) and the GA question (§4.2), then turn on `email_plus` in `sunday_consent_methods`.
 2. An email service and a small Edge Function to send `sunday_consent_outbox` messages (the confirmatory email with the withdraw link).
 3. Run `001_sunday_child_profiles.sql`, test with two real family accounts using `?profiles`, then remove the flag.
-4. Real felt renders for the placeholder outfits and hairstyles (marked `temp` in `avatar.json`).
+4. Avatar art is done from the boards. Adding an outfit or hairstyle later means adding it to a board image and re-running `tools/prepare_avatar_boards.py`.
