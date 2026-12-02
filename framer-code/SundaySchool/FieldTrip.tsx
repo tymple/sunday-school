@@ -31,6 +31,27 @@ export const DESTINATIONS: Dest[] = [
 ]
 const MAP_W = 1671
 const MAP_H = 941
+// The whole globe: the painting (0..MAP_W x 0..MAP_H) sits on a bigger ocean globe with sky around it,
+// so zooming out shows the globe's left, right and bottom edges and sky above. The painting fades into
+// the globe's ocean at its sides and bottom; its own sky and skyline stay on top.
+const GLOBE = { cx: MAP_W / 2, cy: 600, rx: 1060, ry: 680 }
+// the globe's own rim is hidden above this line (map px): up there the painting's horizon is the horizon
+const GLOBE_TOP = 190
+// how far the camera may roam (map px): the globe plus a margin of sky, and more sky above
+const WORLD = { x0: GLOBE.cx - GLOBE.rx - 130, x1: GLOBE.cx + GLOBE.rx + 130, y0: -280, y1: GLOBE.cy + GLOBE.ry + 110 }
+function camLimits(vp: { w: number; h: number }) {
+    const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H) // the painting fills the screen
+    const fit = Math.min(vp.w / (WORLD.x1 - WORLD.x0), vp.h / (WORLD.y1 - WORLD.y0)) // the whole globe and sky fit
+    return { cover, min: Math.min(fit, cover), max: cover * 2.6 }
+}
+// keep the camera on the world; an axis smaller than the screen is centred
+function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: number }) {
+    const { min, max } = camLimits(vp)
+    const s = clamp(c.s, min, max)
+    const ax = (lo: number, hi: number, view: number, pos: number) => ((hi - lo) * s <= view ? (view - (hi - lo) * s) / 2 - lo * s : clamp(pos, view - hi * s, -lo * s))
+    return { s, x: ax(WORLD.x0, WORLD.x1, vp.w, c.x), y: ax(WORLD.y0, WORLD.y1, vp.h, c.y) }
+}
+
 // where the bus sits when the world opens (bottom-centre of the bus, in map px): where the art painted it
 const BUS_HOME = { x: 556, y: 528 }
 // map-space size of each bus view (the map bus was cut 184x124 straight from the map, so it is 1:1)
@@ -262,6 +283,25 @@ function useViewport() {
     return vp
 }
 
+// The painting, twice: once masked to the globe (its sides and bottom fade into the globe's ocean), once for
+// its sky and skyline above the horizon.
+const PLATE_GLOBE_MASK = `radial-gradient(${GLOBE.rx}px ${GLOBE.ry}px at ${GLOBE.cx}px ${GLOBE.cy}px, #000 90%, transparent 98%), linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%), linear-gradient(to bottom, #000 84%, transparent 99%)`
+const PLATE_SKY_MASK = `linear-gradient(to bottom, #000 0, #000 230px, transparent 330px), linear-gradient(to right, transparent 0, #000 13%, #000 87%, transparent 100%)`
+// fades a globe layer in below GLOBE_TOP (pad = how far the layer sticks out above the globe)
+const globeTopMask = (pad: number) => {
+    const t = GLOBE_TOP - (GLOBE.cy - GLOBE.ry) + pad
+    const m = `linear-gradient(to bottom, transparent ${t}px, #000 ${t + 110}px)`
+    return { maskImage: m, WebkitMaskImage: m }
+}
+function Plate({ src }: { src: string }) {
+    return (
+        <>
+            <img className="ft-map-plate" src={src} alt="" draggable={false} style={{ maskImage: PLATE_GLOBE_MASK, WebkitMaskImage: PLATE_GLOBE_MASK }} />
+            <img className="ft-map-plate ft-map-plate-sky" src={src} alt="" draggable={false} style={{ maskImage: PLATE_SKY_MASK, WebkitMaskImage: PLATE_SKY_MASK }} />
+        </>
+    )
+}
+
 function WorldMap({
     base,
     vp,
@@ -300,14 +340,8 @@ function WorldMap({
     const camRef = useRef(cam)
     camRef.current = cam
 
-    const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H)
-    const clampCam = useCallback(
-        (c: Cam): Cam => {
-            const s = clamp(c.s, cover, cover * 2.6)
-            return { s, x: clamp(c.x, vp.w - MAP_W * s, 0), y: clamp(c.y, vp.h - MAP_H * s, 0) }
-        },
-        [cover, vp.w, vp.h]
-    )
+    const lim = camLimits(vp)
+    const clampCam = useCallback((c: Cam): Cam => clampCamTo(c, vp), [vp])
     const toMap = (cx: number, cy: number) => {
         const c = camRef.current
         return { x: (cx - c.x) / c.s, y: (cy - c.y) / c.s }
@@ -373,7 +407,7 @@ function WorldMap({
             if (prev) {
                 const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
                 const c = camRef.current
-                const s = clamp(c.s * (dist / prev), cover, cover * 2.6)
+                const s = clamp(c.s * (dist / prev), lim.min, lim.max)
                 setCam(clampCam({ s, x: mx - ((mx - c.x) / c.s) * s, y: my - ((my - c.y) / c.s) * s }))
             }
             d.moved = true
@@ -410,7 +444,7 @@ function WorldMap({
     }
     const onWheel = (e: React.WheelEvent) => {
         const c = camRef.current
-        const s = clamp(c.s * Math.exp(-e.deltaY * 0.0015), cover, cover * 2.6)
+        const s = clamp(c.s * Math.exp(-e.deltaY * 0.0015), lim.min, lim.max)
         setCam(clampCam({ s, x: e.clientX - ((e.clientX - c.x) / c.s) * s, y: e.clientY - ((e.clientY - c.y) / c.s) * s }))
     }
 
@@ -419,9 +453,13 @@ function WorldMap({
     return (
         <div className="ft-mapview" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => (target.current = null)} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
-                <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
-                {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
+                <div className="ft-sky" style={{ left: WORLD.x0 - 4000, top: WORLD.y0 - 4000, width: WORLD.x1 - WORLD.x0 + 8000, height: WORLD.y1 - WORLD.y0 + 8000 }} />
+                <div className="ft-globe-glow" style={{ left: GLOBE.cx - GLOBE.rx - 90, top: GLOBE.cy - GLOBE.ry - 90, width: GLOBE.rx * 2 + 180, height: GLOBE.ry * 2 + 180, ...globeTopMask(90) }} />
+                <div className="ft-globe" style={{ left: GLOBE.cx - GLOBE.rx, top: GLOBE.cy - GLOBE.ry, width: GLOBE.rx * 2, height: GLOBE.ry * 2, ...globeTopMask(0) }} />
+                <Plate src={`${base}map/world-map.webp`} />
+                {amb && <Plate src={`${base}map/world-map-live.webp`} />}
                 {amb && <Ambient base={base} amb={amb} />}
+                <div className="ft-globe-shade" style={{ left: GLOBE.cx - GLOBE.rx, top: GLOBE.cy - GLOBE.ry, width: GLOBE.rx * 2, height: GLOBE.ry * 2 }} />
                 {DESTINATIONS.map((d) => {
                     const open = d.released || preview
                     const sel = selected === d.id
@@ -580,15 +618,10 @@ export default function FieldTrip({
     const skipRef = useRef(false)
     const savedCam = useRef<Cam | null>(null)
 
-    const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H)
-    const fitCam = useCallback(
-        (s: number, cx = BUS_HOME.x, cy = MAP_H / 2): Cam => ({
-            s,
-            x: clamp(vp.w / 2 - cx * s, vp.w - MAP_W * s, 0),
-            y: clamp(vp.h / 2 - cy * s, vp.h - MAP_H * s, 0),
-        }),
-        [vp.w, vp.h]
-    )
+    const { cover, min: minS } = camLimits(vp)
+    const fitCam = useCallback((s: number, cx = BUS_HOME.x, cy = MAP_H / 2): Cam => clampCamTo({ s, x: vp.w / 2 - cx * s, y: vp.h / 2 - cy * s }, vp), [vp])
+    // the opening view: the whole globe on wide screens; phones start on the bus with the painting filling the screen
+    const homeCam = () => (vp.w < vp.h ? fitCam(cover, BUS_HOME.x, MAP_H / 2) : fitCam(minS, GLOBE.cx, (WORLD.y0 + WORLD.y1) / 2))
     const [brake, setBrake] = useState(false)
     const [cam, setCamState] = useState<Cam>(() => ({ s: 1, x: 0, y: 0 }))
     const camRef = useRef(cam)
@@ -609,9 +642,8 @@ export default function FieldTrip({
     // keep the camera valid when the window changes size (phone rotation included)
     useEffect(() => {
         const c = camRef.current
-        const s = Math.max(c.s, cover)
-        setCam({ s, x: clamp(c.x, vp.w - MAP_W * s, 0), y: clamp(c.y, vp.h - MAP_H * s, 0) })
-    }, [vp.w, vp.h, cover, setCam])
+        setCam(clampCamTo(c, vp))
+    }, [vp, setCam])
 
     // lock the page behind while the world is open
     useEffect(() => {
@@ -634,7 +666,7 @@ export default function FieldTrip({
         setSelected(null)
         setVeil(true)
         const start = fitCam(cover * 1.9, BUS_HOME.x, 420)
-        const end = fitCam(cover, vp.w < vp.h ? BUS_HOME.x : MAP_W / 2, MAP_H / 2) // phones start on the bus
+        const end = homeCam()
         setCam(start)
         ;(async () => {
             setBusy(true)
@@ -706,7 +738,7 @@ export default function FieldTrip({
         skipRef.current = false
         setVeil(true)
         await wait(quick ? 60 : 650)
-        const back = savedCam.current || fitCam(cover, MAP_W / 2, MAP_H / 2)
+        const back = savedCam.current || homeCam()
         const s0 = back.s * 1.35
         const from = { s: s0, x: vp.w / 2 - ((vp.w / 2 - back.x) / back.s) * s0, y: vp.h / 2 - ((vp.h / 2 - back.y) / back.s) * s0 }
         setStage("map")
@@ -885,7 +917,12 @@ const CSS = `
 .ft-mapview{position:absolute;inset:0;cursor:grab;overflow:hidden;overflow:clip}
 .ft-mapview:active{cursor:grabbing}
 .ft-map{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;mask-composite:intersect;-webkit-mask-composite:source-in}
+/* the whole globe: sky all around, an ocean globe under the painting, and shading on its sides and bottom */
+.ft-sky{position:absolute;pointer-events:none;background:linear-gradient(to bottom,#2672BE 0,#2672BE 3700px,#3A8FD8 4280px,#4A9CE3 4430px,#62AEEB 4520px,#8BC6F4 4590px,#A4D4F9 4680px,#BFE1FB 5000px,#D3EBFC 5700px,#D3EBFC 100%)}
+.ft-globe{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 70% 70% at 46% 38%,#2C82C2 0,#1F74B0 45%,#175F9C 72%,#0E4A86 92%,#0A3D74 100%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.18)}
+.ft-globe-glow{position:absolute;pointer-events:none;background:radial-gradient(closest-side,rgba(225,243,255,.95) 88%,rgba(205,235,255,.45) 93%,rgba(205,235,255,0) 100%)}
+.ft-globe-shade{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 50% 50% at 50% 46%,transparent 70%,rgba(6,36,82,.22) 86%,rgba(6,36,82,.5) 100%);box-shadow:inset 0 -14px 30px rgba(255,255,255,.12);mask-image:linear-gradient(to bottom,transparent 22%,#000 44%);-webkit-mask-image:linear-gradient(to bottom,transparent 22%,#000 44%)}
 .ft-map-sky{position:absolute;left:0;right:0;top:0;height:300px;overflow:hidden;pointer-events:none}
 .ft-map-sky img{position:absolute;left:-260px;animation:ft-drift linear infinite;filter:drop-shadow(0 6px 6px rgba(0,40,90,.12))}
 @keyframes ft-drift{from{transform:translateX(0)}to{transform:translateX(${MAP_W + 520}px)}}
