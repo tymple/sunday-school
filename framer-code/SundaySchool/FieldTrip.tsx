@@ -18,26 +18,29 @@ export type Dest = {
     id: DestId
     label: string // approved creative destination name
     theme: string // the song / lesson it belongs to
-    stop: [number, number] // the yellow stop on the 1671x941 map
+    stop: [number, number] // the yellow stop on the map (MAP_W x MAP_H)
     released: boolean // public; everything else is "Coming soon" unless the preview flag is on
     scene?: string // ground-level plate
 }
 export const DESTINATIONS: Dest[] = [
-    { id: "chicago", label: "Chicago", theme: "Hop with Tenny · Ten Commandments", stop: [357, 408], released: true, scene: "scenes/chicago-courtyard.webp" },
-    { id: "baa", label: "Baa, England", theme: "Jesus Loves Me", stop: [840, 339], released: true },
-    { id: "bird-island", label: "Bird Island, China", theme: "His Eye Is on the Sparrow", stop: [1369, 342], released: true },
-    { id: "salt", label: "Salt, Jordan", theme: "Feeding the 5,000", stop: [1124, 482], released: true },
-    { id: "timbuktu", label: "Timbuktu, Mali", theme: "Books of the Bible", stop: [867, 664], released: true },
-    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day · Praise on the Beat", stop: [417, 672], released: true },
-    { id: "happy-valley", label: "Happy Valley, Australia", theme: "Be a Good Neighbor", stop: [1477, 799], released: true },
+    { id: "chicago", label: "Chicago", theme: "Hop with Tenny · Ten Commandments", stop: [625, 571], released: true, scene: "scenes/chicago-courtyard.webp" },
+    { id: "baa", label: "Baa, England", theme: "Jesus Loves Me", stop: [1108, 502], released: true },
+    { id: "bird-island", label: "Bird Island, China", theme: "His Eye Is on the Sparrow", stop: [1637, 505], released: true },
+    { id: "salt", label: "Salt, Jordan", theme: "Feeding the 5,000", stop: [1392, 645], released: true },
+    { id: "timbuktu", label: "Timbuktu, Mali", theme: "Books of the Bible", stop: [1135, 827], released: true },
+    { id: "palmas", label: "Palmas, Brazil", theme: "Shout Day · Praise on the Beat", stop: [685, 835], released: true },
+    { id: "happy-valley", label: "Happy Valley, Australia", theme: "Be a Good Neighbor", stop: [1745, 962], released: true },
 ]
-const MAP_W = 1671
-const MAP_H = 941
+// The expanded master painting (Dec 2026, tools/prepare_world_map_v2.py): the old 1671x941 map at 1:1, shifted by
+// (268, 163), with painted sky above and ocean either side
+const MAP_W = 2215
+const MAP_H = 1110
 // The camera. The whole painting fits the screen at the opening view, with SKY_VIEW px of sky above it and
 // the penguins' ice on the bottom edge; water (ocean-tile.webp) and sky fill whatever the painting leaves
 // at the sides and top. The camera never shows below the painting, so the ice always sits on the bottom.
-const SKY_VIEW = 110 // sky above the painting at the opening view (map px)
-const HORIZON = 232 // where the painted sea meets the sky at the painting's left and right edges (map px)
+const SKY_VIEW = 40 // sky above the painting at the opening view (map px): it has plenty painted in
+const SEA_TOP = 360 // where the side sea strips (map/sea-l.webp, sea-r.webp) start, a little above the horizon
+const HORIZON = 402 // where the painted sea meets the sky at the painting's left and right edges (map px)
 const ZOOM_MAX = 1.15 // closest zoom, as a multiple of "the painting fills the screen"
 function camLimits(vp: { w: number; h: number }) {
     const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H)
@@ -55,7 +58,7 @@ function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: 
 }
 
 // where the bus sits when the world opens (bottom-centre of the bus, in map px): where the art painted it
-const BUS_HOME = { x: 556, y: 528 }
+const BUS_HOME = { x: 824, y: 691 }
 // map-space size of each bus view (the map bus was cut 184x124 straight from the map, so it is 1:1)
 const BUS_VIEWS = {
     right: { src: "bus/map-rear34-right.webp", w: 184, h: 124, foot: 0.93 },
@@ -522,7 +525,7 @@ function WorldMap({
             else {
                 const m = toMap(e.clientX, e.clientY + 30)
                 const b = busRef.current
-                setBus({ x: clamp(m.x, 80, MAP_W - 80), y: clamp(m.y, 160, MAP_H - 20), face: m.x >= b.x ? "right" : "left", moving: true })
+                setBus({ x: clamp(m.x, 80, MAP_W - 80), y: clamp(m.y, 323, MAP_H - 20), face: m.x >= b.x ? "right" : "left", moving: true })
                 // a held, unmoving finger parks the bus: no engine shake, no smoke
                 if (idle.current) clearTimeout(idle.current)
                 idle.current = setTimeout(() => setBus((o) => ({ ...o, moving: false })), 140)
@@ -555,8 +558,8 @@ function WorldMap({
         <div className={`ft-mapview ${below ? "ft-below" : ""}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
                 <div className="ft-sky" />
-                <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: `url(${base}map/ocean-tile.webp)` }} />
-                <div className="ft-sea ft-sea-r" style={{ ["--tile" as any]: `url(${base}map/ocean-tile.webp)` }} />
+                <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: `url(${base}map/sea-l.webp)` }} />
+                <div className="ft-sea ft-sea-r" style={{ ["--tile" as any]: `url(${base}map/sea-r.webp)` }} />
                 <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
                 {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
                 {amb && <Ambient base={base} amb={amb} />}
@@ -783,7 +786,7 @@ export default function FieldTrip({
         setRising(false)
         setIntro(true)
         loaded.current = false
-        const srcs = [`${base}map/world-map.webp`, `${base}map/ocean-tile.webp`, `${base}bus/map-rear34-right.webp`, `${base}bus/side-left.webp`]
+        const srcs = [`${base}map/world-map.webp`, `${base}map/sea-l.webp`, `${base}map/sea-r.webp`, `${base}bus/map-rear34-right.webp`, `${base}bus/side-left.webp`]
         if (!calm) srcs.push(`${base}map/world-map-live.webp`)
         Promise.all(
             srcs.map((src) => {
@@ -1088,12 +1091,13 @@ const CSS = `
 
 .ft-mapview:active{cursor:grabbing}
 .ft-map{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 70px,#000 calc(100% - 70px),transparent 100%)}
+.ft-map-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 /* sky above and beside the painting, and sea beyond its left and right edges (map px) */
-.ft-sky{position:absolute;left:-6000px;right:-6000px;top:-3000px;height:${3000 + HORIZON + 40}px;pointer-events:none;background:linear-gradient(to bottom,#2A7BC6 0,#2F84CF 2600px,#378ED8 3000px,#479BE3 3100px,#60ABEA 3160px,#85C3F2 3200px,#99CEF8 3225px,#A8D6FA 100%)}
-.ft-sea{position:absolute;top:${HORIZON - 6}px;bottom:0;width:6000px;pointer-events:none;background:linear-gradient(to bottom,rgba(150,205,245,.55) 0,rgba(150,205,245,0) 26px),var(--tile) 0 0/320px 320px repeat}
-.ft-sea-l{right:calc(100% - 70px)}
-.ft-sea-r{left:calc(100% - 70px)}
+.ft-sky{position:absolute;left:-6000px;right:-6000px;top:-3000px;height:${3000 + HORIZON + 40}px;pointer-events:none;background:linear-gradient(to bottom,#0152C4 0,#015ED2 2600px,#0164D8 3000px,#0573E3 3080px,#017CEA 3160px,#1E94F9 3240px,#4FACFD 3320px,#69BFFC 3370px,#80CDFE 3395px,#8AD2FE 100%)}
+/* beyond the painting's sides: a strip of its own edge sea beside its mirror image, repeated (tools/prepare_world_map_v2.py) */
+.ft-sea{position:absolute;top:${SEA_TOP}px;bottom:0;width:6000px;pointer-events:none;background:var(--tile) 0 0/auto 100% repeat-x}
+.ft-sea-l{right:calc(100% - 1px);background-position:right top}
+.ft-sea-r{left:calc(100% - 1px);background-position:left top}
 .ft-map-sky{position:absolute;left:0;right:0;top:0;height:300px;overflow:hidden;pointer-events:none}
 .ft-map-sky img{position:absolute;left:-260px;animation:ft-drift linear infinite;filter:drop-shadow(0 6px 6px rgba(0,40,90,.12))}
 @keyframes ft-drift{from{transform:translateX(0)}to{transform:translateX(${MAP_W + 520}px)}}
