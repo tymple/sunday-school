@@ -6,6 +6,7 @@
 // once (kept on this device until the server reward table is approved).
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress } from "./Family.tsx"
 
 // ---------------------------------------------------------------- data (same files as the original game)
 type Clip = { file: string; text: string; seconds?: number }
@@ -127,7 +128,7 @@ class Voice {
 type Progress = { halo: number; stickers: string[]; done: Record<string, { first: string; rounds: number[] }> }
 export function loadProgress(): Progress {
     try {
-        const p = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null")
+        const p = JSON.parse(localStorage.getItem(playerKey(PROGRESS_KEY)) || "null")
         if (p && typeof p.halo === "number") return p
     } catch {}
     return { halo: 0, stickers: [], done: {} }
@@ -142,7 +143,7 @@ function completeDestination(id: string, round: number, reward: { points: number
         if (!p.stickers.includes(reward.sticker)) p.stickers.push(reward.sticker)
     } else if (!p.done[id].rounds.includes(round)) p.done[id].rounds.push(round)
     try {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify(p))
+        localStorage.setItem(playerKey(PROGRESS_KEY), JSON.stringify(p))
     } catch {}
     return first ? reward : null
 }
@@ -289,7 +290,7 @@ export default function ChicagoGame({
     const [round, setRound] = useState(0)
     useEffect(() => {
         fetch(`${game}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
-        const r = parseInt(localStorage.getItem(ROUND_KEY) || "0", 10)
+        const r = parseInt(localStorage.getItem(playerKey(ROUND_KEY)) || "0", 10)
         setRound(isNaN(r) ? 0 : r % 4)
     }, [game])
 
@@ -416,8 +417,12 @@ export default function ChicagoGame({
                 sfx("ding-double", 0.8)
                 const got = completeDestination("chicago", round, { points: 5, sticker: "tenny" })
                 setAward(got)
+                // a signed-in child: the server grants it once per child (a refresh or retry can't add more)
+                if (activeChild()) grantReward("chicago_first_complete").then((r) => r && setAward(r.granted ? { points: 5, sticker: "tenny" } : null))
+                syncFieldTrip()
                 const next = (round + 1) % 4
-                localStorage.setItem(ROUND_KEY, String(next))
+                localStorage.setItem(playerKey(ROUND_KEY), String(next))
+                syncProgress("chicago", { round: next })
                 return
             }
             setN(sq + 1)
@@ -473,7 +478,8 @@ export default function ChicagoGame({
     const nextRound = () => {
         const r = (round + 1) % 4
         setRound(r)
-        localStorage.setItem(ROUND_KEY, String(r))
+        localStorage.setItem(playerKey(ROUND_KEY), String(r))
+        syncProgress("chicago", { round: r })
         act("idle")
         setTimeout(() => begin(r), 300)
     }

@@ -9,6 +9,7 @@
 // here until the Shout Day instrumental arrives.
 // No points, no lives, misses never stop the music.
 import * as React from "react"
+import { playerKey, syncFieldTrip } from "./Family.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 type Inst = "bongos" | "shakers" | "claves"
@@ -293,10 +294,11 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                 setPhase("done")
                 onTrack?.("place_complete", { place: "palmas" })
                 try {
-                    const k = "ss-ft-progress"
+                    const k = playerKey("ss-ft-progress")
                     const p = JSON.parse(localStorage.getItem(k) || "{}")
                     p.places = { ...(p.places || {}), palmas: { done: true, at: new Date().toISOString() } }
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
+                    syncFieldTrip()
                 } catch {}
                 return
             }

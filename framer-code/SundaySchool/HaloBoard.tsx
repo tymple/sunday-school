@@ -1,11 +1,14 @@
 // Halo Score + My Stickers (Field Trip phase 4). A child's own score, separate from the adult tymple Halo Score:
 // it only counts Field Trip rewards (first completion only), capped at 100. Earned stickers peel off a backing
 // sheet once, then live on the corkboard where they can be moved around (positions kept with the progress).
-// Until the server reward table is approved, progress lives on this device only (ss-ft-progress).
+// Guests: progress lives on this device (ss-ft-progress). Signed-in children: a per-child copy, loaded from and
+// mirrored to the server (Family.tsx); the server decides what was earned.
 import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import StickerPeel from "./StickerPeel.tsx"
 import { loadProgress } from "./ChicagoGame.tsx"
+import { playerKey, syncPlacements, usePlayer } from "./Family.tsx"
+import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 
 export type StickerDef = { id: string; label: string; src: string; w: number } // w = width as a share of the cork
 const PROGRESS_KEY = "ss-ft-progress"
@@ -14,8 +17,9 @@ type Prog = ReturnType<typeof loadProgress> & { placed?: Record<string, Placemen
 
 function save(p: Prog) {
     try {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify(p))
+        localStorage.setItem(playerKey(PROGRESS_KEY), JSON.stringify(p))
     } catch {}
+    syncPlacements(p.placed)
 }
 
 // 5x7 dot-matrix digits for the score
@@ -83,6 +87,15 @@ function HaloRing({ score }: { score: number }) {
 
 export default function HaloBoard({ base, stickers, onClose }: { base: string; stickers: StickerDef[]; onClose: () => void }) {
     const [prog, setProg] = useState<Prog>(() => loadProgress() as Prog)
+    const who = usePlayer()
+    const avatarBase = base // field-trip/ holds the avatar art too
+    const m = useAvatarManifest(avatarBase)
+    // a child's saved copy arrives from the server (or another device's award) → show it
+    useEffect(() => {
+        const f = () => setProg(loadProgress() as Prog)
+        window.addEventListener("ss-progress-loaded", f)
+        return () => window.removeEventListener("ss-progress-loaded", f)
+    }, [])
     const placed = prog.placed || {}
     const earned = stickers.filter((d) => prog.stickers.includes(d.id))
     const fresh = earned.find((d) => !placed[d.id]) // earned but not yet peeled onto the board
@@ -142,6 +155,20 @@ export default function HaloBoard({ base, stickers, onClose }: { base: string; s
                 ✕
             </button>
             <div className="hb-col">
+                {who.kind === "child" && (
+                    <div className="hb-me">
+                        <span className="hb-me-pic">
+                            <Puppet base={avatarBase} m={m} a={who.child.avatar} view="head" />
+                        </span>
+                        <div className="hb-me-txt">
+                            <h2>My Profile</h2>
+                            <b>{who.child.nickname}</b>
+                            <button type="button" className="hb-me-edit" onClick={() => window.dispatchEvent(new Event("ss-edit-avatar"))}>
+                                Edit Avatar
+                            </button>
+                        </div>
+                    </div>
+                )}
                 <HaloRing score={prog.halo} />
                 <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
                     <h2 className="hb-sr">My stickers</h2>
@@ -188,9 +215,9 @@ export default function HaloBoard({ base, stickers, onClose }: { base: string; s
 }
 
 const CSS = `
-.hb-root{position:absolute;inset:0;z-index:35;background:radial-gradient(120% 90% at 50% 20%,#1b7cbf,#126CA6 45%,#0b4d7c);display:flex;align-items:center;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
+.hb-root{position:absolute;inset:0;z-index:35;background:radial-gradient(120% 90% at 50% 20%,#1b7cbf,#126CA6 45%,#0b4d7c);display:flex;align-items:flex-start;justify-content:center;overflow:auto;animation:hb-in .35s ease both}
 @keyframes hb-in{from{opacity:0}}
-.hb-col{display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
+.hb-col{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
 .hb-ring{width:clamp(170px,26vh,250px);height:auto;overflow:visible}
 .hb-ring-title{font:800 17px Nunito,sans-serif;fill:#FFE600;letter-spacing:.06em}
 .hb-board{position:relative;width:min(720px,94vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
@@ -208,4 +235,10 @@ const CSS = `
 .hb-peel{position:relative;height:250px;margin:10px auto 8px;width:240px;overflow:visible}
 .hb-btn{min-height:52px;padding:0 24px;border-radius:999px;border:0;background:#70257C;color:#fff;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 #4a1652}
 @media (prefers-reduced-motion: reduce){.hb-root{animation:none}}
+.hb-me{display:flex;align-items:center;gap:14px;background:rgba(250,245,237,.95);border-radius:24px;padding:8px 18px 8px 8px;box-shadow:0 6px 16px rgba(0,30,70,.2)}
+.hb-me-pic{display:block;width:84px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
+.hb-me-txt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-family:Nunito,system-ui,sans-serif}
+.hb-me-txt h2{margin:0;font:900 13px/1 Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5c6670}
+.hb-me-txt b{font:900 22px/1.1 Nunito,sans-serif;color:#242222}
+.hb-me-edit{margin-top:4px;border:0;border-radius:999px;background:#70257C;color:#fff;font:900 14px Nunito,sans-serif;padding:8px 14px;min-height:36px;cursor:pointer}
 `

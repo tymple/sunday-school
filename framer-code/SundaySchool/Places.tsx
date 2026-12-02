@@ -4,6 +4,7 @@
 // rhythm-memory prototype, preview only). No quiz, no timers, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
+import { playerKey, syncFieldTrip } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 
@@ -297,10 +298,11 @@ function DragPlace({
                 ding(dingSrc.replace("ding.mp3", "ding-double.mp3"), sound, 0.6)
                 onTrack?.("place_complete", { place: id, round })
                 try {
-                    const k = "ss-ft-progress"
+                    const k = playerKey("ss-ft-progress")
                     const p = JSON.parse(localStorage.getItem(k) || "{}")
                     p.places = { ...(p.places || {}), [id]: { done: true, at: new Date().toISOString() } } // no points: prototypes
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
+                    syncFieldTrip()
                 } catch {}
             }, quick ? 200 : 900)
             return () => clearTimeout(t)

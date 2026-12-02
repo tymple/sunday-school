@@ -11,6 +11,8 @@ import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
+import FamilyGate, { ProfileChip, usePlayer, leaveGuest } from "./Family.tsx"
+import HaloBoard from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- settings
 // moved from 7ec5e28 to pick up the ICB verse voice-overs (da2be09); everything else there is unchanged
@@ -26,6 +28,18 @@ const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any)._
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@54c8fb2/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
+// Child profiles (profiles/PLAN.md): off until the database script has run. Try it with ?profiles.
+const profilesOn = () => {
+    if (typeof window === "undefined") return false
+    const q = new URLSearchParams(window.location.search)
+    try {
+        if (q.has("profiles")) localStorage.setItem("ss-profiles", "1")
+        if (q.has("noprofiles")) localStorage.removeItem("ss-profiles")
+        return localStorage.getItem("ss-profiles") === "1"
+    } catch {
+        return q.has("profiles")
+    }
+}
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
 function fieldTripMusic() {
@@ -1514,6 +1528,8 @@ function SundayLogin() {
     )
 }
 
+const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.22 }]
+
 function SundaySchoolPage() {
     useFonts()
     const session = useSession()
@@ -1522,7 +1538,12 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const [tripOpen, setTripOpen] = useState(false)
-    const inside = session === "in"
+    const profiles = useMemo(profilesOn, [])
+    const who = usePlayer()
+    const [choose, setChoose] = useState(0)
+    const [meOpen, setMeOpen] = useState(false)
+    const [gateOpen, setGateOpen] = useState(profiles)
+    const inside = session === "in" || (profiles && session === "out" && who.kind === "guest")
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
     }, [session])
@@ -1545,9 +1566,16 @@ function SundaySchoolPage() {
                 </div>
             </Portal>
 
-            {session === "out" && <SundayLogin />}
+            {session === "out" && !profiles && <SundayLogin />}
+            {profiles && session !== "loading" && <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />}
+            {profiles && inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} onSignIn={leaveGuest} />}
+            {profiles && meOpen && !gateOpen && (
+                <div style={{ position: "fixed", inset: 0, zIndex: 2147482950 }}>
+                    <HaloBoard base={FIELD_TRIP_BASE} stickers={BOARD_STICKERS} onClose={() => setMeOpen(false)} />
+                </div>
+            )}
 
-            {inside && (
+            {inside && !(profiles && gateOpen) && (
                 <>
                     <GenesisScene
                         base={GENESIS_BASE}
@@ -1577,7 +1605,7 @@ function SundaySchoolPage() {
                             game: GAME,
                             clips: CLIPS,
                             bigMama: `${WEEK}/art/big-mama-sound-button.webp`,
-                            stickers: [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.22 }],
+                            stickers: BOARD_STICKERS,
                         }}
                         music={fieldTripMusic()}
                         onTrack={(e, d) => track(`ft_${e}`, d)}

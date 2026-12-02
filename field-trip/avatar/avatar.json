@@ -1,0 +1,148 @@
+{
+ "canvas": [
+  880,
+  1140
+ ],
+ "eyes": [
+  [
+   340,
+   268
+  ],
+  [
+   452,
+   230
+  ]
+ ],
+ "head": {
+  "cx": 404,
+  "cy": 300,
+  "rx": 180,
+  "ry": 176
+ },
+ "skin": [
+  {
+   "id": "porcelain",
+   "label": "Porcelain",
+   "src": "avatar/skin-porcelain.webp",
+   "swatch": "#f3d3b3"
+  },
+  {
+   "id": "peach",
+   "label": "Peach",
+   "src": "avatar/skin-peach.webp",
+   "swatch": "#e6b58a"
+  },
+  {
+   "id": "honey",
+   "label": "Honey",
+   "src": "avatar/skin-honey.webp",
+   "swatch": "#d5a16d"
+  },
+  {
+   "id": "golden",
+   "label": "Golden brown",
+   "src": "avatar/skin-golden.webp",
+   "swatch": "#c48a5e"
+  },
+  {
+   "id": "warm",
+   "label": "Warm brown",
+   "src": "avatar/skin-warm.webp",
+   "swatch": "#ba805c"
+  },
+  {
+   "id": "chestnut",
+   "label": "Chestnut",
+   "src": "avatar/skin-chestnut.webp",
+   "swatch": "#96603e"
+  },
+  {
+   "id": "cocoa",
+   "label": "Cocoa",
+   "src": "avatar/skin-cocoa.webp",
+   "swatch": "#704630"
+  },
+  {
+   "id": "deep",
+   "label": "Deep cocoa",
+   "src": "avatar/skin-deep.webp",
+   "swatch": "#4e3225"
+  }
+ ],
+ "outfits": [
+  {
+   "id": "junebug",
+   "label": "Junebug overalls",
+   "src": "avatar/outfit-junebug.webp",
+   "temp": false
+  },
+  {
+   "id": "green-gold",
+   "label": "Green & gold",
+   "src": "avatar/outfit-green-gold.webp",
+   "temp": true
+  },
+  {
+   "id": "denim-red",
+   "label": "Denim & red",
+   "src": "avatar/outfit-denim-red.webp",
+   "temp": true
+  },
+  {
+   "id": "lavender",
+   "label": "Lavender & yellow",
+   "src": "avatar/outfit-lavender.webp",
+   "temp": true
+  },
+  {
+   "id": "sunday-navy",
+   "label": "Sunday navy",
+   "src": "avatar/outfit-sunday-navy.webp",
+   "temp": true
+  },
+  {
+   "id": "mustard",
+   "label": "Mustard & teal",
+   "src": "avatar/outfit-mustard.webp",
+   "temp": true
+  }
+ ],
+ "hair": [
+  {
+   "id": "short",
+   "label": "Short hair",
+   "src": "avatar/hair-short.webp",
+   "temp": false
+  },
+  {
+   "id": "afro",
+   "label": "Short afro",
+   "src": "avatar/hair-afro.webp",
+   "temp": true
+  },
+  {
+   "id": "puffs",
+   "label": "Afro puffs",
+   "src": "avatar/hair-puffs.webp",
+   "temp": true
+  },
+  {
+   "id": "none",
+   "label": "No hair",
+   "src": null
+  }
+ ],
+ "hats": [
+  {
+   "id": "none",
+   "label": "No hat",
+   "src": null
+  },
+  {
+   "id": "beanie",
+   "label": "Knit beanie",
+   "src": "avatar/hat-beanie.webp"
+  }
+ ],
+ "note": "Built from the Baby Junebug front view by tools/prepare_avatar.py. Temporary derivatives."
+}
