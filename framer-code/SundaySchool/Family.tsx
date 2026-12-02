@@ -706,7 +706,7 @@ const CSS = `${CLOUD_CSS}
 .fm-gate{position:fixed;inset:0;display:grid;place-items:center;background:rgba(13,30,60,.4);padding:18px}
 .fm-gate-card{width:min(340px,100%)}
 .fm-gate-card h3{margin:0;font:800 21px Poppins,Nunito,sans-serif;color:#1a4d82}
-.fm-guest{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:999px;background:#fff;padding:12px 26px;font:500 14.5px Poppins,Nunito,sans-serif;color:#242222;cursor:pointer;box-shadow:0 8px 20px rgba(0,30,70,.25);--tp-glow:rgba(255,213,38,.5)}
+.fm-guest{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:999px;background:#fff;padding:12px 26px;font:500 14.5px Poppins,Nunito,sans-serif;color:#242222;cursor:pointer;box-shadow:0 8px 20px rgba(0,30,70,.25);--tp-glow:rgba(255,213,38,.5)}
 .fm-guest small{font-size:12px;color:#5c6670}
 .fm-chip-wrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:2147482900;font-family:Nunito,system-ui,sans-serif}
 .fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:700 14.5px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
