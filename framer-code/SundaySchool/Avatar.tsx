@@ -8,7 +8,7 @@ type Layer = { id: string; label: string; src: string | null; swatch?: string; c
 type Swatch = { id: string; label: string; swatch: string }
 // layers cut from the Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)
 // Pose B per outfit (tools/prepare_avatar_pose.py), on a wider canvas shifted `offset` px left of the head canvas
-type PoseOutfit = { src: string; skin: Record<string, string>; still: string; ctl: string; wave: string; pivot: [number, number]; play: [number, number, number]; drop?: number }
+type PoseOutfit = { src: string; skin: Record<string, string>; still: string; ctl: string; wave: string; pivot: [number, number]; play: [number, number, number]; drop?: number; reach?: number }
 type Pose = { canvas: [number, number]; offset: number; outfits: Record<string, PoseOutfit> }
 export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; pose?: Pose }
 
@@ -128,11 +128,13 @@ export function Puppet({ base, m, a, view = "full", className = "", label, spinn
 // ---------------------------------------------------------------- the waving puppet (landing page, field-trip entrance)
 /** The child's puppet in "Pose B" from the Outfit Pose Board: controller in its right hand, waving with its left.
  *  The pose art (tools/prepare_avatar_pose.py) replaces the arms; the child's own head, hair and glasses sit on top,
- *  and the two raised hands are drawn again above the hair so big hairstyles never cover them. With wave on, only the
- *  waving hand rocks a little about the forearm; the head and body stay still. */
+ *  and the two raised hands are drawn again above the hair so big hairstyles never cover them. With wave on, the
+ *  waving arm bends: it is drawn as rings round the pivot at the cuff, each turned a little more than the one inside
+ *  it (none at the cuff, most at the fingertips) and faded into the next, so it sways without a seam. */
+const BEND_RINGS = 9
 export function WavingPuppet({ base, m, a, className = "", label, wave = true }: { base: string; m: AvatarManifest | null; a: AvatarSel; className?: string; label?: string; wave?: boolean }) {
     const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "")
-    const handRef = React.useRef<SVGGElement | null>(null)
+    const ringRefs = React.useRef<(SVGGElement | null)[]>([])
     const L = m ? puppetLayers(m, a) : null
     const P = m && L ? m.pose?.outfits[L.s.outfit] : undefined
     const skin = P && L ? P.skin[L.s.skin] || Object.values(P.skin)[0] : null
@@ -147,8 +149,13 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
             const t = (now - t0) / 1000
             const cyc = t % 4.2
             const on = cyc < 2.4 ? Math.min(1, cyc / 0.35, (2.4 - cyc) / 0.35) : 0 // wave in bursts
-            const deg = on * 7 * Math.sin(t * Math.PI * 2 * 1.5)
-            handRef.current?.setAttribute("transform", `rotate(${deg.toFixed(2)} ${P.pivot[0]} ${P.pivot[1]})`)
+            const deg = on * 11 * Math.sin(t * Math.PI * 2 * 1.5)
+            ringRefs.current.forEach((g, i) => {
+                // ease in from the cuff: the wrist and hand carry most of the turn
+                const u = (i + 0.5) / BEND_RINGS
+                const k = u * u * (3 - 2 * u)
+                g?.setAttribute("transform", `rotate(${(deg * k).toFixed(2)} ${P.pivot[0]} ${P.pivot[1]})`)
+            })
             raf = requestAnimationFrame(frame)
         }
         raf = requestAnimationFrame(frame)
@@ -160,6 +167,20 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
     const [W, H] = m.canvas
     const [PW, PH] = m.pose!.canvas
     const ox = -m.pose!.offset
+    // the rings: ring i fades in over `f` at its inner edge and is solid out to the next ring's inner edge, so drawn
+    // inside-out the next ring's fade always lies over solid arm (fully opaque), and no ring reaches past where the
+    // next is solid (a less-turned copy there would show round the fingers as a ghost outline)
+    const R = (P.reach || 220) * 1.15
+    const step = 1 / BEND_RINGS
+    const f = step * 0.9
+    const rings: [number, boolean][][] = Array.from({ length: BEND_RINGS }, (_, i) => {
+        const a = i * step
+        const b = i === BEND_RINGS - 1 ? 1 : (i + 1) * step // the outermost ring runs to the edge
+        const stops: [number, boolean][] = i === 0 ? [[0, true]] : [[Math.max(0, a - f), false], [a, true]]
+        stops.push([Math.min(1, b), true])
+        if (b < 1) stops.push([Math.min(1, b + 0.0001), false])
+        return stops
+    })
     const img = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={W} height={H} preserveAspectRatio="none" /> : null)
     const pimg = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={PW} height={PH} preserveAspectRatio="none" /> : null)
     const body = (
@@ -181,6 +202,20 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
                     {mask("s", P.still)}
                     {mask("c", P.ctl)}
                     {mask("w", P.wave)}
+                    {rings.map((r, i) => (
+                        <React.Fragment key={i}>
+                            <radialGradient id={`${uid}g${i}`} gradientUnits="userSpaceOnUse" cx={P.pivot[0]} cy={P.pivot[1]} r={R}>
+                                {r.map(([o, v], j) => (
+                                    <stop key={j} offset={o} stopColor={v ? "#fff" : "#000"} />
+                                ))}
+                            </radialGradient>
+                            <mask id={`${uid}r${i}`} maskUnits="userSpaceOnUse" x={0} y={0} width={PW} height={PH}>
+                                <g mask={`url(#${uid}w)`}>
+                                    <rect x={0} y={0} width={PW} height={PH} fill={`url(#${uid}g${i})`} />
+                                </g>
+                            </mask>
+                        </React.Fragment>
+                    ))}
                 </defs>
                 <g mask={`url(#${uid}s)`}>{body}</g>
             </g>
@@ -192,9 +227,11 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
             </g>
             <g transform={`translate(${ox} 0)`}>
                 <g mask={`url(#${uid}c)`}>{body}</g>
-                <g ref={handRef}>
-                    <g mask={`url(#${uid}w)`}>{body}</g>
-                </g>
+                {rings.map((_, i) => (
+                    <g key={i} ref={(el) => { ringRefs.current[i] = el }}>
+                        <g mask={`url(#${uid}r${i})`}>{body}</g>
+                    </g>
+                ))}
                 <circle className="wv-pulse" cx={P.play[0]} cy={P.play[1]} r={P.play[2]} fill="none" stroke="#ffb347" strokeWidth="6" />
             </g>
         </svg>

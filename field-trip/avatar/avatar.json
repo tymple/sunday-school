@@ -443,7 +443,8 @@
      408.8,
      39.0
     ],
-    "drop": 48
+    "drop": 48,
+    "reach": 199.5
    },
    "christian-tee": {
     "src": "avatar/pose-christian-tee.webp",
@@ -469,7 +470,8 @@
      404.4,
      38.0
     ],
-    "drop": 39
+    "drop": 39,
+    "reach": 213.5
    },
    "john316-tee": {
     "src": "avatar/pose-john316-tee.webp",
@@ -495,7 +497,8 @@
      400.1,
      39.0
     ],
-    "drop": 34
+    "drop": 34,
+    "reach": 216.6
    },
    "varsity-b": {
     "src": "avatar/pose-varsity-b.webp",
@@ -521,7 +524,8 @@
      399.1,
      38.0
     ],
-    "drop": 34
+    "drop": 34,
+    "reach": 217.1
    },
    "good-vibes": {
     "src": "avatar/pose-good-vibes.webp",
@@ -547,7 +551,8 @@
      400.5,
      38.5
     ],
-    "drop": 35
+    "drop": 35,
+    "reach": 210.6
    },
    "smiley-tee": {
     "src": "avatar/pose-smiley-tee.webp",
@@ -573,7 +578,8 @@
      390.1,
      39.0
     ],
-    "drop": 34
+    "drop": 34,
+    "reach": 227.8
    },
    "flannel": {
     "src": "avatar/pose-flannel.webp",
@@ -599,7 +605,8 @@
      399.0,
      37.0
     ],
-    "drop": 31
+    "drop": 31,
+    "reach": 242.2
    },
    "utility-skirt": {
     "src": "avatar/pose-utility-skirt.webp",
@@ -625,7 +632,8 @@
      387.3,
      38.0
     ],
-    "drop": 31
+    "drop": 31,
+    "reach": 223.2
    }
   }
  }

@@ -181,7 +181,7 @@ def seat_head(B, SK, keep):
     drop = int(np.clip(y_c - 4 - y_hb + 10, 0, 50))  # the chin overlaps the collar by ~10 px
     head = np.roll(HEAD_FULL, drop, axis=0)
     yy, xx = np.mgrid[0:CH, 0:POSE_W]
-    slab = SK & ~keep & ~head & (yy < y_c + 6) & (xx > jaw.min() - 20) & (xx < jaw.max() + 20)
+    slab = SK & ~keep & ~head & (yy < y_c + 6) & (yy > y_hb - 120) & (xx > jaw.min() - 50) & (xx < jaw.max() + 50)
     slab = cv2.dilate(slab.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & SK & ~keep & ~head
     return B & ~slab, SK & ~slab, drop
 
@@ -322,18 +322,26 @@ for oid, (y0, y1) in zip(IDS, ROWS):
         skins[tid] = f"avatar/pose-skin-{oid}-{tid}.webp"
     k3 = np.ones((3, 3), np.uint8)
     WVd = cv2.dilate(WV.astype(np.uint8), k3, iterations=2).astype(bool)
-    save_mask(f"pose-still-{oid}", ~cv2.erode(WV.astype(np.uint8), k3, iterations=3).astype(bool))  # keeps a sliver under the wave seam
+    # the still layer keeps a sliver under the waving arm only at the cuff, where the bend starts and the two must
+    # meet without a seam; round the hand it keeps none, or the hand's old outline shows as the hand sways
+    P = T[:, :2] @ pivot + T[:, 2]
+    near_cuff = np.hypot(np.arange(POSE_W)[None, :] - P[0], np.arange(CH)[:, None] - P[1]) < 60
+    gone_wave = np.where(near_cuff, cv2.erode(WV.astype(np.uint8), k3, iterations=3).astype(bool), cv2.dilate(WVd.astype(np.uint8), k3, iterations=2).astype(bool))
+    save_mask(f"pose-still-{oid}", ~gone_wave)
     save_mask(f"pose-ctl-{oid}", cv2.dilate(AB.astype(np.uint8), k3).astype(bool) & ~WVd)
     save_mask(f"pose-wave-{oid}", WVd)
     P = T[:, :2] @ pivot + T[:, 2]
+    # how far the waving arm reaches from its pivot (the app bends it gradually over this length)
+    wy_, wx_ = np.nonzero(WVd)
+    reach = float(np.hypot(wx_ - P[0], wy_ - P[1]).max()) if wy_.size else 200.0
     # the orange play button on the controller (for the pulse ring)
     oh, os_, ov = hsv_of(big)
     org = largest((oh >= 6) & (oh <= 18) & (os_ > 170) & (ov > 180) & AB)
     oy, ox = np.nonzero(org)
     play = [round(float(ox.mean()), 1), round(float(oy.mean()), 1), round(float((ox.max() - ox.min()) / 2), 1)]
     pose["outfits"][oid] = {"src": f"avatar/pose-{oid}.webp", "skin": skins, "still": f"avatar/pose-still-{oid}.png", "ctl": f"avatar/pose-ctl-{oid}.png",
-                            "wave": f"avatar/pose-wave-{oid}.png", "pivot": [round(float(P[0]), 1), round(float(P[1]), 1)], "play": play, "drop": drop}
-    print(oid, "scale", round(float(K), 2), "pivot", pose["outfits"][oid]["pivot"], "head drop", drop)
+                            "wave": f"avatar/pose-wave-{oid}.png", "pivot": [round(float(P[0]), 1), round(float(P[1]), 1)], "play": play, "drop": drop, "reach": round(reach, 1)}
+    print(oid, "scale", round(float(K), 2), "pivot", pose["outfits"][oid]["pivot"], "head drop", drop, "reach", round(reach))
     if CHECK:
         checks.append((oid, big, B, SK, AB, WV))
 
