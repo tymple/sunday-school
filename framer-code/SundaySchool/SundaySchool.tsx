@@ -19,7 +19,7 @@ import HaloBoard from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- settings
 // moved from 7ec5e28 to pick up the ICB verse voice-overs (da2be09); everything else there is unchanged
-const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@5e1d1c7"
+const CDN = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@5cbfdc5"
 const WEEK = `${CDN}/ten-commandments`
 const GAME = `${WEEK}/game`
 const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-commandments/game/ground/asphalt-512.webp"
@@ -31,7 +31,7 @@ const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any)._
 // the landing page's white "Hop with Tenny!" button art (the empty sticker board reuses it)
 const HOP_PIN = `${GENESIS_BASE}genesis/pins/hop.webp`
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
-const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@5e1d1c7/field-trip/"
+const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@5cbfdc5/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
