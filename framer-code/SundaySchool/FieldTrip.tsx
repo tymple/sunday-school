@@ -36,7 +36,7 @@ export const DESTINATIONS: Dest[] = [
 const MAP_W = 2215
 const MAP_H = 1110
 // The camera. The whole painting fits the screen at the opening view, with SKY_VIEW px of sky above it and
-// the penguins' ice on the bottom edge; water (ocean-tile.webp) and sky fill whatever the painting leaves
+// the penguins' ice on the bottom edge; water (sea-l/sea-r.webp) and sky fill whatever the painting leaves
 // at the sides and top. The camera never shows below the painting, so the ice always sits on the bottom.
 const SKY_VIEW = 40 // sky above the painting at the opening view (map px): it has plenty painted in
 const SEA_TOP = 360 // where the side sea strips (map/sea-l.webp, sea-r.webp) start, a little above the horizon
@@ -1098,9 +1098,6 @@ const CSS = `
 .ft-sea{position:absolute;top:${SEA_TOP}px;bottom:0;width:6000px;pointer-events:none;background:var(--tile) 0 0/auto 100% repeat-x}
 .ft-sea-l{right:calc(100% - 1px);background-position:right top}
 .ft-sea-r{left:calc(100% - 1px);background-position:left top}
-.ft-map-sky{position:absolute;left:0;right:0;top:0;height:300px;overflow:hidden;pointer-events:none}
-.ft-map-sky img{position:absolute;left:-260px;animation:ft-drift linear infinite;filter:drop-shadow(0 6px 6px rgba(0,40,90,.12))}
-@keyframes ft-drift{from{transform:translateX(0)}to{transform:translateX(${MAP_W + 520}px)}}
 
 .ft-stop{position:absolute;width:0;height:0}
 .ft-stop-hit{position:absolute;left:-34px;top:-30px;width:68px;height:60px;border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
@@ -1232,7 +1229,6 @@ ${SAIL_LOOP}
 .ft-sheet li button strong{font:900 17px/1.1 Nunito,sans-serif;color:#242222}
 .ft-sheet li button span{font:700 14px/1.2 Nunito,sans-serif;color:#555}
 .ft-sheet li button:disabled{opacity:.6;cursor:default}
-.ft-note{margin:4px 0 8px;font:700 14px/1.3 Nunito,sans-serif;color:#555}
 
 /* the cloud bank */
 .ft-veil{position:absolute;inset:0;pointer-events:none;z-index:40}

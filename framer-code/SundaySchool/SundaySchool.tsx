@@ -529,9 +529,6 @@ const CSS = `
 .ss-finale .ss-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .ss-btn2{border:0;border-radius:999px;padding:14px 22px;font:700 18px/1 Fredoka,sans-serif;background:#FFE14A;color:#3a2a00;box-shadow:0 5px 0 #D9A400}
 .ss-btn2.ss-ghost{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
-.ss-confetti{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
-.ss-confetti i{position:absolute;top:-4%;width:10px;height:16px;border-radius:2px;animation:ssFall linear forwards}
-@keyframes ssFall{to{transform:translateY(115vh) rotate(720deg)}}
 
 @media (max-width:760px){
  .ss-stage{perspective-origin:38% calc(61% + 186px)}
@@ -1022,7 +1019,6 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     const [rightPicked, setRightPicked] = useState(false)
     const [reading, setReading] = useState<string>("")
     const [talking, setTalking] = useState(false)
-    const [confetti, setConfetti] = useState(0)
     const pendingStart = useRef(false)
     const introsHeard = useRef<Set<number>>(new Set())
     const reduced = useReducedMotion()
@@ -1313,18 +1309,6 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     }, [target.z, target.sx, target.sy, draw, reduced])
     const boardColor = BOARD[(n - 1) % 10].color
 
-    const confettiPieces = useMemo(() => {
-        if (!confetti) return []
-        const cols = ["#FFE14A", "#2DBE4E", "#1E9BE9", "#F2463C", "#F05BB5", "#8E44C8", "#F7B500"]
-        return Array.from({ length: 90 }, (_, i) => ({
-            left: Math.random() * 100,
-            delay: Math.random() * 0.8,
-            dur: 2.4 + Math.random() * 2,
-            color: cols[i % cols.length],
-            rot: Math.random() * 360,
-        }))
-    }, [confetti])
-
     return (
         <section ref={ref} className={`ss-game ${landed ? "ss-land" : ""} ${chalk ? "ss-chalk" : ""}`} aria-label="Hop to It, Tenny! game">
             <div className="ss-ground" />
@@ -1430,14 +1414,6 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
 
             {(phase === "question" || phase === "solved" || phase === "hopping") && (
                 <div className="ss-round ss-glass">Round {round + 1} of 4</div>
-            )}
-
-            {confettiPieces.length > 0 && (
-                <div className="ss-confetti" key={confetti}>
-                    {confettiPieces.map((p, i) => (
-                        <i key={i} style={{ left: `${p.left}%`, background: p.color, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s`, transform: `rotate(${p.rot}deg)` }} />
-                    ))}
-                </div>
             )}
         </section>
     )

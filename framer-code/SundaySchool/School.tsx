@@ -3,7 +3,7 @@
 // Inside: a working boombox (original songs only), merch previews (no shopping), the stickers on the door,
 // and the corkboard that opens My Stickers / Halo Score.
 import * as React from "react"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { usePlayer, playerAvatar } from "./Family.tsx"
 import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 

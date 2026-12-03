@@ -3,7 +3,6 @@
 // mirrors the rules in profiles/supabase/001_sunday_child_profiles.sql: consent before adding a child, one award per
 // (child, reward), Halo capped at 100, delete needs a recent sign-in. ?db=reset clears it, ?db=missing behaves as if
 // the migration hasn't run, ?parent=b signs in as a second family (to check one family can't see another's children).
-import * as React from "react"
 import { createRoot } from "react-dom/client"
 import SundaySchool from "../../framer-code/SundaySchool/SundaySchool.tsx"
 import * as family from "../../framer-code/SundaySchool/Family.tsx"

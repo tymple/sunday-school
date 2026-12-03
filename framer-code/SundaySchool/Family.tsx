@@ -6,7 +6,7 @@
 // child → My Profile avatar builder → play. Returning families: Who's Playing? Parent area behind a grown-up check;
 // deleting a profile also needs a fresh magic link (enforced in SQL).
 import * as React from "react"
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type AvatarSel } from "./Avatar.tsx"
 
 export const NOTICE_VERSION = "draft-2026-12-02" // bump when the parental notice text changes
@@ -750,7 +750,6 @@ export const CLOUD_CSS = `
 .ss-tile:hover:not(:disabled){filter:brightness(1.05)}
 .ss-tile:hover:not(:disabled)::before,.ss-tile:active:not(:disabled)::before{opacity:1;transform:none}
 .ss-tile:active:not(:disabled){transform:scale(.97)}
-.ss-tile.fm-guest:active:not(:disabled){transform:translateX(-50%) scale(.97)}
 .ss-roll{display:inline-block;height:1.3em;line-height:1.3em;overflow:hidden;vertical-align:middle}
 .ss-roll-track{display:flex;flex-direction:column;transition:transform .6s cubic-bezier(.22,1,.36,1)}
 .ss-roll-track>span{display:block;height:1.3em;white-space:nowrap}
@@ -765,7 +764,7 @@ export const CLOUD_CSS = `
 `
 
 const CSS = `${CLOUD_CSS}
-.fm-scrim *,.fm-chip-wrap *,.fm-guest{box-sizing:border-box}
+.fm-scrim *,.fm-chip-wrap *{box-sizing:border-box}
 .fm-scrim{position:fixed;inset:0;z-index:2147483050;display:grid;place-items:center;padding:28px 18px;background:rgba(13,30,60,.08);overflow:auto;overflow-x:hidden;font-family:Poppins,Nunito,system-ui,sans-serif}
 .fm-card{position:relative;isolation:isolate;width:min(380px,calc(100% - 120px));margin:clamp(110px,16vh,170px) 0 clamp(70px,10vh,120px);padding:6px 4px;display:flex;flex-direction:column;gap:12px;color:#242222}
 .fm-card::before{content:"";position:absolute;inset:calc(-12% - 36px) calc(-14% - 58px) calc(-10% - 32px);z-index:-2;pointer-events:none;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 16px 22px rgba(0,40,90,.28))}
@@ -799,21 +798,17 @@ const CSS = `${CLOUD_CSS}
 .fm-kid:hover,.fm-kid.fm-on{border-color:#FFE600}
 .fm-portrait{display:block;width:96px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fff,#d9ecf9)}
 .fm-sm{width:52px;flex:none}
-.fm-xs{width:38px}
 .fm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .fm-li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border-radius:16px;padding:8px 10px}
 .fm-name{flex:1;min-width:120px;min-height:44px}
 .fm-gate{position:fixed;inset:0;display:grid;place-items:center;background:rgba(13,30,60,.4);padding:18px}
 .fm-gate-card{width:min(340px,100%)}
 .fm-gate-card h3{margin:0;font:800 21px Poppins,Nunito,sans-serif;color:#1a4d82}
-.fm-guest{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:999px;background:#fff;padding:12px 26px;font:500 14.5px Poppins,Nunito,sans-serif;color:#242222;cursor:pointer;box-shadow:0 8px 20px rgba(0,30,70,.25);--tp-glow:rgba(255,213,38,.5)}
-.fm-guest small{font-size:12px;color:#5c6670}
 .fm-chip-wrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:2147482900;font-family:Nunito,system-ui,sans-serif}
 .fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:700 14.5px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
 .fm-chip-pic{padding:0;width:62px;height:62px;border-radius:50%;background:#fff;justify-content:center;overflow:hidden}
 .fm-chip-pic .fm-portrait{width:100%;height:100%;background:#fff}
 .fm-chip-pic:active{transform:scale(.96)}
-.fm-chip-guest{padding:10px 16px;font-size:14px}
 .fm-menu{margin-top:8px;background:#fff;border-radius:16px;box-shadow:0 10px 24px rgba(0,30,70,.25);display:flex;flex-direction:column;overflow:hidden}
 .fm-menu button{border:0;background:none;text-align:left;padding:12px 16px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px}
 .fm-menu button:hover{background:#f3efe6}

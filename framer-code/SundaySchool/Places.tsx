@@ -663,7 +663,6 @@ const CSS = `
 .pg-turn p{margin:12px 0 12px;font:800 19px/1.3 Nunito,sans-serif;color:#242222}
 .pg-phone{display:block;margin:0 auto;width:44px;height:74px;border-radius:9px;border:5px solid #70257C;animation:pg-turnit 2.4s ease-in-out infinite}
 @keyframes pg-turnit{0%,30%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
-.pg-rotate{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;border:0;border-radius:999px;padding:10px 16px;background:rgba(36,34,34,.78);color:#fff;font:800 13px/1.2 Nunito,sans-serif;white-space:nowrap}
 .pg-loading{position:absolute;inset:0;display:grid;place-items:center;font:800 20px Nunito,sans-serif;color:#fff}
 .pg-portrait .pg-top{flex-direction:column;gap:6px;max-width:calc(100vw - 24px)}
 .pg-portrait .pg-cloud{font-size:15px;padding:12px 18px 14px}
