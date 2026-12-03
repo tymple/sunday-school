@@ -5,7 +5,7 @@
 import * as React from "react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { usePlayer, playerAvatar, mamaSay, mamaStop } from "./Family.tsx"
-import { Puppet, useAvatarManifest } from "./Avatar.tsx"
+import { Puppet, useAvatarManifest, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 export type Track = { id: string; title: string; kind: "tape" | "cd"; src: string }
 type Spot = { id: string; label: string; box: [number, number, number, number] } // plate px: x0, y0, x1, y1
@@ -131,7 +131,7 @@ export default function School({
         const t = tracks[i]
         if (!t) return
         if (!audio.current) {
-            audio.current = new Audio()
+            audio.current = rescueMedia(new Audio())
             audio.current.onended = () => setCur((c) => {
                 const n = (c + 1) % tracks.length
                 setTimeout(() => playTrack(n), 400)
@@ -258,7 +258,7 @@ export default function School({
         : { transform: "none", transition: "none" }
 
     return (
-        <div className={`sc-root ${portrait ? "sc-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--soft" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--soft-tall" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
+        <div className={`sc-root ${portrait ? "sc-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--soft" as any]: cssUrl(`${base}ui/simple-cloud-wide.webp`), ["--soft-tall" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
             <style>{CSS}</style>
             <div className={`sc-fade ${fade ? "sc-fade-on" : ""}`} aria-hidden="true" />
             <div className="sc-stage" style={stageStyle}>

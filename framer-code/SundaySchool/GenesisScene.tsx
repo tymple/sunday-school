@@ -6,6 +6,7 @@
 // Assets: genesis/ in github.com/tymple/sunday-school (built by tools/prepare_genesis_assets.py).
 import * as React from "react"
 import { flushSync } from "react-dom"
+import { cdnFetch, cssUrl } from "./Avatar.tsx"
 
 // ---------------------------------------------------------------- catalog
 export type Tape = { id: string; title: string; youtubeId: string }
@@ -562,7 +563,7 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
                 <button {...nbTilt} className="gs-notebook" style={pct(L.notebook)} onClick={openLesson} aria-label="Open the lesson notebook">
                     <span className="gs-notebook-body">
                         <img src={notebookSrc} alt="" />
-                        <i className="gs-notebook-glare" style={{ WebkitMaskImage: `url(${notebookSrc})`, maskImage: `url(${notebookSrc})` }} aria-hidden="true" />
+                        <i className="gs-notebook-glare" style={{ WebkitMaskImage: cssUrl(`${notebookSrc}`), maskImage: cssUrl(`${notebookSrc}`) }} aria-hidden="true" />
                     </span>
                 </button>
 
@@ -649,7 +650,7 @@ class Sfx {
             Object.keys(SFX_LEVEL).map(async (n) => {
                 for (const ext of SFX_LONG.has(n) ? ["m4a", "wav"] : ["wav"]) {
                     try {
-                        const r = await fetch(`${this.base}${n}.${ext}`)
+                        const r = await cdnFetch(`${this.base}${n}.${ext}`)
                         if (!r.ok) continue
                         const ab = await r.arrayBuffer()
                         const buf: AudioBuffer = await new Promise((res, rej) => dec.decodeAudioData(ab, res, rej))
@@ -767,7 +768,7 @@ const ctl = ([l, t, r, b]: readonly number[]): React.CSSProperties => ({
 })
 // the same pixels of the TV art, so a pressed button can move without redrawing it
 const ctlArt = (src: string, [l, t, r, b]: readonly number[]): React.CSSProperties => ({
-    backgroundImage: `url(${src})`,
+    backgroundImage: cssUrl(`${src}`),
     backgroundSize: `${(1330 / (r - l)) * 100}% ${(1182 / (b - t)) * 100}%`,
     backgroundPosition: `${(l / (1330 - (r - l))) * 100}% ${(t / (1182 - (b - t))) * 100}%`,
 })
@@ -1219,7 +1220,7 @@ function ReflectivePin({ x, y, src, sky, label, onClick }: { x: number; y: numbe
         <button {...tilt} className="gs-pin" style={{ left: `${x}%`, top: `${y}%` }} onClick={onClick} aria-label={label}>
             <span className="gs-pin-body">
                 <img src={src} alt="" />
-                <i className="gs-pin-sky" style={{ backgroundImage: `url(${sky})` }} aria-hidden="true" />
+                <i className="gs-pin-sky" style={{ backgroundImage: cssUrl(`${sky}`) }} aria-hidden="true" />
                 <i className="gs-pin-glare" aria-hidden="true" />
             </span>
         </button>

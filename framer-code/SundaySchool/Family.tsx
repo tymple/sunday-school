@@ -7,7 +7,7 @@
 // deleting a profile also needs a fresh magic link (enforced in SQL).
 import * as React from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type AvatarSel } from "./Avatar.tsx"
+import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type AvatarSel, cdnPlay, cssUrl } from "./Avatar.tsx"
 
 export const NOTICE_VERSION = "draft-2026-12-02" // bump when the parental notice text changes
 const ACTIVE_KEY = "ss-active-child"
@@ -440,7 +440,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
 
     const years = Array.from({ length: 90 }, (_, i) => new Date().getFullYear() - i)
     return (
-        <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
+        <div className="fm-scrim" role="dialog" aria-modal="true" style={{ ["--cloud" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
             <style>{CSS}</style>
             <div className={`fm-card ${stage === "who" ? "fm-wide" : ""}`}>
                 {stage === "unavailable" && (
@@ -831,7 +831,7 @@ const mamaLastPick: Record<string, number> = {}
 const MAMA_POOLS = { yay: 7, try: 5, win: 4 } as const
 function mamaAudio() {
     if (!mamaEl) {
-        mamaEl = new Audio()
+        mamaEl = new Audio() // cdnPlay() steps through the CDN fallbacks for her lines
         mamaEl.preload = "auto"
     }
     return mamaEl
@@ -892,10 +892,13 @@ export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQu
             res(ok)
         }
         a.onended = () => end(true)
-        a.onerror = () => end(false)
-        a.src = `${base}vo/big-mama/${key}.m4a`
-        a.currentTime = 0
-        a.play().catch(() => end(false))
+        a.onerror = null
+        // a refused CDN file is tried again, then fetched from GitHub, before the line counts as failed
+        cdnPlay(a, `${base}vo/big-mama/${key}.m4a`).then((ok) => {
+            if (t !== mamaTok) return
+            if (!ok) return end(false)
+            a.onerror = () => end(false)
+        })
     })
 }
 /** A short reaction from a pool (never the same one twice running); skipped while she's talking or if one played lately. */

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import StickerPeel from "./StickerPeel.tsx"
 import { loadProgress } from "./ChicagoGame.tsx"
 import { playerKey, syncPlacements, usePlayer, mamaSay } from "./Family.tsx"
-import { Puppet, useAvatarManifest } from "./Avatar.tsx"
+import { Puppet, useAvatarManifest, cssUrl } from "./Avatar.tsx"
 
 export type StickerDef = { id: string; label: string; src: string; w: number } // w = width as a share of the cork
 const PROGRESS_KEY = "ss-ft-progress"
@@ -216,7 +216,7 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                     </div>
                 )}
                 <HaloRing score={prog.halo} />
-                <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
+                <div className="hb-board" style={{ backgroundImage: cssUrl(`${base}halo/corkboard.webp`) }}>
                     <h2 className="hb-sr">My stickers</h2>
                     <div className="hb-cork" ref={cork}>
                         {earned

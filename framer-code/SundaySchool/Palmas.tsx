@@ -11,6 +11,7 @@
 import * as React from "react"
 import { playerKey, syncFieldTrip, mamaSay, mamaStop } from "./Family.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { cdnFetch, cssUrl } from "./Avatar.tsx"
 
 type Inst = "bongos" | "shakers" | "claves"
 const LANES: { id: Inst; word: string; key: string; color: string; glow: string }[] = [
@@ -75,7 +76,7 @@ class Band {
     shakeTurn = 0
     load(dir: string) {
         Object.entries(SAMPLES).forEach(([k, s]) => {
-            fetch(dir + s.file)
+            cdnFetch(dir + s.file)
                 .then((r) => r.arrayBuffer())
                 .then((a) => this.ctx.decodeAudioData(a))
                 .then((b) => (this.buf[k] = b))
@@ -384,7 +385,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
     const preview = BEAT_MAP.preview.map((c) => LANES.find((l) => l.id === CODE[c])!)
 
     return (
-        <div className={`pb-root ${portrait ? "pb-portrait" : ""}`} style={{ ["--sc-wide" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--sc" as any]: `url(${base}ui/simple-cloud-original.webp)` }}>
+        <div className={`pb-root ${portrait ? "pb-portrait" : ""}`} style={{ ["--sc-wide" as any]: cssUrl(`${base}ui/simple-cloud-wide.webp`), ["--sc" as any]: cssUrl(`${base}ui/simple-cloud-original.webp`) }}>
             <style>{CSS}</style>
             <div className="pb-stage" style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
                 <img className="pb-plate" src={`${base}${P.plate}`} alt="A colourful plaza in Palmas, Brazil, with a wooden sign, a woven mat and the Christ statue on the hill" draggable={false} />

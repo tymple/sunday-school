@@ -9,7 +9,7 @@ import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
 import { usePlayer, playerAvatar, mamaSay, mamaStop, mamaMute } from "./Family.tsx"
-import { Puppet, useAvatarManifest } from "./Avatar.tsx"
+import { Puppet, useAvatarManifest, cdnFetch, cssUrl, useCdn } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
@@ -312,7 +312,7 @@ function RoundButton({ kind, label, onClick, children, pressed }: { kind: "purpl
 export function CloudPanel({ base, children, className = "", style, as = "div", cloud = "original", ...rest }: { base: string; children: React.ReactNode; className?: string; style?: React.CSSProperties; as?: "div" | "button"; cloud?: "original" | "wide" } & Record<string, any>) {
     const Tag = as as any
     return (
-        <Tag className={`ft-cloud ${className}`} style={{ ...style, ["--cloud" as any]: `url(${base}ui/simple-cloud-${cloud}.webp)` }} {...rest}>
+        <Tag className={`ft-cloud ${className}`} style={{ ...style, ["--cloud" as any]: cssUrl(`${base}ui/simple-cloud-${cloud}.webp`) }} {...rest}>
             <span className="ft-cloud-body">{children}</span>
         </Tag>
     )
@@ -423,7 +423,7 @@ function useAmbient(base: string, on: boolean) {
     const [a, setA] = useState<Record<string, Amb> | null>(null)
     useEffect(() => {
         if (!on) return
-        if (!ambPromise) ambPromise = fetch(`${base}map/ambient.json`).then((r) => r.json())
+        if (!ambPromise) ambPromise = cdnFetch(`${base}map/ambient.json`).then((r) => r.json())
         ambPromise.then(setA).catch(() => setA(null))
     }, [base, on])
     return on ? a : null
@@ -637,8 +637,8 @@ function WorldMap({
         <div className={`ft-mapview ${below ? "ft-below" : ""}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
             <div ref={layer} className="ft-map" style={{ width: MAP_W, height: MAP_H, transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.s})`, ["--inv" as any]: 1 / cam.s }}>
                 <div className="ft-sky" />
-                <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: `url(${base}map/sea-l.webp)` }} />
-                <div className="ft-sea ft-sea-r" style={{ ["--tile" as any]: `url(${base}map/sea-r.webp)` }} />
+                <div className="ft-sea ft-sea-l" style={{ ["--tile" as any]: cssUrl(`${base}map/sea-l.webp`) }} />
+                <div className="ft-sea ft-sea-r" style={{ ["--tile" as any]: cssUrl(`${base}map/sea-r.webp`) }} />
                 <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
                 {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
                 {amb && <Ambient base={base} amb={amb} />}
@@ -710,7 +710,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
         await wait(420)
         setPan(null)
     }
-    const cloudBg = `url(${base}ui/cotton-cloud.webp)`
+    const cloudBg = cssUrl(`${base}ui/cotton-cloud.webp`)
     return (
         <div className={`ft-scene ${landing ? "ft-scene-landing" : ""}`}>
             {dest.id === "chicago" && game ? (
@@ -781,6 +781,7 @@ export default function FieldTrip({
     music?: Track[] // boombox songs (original recordings only)
     goTo?: DestId | null // open straight on the way to this place (the empty sticker board's Hop with Tenny)
 }) {
+    useCdn()
     const vp = useViewport()
     const sysReduced = useSystemReducedMotion()
     const [settings, setSettingsState] = useState<Settings>(() => (typeof window === "undefined" ? { sound: true, calm: false, skipTravel: false } : loadSettings()))

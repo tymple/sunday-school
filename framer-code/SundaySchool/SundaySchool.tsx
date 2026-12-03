@@ -14,7 +14,7 @@ import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
 import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, Roll, CLOUD_CSS } from "./Family.tsx"
-import { WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
+import { WavingPuppet, useAvatarManifest, cdnFetch, cssUrl, rescueMedia, useCdn } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
 // ---------------------------------------------------------------- settings
@@ -279,7 +279,7 @@ class Voice {
     }
     ensure() {
         if (!this.el) {
-            this.el = new Audio()
+            this.el = rescueMedia(new Audio())
             this.el.preload = "auto"
         }
         return this.el
@@ -332,7 +332,7 @@ class Voice {
 const sfx = (name: string, volume = 0.7) => {
     if (SOUND_OFF) return
     try {
-        const a = new Audio(`${GAME}/sfx/${name}.mp3`)
+        const a = rescueMedia(new Audio(`${GAME}/sfx/${name}.mp3`))
         a.volume = volume
         a.play().catch(() => {})
     } catch {}
@@ -637,7 +637,7 @@ function Logo() {
             {LOGO_CARDS.map((c, i) => (
                 <div key={c.k} className="ss-card" ref={(el) => (cardRefs.current[i] = el)} style={{ ...pos(c), transform: "scale(0.001)" }}>
                     <img src={c.src} alt="" draggable={false} style={{ position: "relative" }} />
-                    <div className="ss-spot" style={{ WebkitMaskImage: `url(${c.src})`, maskImage: `url(${c.src})` } as any} />
+                    <div className="ss-spot" style={{ WebkitMaskImage: cssUrl(`${c.src}`), maskImage: cssUrl(`${c.src}`) } as any} />
                 </div>
             ))}
         </h1>
@@ -767,7 +767,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
     const shown = open
     const line = size.h / 22
     // the left page (and the back of the cover) use the very same paper drawing as the right page, so the ruled lines and header match
-    const paperBg: React.CSSProperties = paper ? { backgroundImage: `url(${paper})`, backgroundSize: "100% 100%", backgroundPosition: "0 0" } : {}
+    const paperBg: React.CSSProperties = paper ? { backgroundImage: cssUrl(`${paper}`), backgroundSize: "100% 100%", backgroundPosition: "0 0" } : {}
     return (
         <Portal>
             <div
@@ -834,7 +834,7 @@ function Notebook({ open, onClose, origin }: { open: boolean; onClose: () => voi
                                     setDl("busy")
                                     track("lesson_download")
                                     const finish = () => (setDl("done"), setTimeout(() => setDl("idle"), 3000))
-                                    fetch(LESSON_PDF)
+                                    cdnFetch(LESSON_PDF)
                                         .then((r) => r.blob())
                                         .then((b) => {
                                             const u = URL.createObjectURL(b)
@@ -1025,7 +1025,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     }, [])
 
     useEffect(() => {
-        fetch(`${GAME}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
+        cdnFetch(`${GAME}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
         const r = parseInt(localStorage.getItem(ROUND_KEY) || "0", 10)
         setRound(isNaN(r) ? 0 : r % 4)
     }, [])
@@ -1468,7 +1468,7 @@ function SundayLogin() {
         }
     }
     return (
-        <div className="ss-login" style={{ ["--cloud" as any]: `url(${FIELD_TRIP_BASE}ui/simple-cloud-wide.webp)` }}>
+        <div className="ss-login" style={{ ["--cloud" as any]: cssUrl(`${FIELD_TRIP_BASE}ui/simple-cloud-wide.webp`) }}>
             <style>{CLOUD_CSS}</style>
             {/* the landing page's live logo: the letter cards pop in, swell under the pointer and wave now and then */}
             <div className="ss-login-logo">
@@ -1568,6 +1568,7 @@ function useDeviceViewport() {
 
 function SundaySchoolPage() {
     useDeviceViewport()
+    useCdn() // a CDN file that needed its fallback re-renders the page with it
     useFonts()
     const session = useSession()
     const voice = useMemo(() => new Voice(), [])

@@ -7,6 +7,7 @@ import * as React from "react"
 import { playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
+import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 export type PlaceId = "baa" | "salt" | "timbuktu" | "bird-island" | "happy-valley" | "palmas"
 export const PLACE_IDS: PlaceId[] = ["baa", "salt", "timbuktu", "bird-island", "happy-valley", "palmas"]
@@ -17,7 +18,7 @@ let dataPromise: Promise<PlacesData> | null = null
 function usePlaces(base: string) {
     const [d, setD] = useState<PlacesData | null>(null)
     useEffect(() => {
-        if (!dataPromise) dataPromise = fetch(`${base}places/places.json`).then((r) => r.json())
+        if (!dataPromise) dataPromise = cdnFetch(`${base}places/places.json`).then((r) => r.json())
         dataPromise.then(setD).catch(() => {})
     }, [base])
     return d
@@ -82,7 +83,7 @@ const sfxCache: Record<string, HTMLAudioElement> = {}
 function ding(src: string, sound: boolean, vol = 0.5) {
     if (!sound || !src) return
     try {
-        const a = (sfxCache[src] ||= new Audio(src)).cloneNode() as HTMLAudioElement
+        const a = rescueMedia((sfxCache[src] ||= rescueMedia(new Audio(src))).cloneNode() as HTMLAudioElement)
         a.volume = vol
         a.play().catch(() => {})
     } catch {}
@@ -280,7 +281,7 @@ function DragPlace({
     useEffect(() => {
         const pre = id === "baa" ? ["bleat-1", "bleat-2"] : id === "bird-island" ? ["chirp"] : id === "happy-valley" ? ["bin"] : []
         pre.forEach((n) => {
-            const a = (sfxCache[`${base}sfx/${n}.m4a`] ||= new Audio(`${base}sfx/${n}.m4a`))
+            const a = (sfxCache[`${base}sfx/${n}.m4a`] ||= rescueMedia(new Audio(`${base}sfx/${n}.m4a`)))
             a.preload = "auto"
         })
     }, [id, base])
@@ -512,9 +513,9 @@ function DragPlace({
     const instructionTop = portrait ? 84 : short ? 8 : 18
 
     return (
-        <div className={`pg-root ${portrait ? "pg-portrait" : ""} ${short ? "pg-short" : ""}`} style={{ ["--sc-wide" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--sc" as any]: `url(${base}ui/simple-cloud-original.webp)` }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div className={`pg-root ${portrait ? "pg-portrait" : ""} ${short ? "pg-short" : ""}`} style={{ ["--sc-wide" as any]: cssUrl(`${base}ui/simple-cloud-wide.webp`), ["--sc" as any]: cssUrl(`${base}ui/simple-cloud-original.webp`) }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <style>{CSS}</style>
-            {!fit.full && <div className="pg-backdrop" style={{ backgroundImage: `url(${base}${P.plate})` }} aria-hidden="true" />}
+            {!fit.full && <div className="pg-backdrop" style={{ backgroundImage: cssUrl(`${base}${P.plate}`) }} aria-hidden="true" />}
             <div className="pg-stage" ref={stage} style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
                 <img className="pg-plate" src={`${base}${P.plate}`} alt="" draggable={false} />
 

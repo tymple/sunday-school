@@ -7,6 +7,7 @@
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
+import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 // ---------------------------------------------------------------- data (same files as the original game)
 type Clip = { file: string; text: string; seconds?: number }
@@ -92,7 +93,7 @@ class Voice {
     }
     ensure() {
         if (!this.el) {
-            this.el = new Audio()
+            this.el = rescueMedia(new Audio())
             this.el.preload = "auto"
         }
         return this.el
@@ -290,7 +291,7 @@ export default function ChicagoGame({
     const sfx = (name: string, volume = 0.7) => {
         if (!sound) return
         try {
-            const a = new Audio(`${game}/sfx/${name}.mp3`)
+            const a = rescueMedia(new Audio(`${game}/sfx/${name}.mp3`))
             a.volume = volume
             a.play().catch(() => {})
         } catch {}
@@ -304,7 +305,7 @@ export default function ChicagoGame({
     const [manifest, setManifest] = useState<Manifest | null>(null)
     const [round, setRound] = useState(0)
     useEffect(() => {
-        fetch(`${game}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
+        cdnFetch(`${game}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
         const r = parseInt(localStorage.getItem(playerKey(ROUND_KEY)) || "0", 10)
         setRound(isNaN(r) ? 0 : r % 4)
     }, [game])
@@ -560,7 +561,7 @@ export default function ChicagoGame({
     const title = C ? C.title.text.replace(/\b\w/g, (c) => c.toUpperCase()) : ""
 
     return (
-        <div className={`cg-root ${portrait ? "cg-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--sct" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
+        <div className={`cg-root ${portrait ? "cg-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--sct" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
             <style>{CSS}</style>
             <div className={`cg-stage ${landing ? "cg-landing" : ""}`} style={{ width: PLATE.w, height: PLATE.h, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
                 <img className="cg-plate" src={`${base}scenes/chicago-courtyard.webp`} alt="Chicago: a brick courtyard with a hopscotch board in front of a red brick church" draggable={false} />

@@ -22,7 +22,7 @@ let manifestP: Promise<AvatarManifest> | null = null
 export function useAvatarManifest(base: string) {
     const [m, setM] = useState<AvatarManifest | null>(null)
     useEffect(() => {
-        if (!manifestP) manifestP = fetch(`${base}avatar/avatar.json`).then((r) => r.json())
+        if (!manifestP) manifestP = cdnFetch(`${base}avatar/avatar.json`).then((r) => r.json())
         manifestP.then(setM).catch(() => {})
     }, [base])
     return m
@@ -59,19 +59,126 @@ export function puppetLayers(m: AvatarManifest, a: AvatarSel) {
     }
 }
 
+// ---------------------------------------------------------------- CDN rescue (shared by every Sunday School file)
+// The CDN (jsDelivr) refuses files of this repo at random ("package size exceeded") wherever its cache is cold, so
+// anything loaded from it gets a second try and then the same file straight from GitHub at the same commit:
+//  · <img>, SVG <image>, <video>/<source> and <audio> in the page are repaired by one document-wide error listener;
+//  · CSS backgrounds go through cssUrl(), JSON and sound data through cdnFetch(), Big Mama's lines through cdnPlay(),
+//    and detached Audio objects through rescueMedia();
+//  · once a fallback works, cdnUrl() hands it out everywhere and useCdn() re-renders whoever asked for it.
+const CDN_GH = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/
+const cdnWorks = new Map<string, string>() // original CDN URL → the address that loaded
+const cdnOrig = new Map<string, string>() // fallback address → original CDN URL
+export function cdnFallbacks(url: string): string[] {
+    const g = CDN_GH.exec(url)
+    if (!g) return [url]
+    const list = [url, `${url}${url.includes("?") ? "&" : "?"}retry=1`, `https://raw.githubusercontent.com/${g[1]}/${g[2]}/${g[3]}/${g[4].split("?")[0]}`]
+    list.slice(1).forEach((u) => cdnOrig.set(u, url))
+    return list
+}
+/** The address to use for a CDN file: the original, or the fallback that worked for it. */
+export function cdnUrl(url: string) {
+    return cdnWorks.get(url) || url
+}
+let cdnVer = 0
+let cdnBumpT: any = 0
+function cdnFound(orig: string, u: string) {
+    if (cdnWorks.get(orig) === u) return
+    cdnWorks.set(orig, u)
+    if (u === orig || typeof window === "undefined") return
+    clearTimeout(cdnBumpT)
+    cdnBumpT = setTimeout(() => (cdnVer++, window.dispatchEvent(new Event("ss-cdn"))), 30)
+}
+function cdnNext(cur: string): string | null {
+    const orig = cdnOrig.get(cur) || cur
+    const list = cdnFallbacks(orig)
+    const i = list.indexOf(cur)
+    return i >= 0 && i < list.length - 1 ? list[i + 1] : null
+}
+/** Re-render when a CDN file turns out to need its fallback (for CSS backgrounds that cannot repair themselves). */
+export function useCdn() {
+    const [, set] = useState(cdnVer)
+    useEffect(() => {
+        const f = () => set(cdnVer)
+        window.addEventListener("ss-cdn", f)
+        return () => window.removeEventListener("ss-cdn", f)
+    }, [])
+}
+/** `url("…")` for a CSS background or mask; a failing CDN image is checked and swapped for its fallback. */
+export function cssUrl(url: string) {
+    if (CDN_GH.test(url) && !cdnWorks.has(url)) preload(url)
+    return `url("${cdnUrl(url)}")`
+}
+/** fetch() through the fallbacks; resolves with the first good response (or the last one). */
+export async function cdnFetch(url: string, init?: RequestInit): Promise<Response> {
+    const tries = cdnFallbacks(cdnUrl(url) === url ? url : cdnUrl(url))
+    let last: any = null
+    for (let i = 0; i < tries.length; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 300 * i))
+        try {
+            const r = await fetch(tries[i], init)
+            if (r.ok) return cdnFound(url, tries[i]), r
+            last = r
+        } catch (e) {
+            last = e
+        }
+    }
+    if (last instanceof Response) return last
+    throw last || new Error("fetch failed")
+}
+/** Point a media element at a CDN file and play it, stepping through the fallbacks if it will not load. */
+export async function cdnPlay(el: HTMLMediaElement, url: string): Promise<boolean> {
+    const first = cdnUrl(url)
+    const tries = first === url ? cdnFallbacks(url) : [first]
+    for (let i = 0; i < tries.length; i++) {
+        el.src = tries[i]
+        el.currentTime = 0
+        try {
+            await el.play()
+            cdnFound(url, tries[i])
+            return true
+        } catch (e: any) {
+            if (e?.name === "NotAllowedError" || e?.name === "AbortError") return false // blocked or interrupted, not a load failure
+        }
+    }
+    return false
+}
+function cdnRepair(el: Element) {
+    const media = el instanceof HTMLMediaElement
+    const cur = el instanceof HTMLImageElement ? el.currentSrc || el.src : el instanceof SVGImageElement ? el.href.baseVal : el instanceof HTMLSourceElement || media ? (el as any).src : ""
+    if (!cur || (!CDN_GH.test(cur) && !cdnOrig.has(cur))) return
+    const next = cdnNext(cur)
+    if (!next) return
+    setTimeout(() => {
+        if (el instanceof HTMLImageElement) el.src = next
+        else if (el instanceof SVGImageElement) el.setAttribute("href", next)
+        else if (el instanceof HTMLSourceElement) {
+            el.src = next
+            ;(el.parentElement as HTMLMediaElement | null)?.load?.()
+        } else if (media) (el as HTMLMediaElement).src = next
+    }, cdnOrig.has(cur) ? 300 : 120)
+}
+function cdnLoaded(el: Element) {
+    const cur = el instanceof HTMLImageElement ? el.currentSrc || el.src : el instanceof SVGImageElement ? el.href.baseVal : (el as any).currentSrc || (el as any).src || ""
+    const orig = cur && cdnOrig.get(cur)
+    if (orig) cdnFound(orig, cur)
+}
+/** A detached Audio/Video element repairs its own source the same way (it plays from the fallback next time). */
+export function rescueMedia<T extends HTMLMediaElement>(el: T): T {
+    el.addEventListener("error", () => cdnRepair(el))
+    el.addEventListener("loadeddata", () => cdnLoaded(el))
+    return el
+}
+if (typeof document !== "undefined" && !(window as any).__ssCdnRescue) {
+    ;(window as any).__ssCdnRescue = true
+    document.addEventListener("error", (e) => e.target instanceof Element && cdnRepair(e.target), true)
+    document.addEventListener("load", (e) => e.target instanceof Element && cdnLoaded(e.target), true)
+    document.addEventListener("loadeddata", (e) => e.target instanceof Element && cdnLoaded(e.target), true)
+}
+
 // Every layer is decoded before it is shown, and the last complete puppet stays up meanwhile: no frame with a
 // missing head or bare arms while a new skin tone loads.
-// The CDN (jsDelivr) refuses files of this repo at random ("package size exceeded") wherever its cache is cold, so a
-// layer that fails is tried again, then fetched straight from GitHub at the same commit. `ready` maps each layer's
-// URL to the address that actually worked.
-const ready = new Map<string, string>()
 const pending = new Map<string, Promise<boolean>>()
-const CDN_GH = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/
-const fallbacks = (url: string) => {
-    const g = CDN_GH.exec(url)
-    const raw = g ? `https://raw.githubusercontent.com/${g[1]}/${g[2]}/${g[3]}/${g[4]}` : null
-    return [url, `${url}${url.includes("?") ? "&" : "?"}retry=1`, ...(raw ? [raw] : [])]
-}
 const loadOne = (src: string) =>
     new Promise<boolean>((res) => {
         const im = new Image()
@@ -81,18 +188,18 @@ const loadOne = (src: string) =>
         im.src = src
     })
 export function layerSrc(url: string) {
-    return ready.get(url) || url
+    return cdnUrl(url)
 }
 export function preload(url: string): Promise<boolean> {
-    if (ready.has(url)) return Promise.resolve(true)
+    if (cdnWorks.has(url)) return Promise.resolve(true)
     let p = pending.get(url)
     if (!p) {
         p = (async () => {
-            const tries = fallbacks(url)
+            const tries = cdnFallbacks(url)
             for (let i = 0; i < tries.length; i++) {
                 if (i) await new Promise((r) => setTimeout(r, 350 * i))
                 if (await loadOne(tries[i])) {
-                    ready.set(url, tries[i])
+                    cdnFound(url, tries[i])
                     pending.delete(url)
                     return true
                 }
@@ -106,11 +213,11 @@ export function preload(url: string): Promise<boolean> {
 }
 function useReadyLayers(urls: string[]) {
     const key = urls.join("|")
-    const [shown, setShown] = useState<{ key: string; urls: string[] }>(() => ({ key: urls.every((u) => ready.has(u)) ? key : "", urls: urls.every((u) => ready.has(u)) ? urls : [] }))
+    const [shown, setShown] = useState<{ key: string; urls: string[] }>(() => ({ key: urls.every((u) => cdnWorks.has(u)) ? key : "", urls: urls.every((u) => cdnWorks.has(u)) ? urls : [] }))
     const [slow, setSlow] = useState(false)
     useEffect(() => {
         if (shown.key === key) return
-        if (urls.every((u) => ready.has(u))) return setShown({ key, urls })
+        if (urls.every((u) => cdnWorks.has(u))) return setShown({ key, urls })
         let live = true
         const t = setTimeout(() => live && setSlow(true), 160)
         Promise.all(urls.map(preload)).then((ok) => {
