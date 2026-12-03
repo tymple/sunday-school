@@ -235,7 +235,7 @@ function FieldTripIntro({
             </div>
             <div className={`fti-bus ${settle ? "fti-bus-settle" : ""}`} style={busStyle}>
                 <div className="fti-bus-b">
-                    <img src={`${base}bus/front34-left.webp`} alt="" draggable={false} />
+                    <img src={`${base}bus/intro-big-mama.webp`} alt="" draggable={false} />
                 </div>
                 {/* the child stands by the door, waves, then steps on board as the words leave */}
                 {kid && <div className="fti-kid">{kid}</div>}
