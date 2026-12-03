@@ -9,7 +9,7 @@
 // here until the Shout Day instrumental arrives.
 // No points, no lives, misses never stop the music.
 import * as React from "react"
-import { playerKey, syncFieldTrip } from "./Family.tsx"
+import { playerKey, syncFieldTrip, mamaSay, mamaStop } from "./Family.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 type Inst = "bongos" | "shakers" | "claves"
@@ -219,9 +219,31 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
     // arrival: the bus pulls in, Big Mama's line, then the start screen
     useEffect(() => {
         if (phase !== "arrive") return
-        const t = setTimeout(() => setPhase("start"), 6200)
-        return () => clearTimeout(t)
+        let live = true
+        let said = false
+        let parked = false
+        const next = () => live && said && parked && setPhase((p) => (p === "arrive" ? "start" : p))
+        const t = setTimeout(() => ((parked = true), next()), 6200)
+        const v = setTimeout(() => mamaSay(base, "palmas-arrive", { sound }).finally(() => ((said = true), next())), 900)
+        return () => {
+            live = false
+            clearTimeout(t)
+            clearTimeout(v)
+        }
     }, [phase])
+    // the start screen: she explains while the pattern shows (the music starts on PLAY, so she hushes then)
+    useEffect(() => {
+        if (phase === "start") {
+            const t = setTimeout(() => mamaSay(base, "palmas-instr", { sound }), 300)
+            return () => clearTimeout(t)
+        }
+        if (phase === "count") mamaStop()
+        if (phase === "done") {
+            const t = setTimeout(() => mamaSay(base, "palmas-done", { sound }), 600)
+            return () => clearTimeout(t)
+        }
+    }, [phase])
+    useEffect(() => () => mamaStop(), [])
 
     const ensureBand = () => {
         if (!band.current) {
@@ -362,7 +384,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
     const preview = BEAT_MAP.preview.map((c) => LANES.find((l) => l.id === CODE[c])!)
 
     return (
-        <div className={`pb-root ${portrait ? "pb-portrait" : ""}`} style={{ ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }}>
+        <div className={`pb-root ${portrait ? "pb-portrait" : ""}`} style={{ ["--sc-wide" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--sc" as any]: `url(${base}ui/simple-cloud-original.webp)` }}>
             <style>{CSS}</style>
             <div className="pb-stage" style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
                 <img className="pb-plate" src={`${base}${P.plate}`} alt="A colourful plaza in Palmas, Brazil, with a wooden sign and a woven mat" draggable={false} />
@@ -390,13 +412,13 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
             {phase === "arrive" && (
                 <>
                     <div className={`pb-bus ${quick ? "" : "pb-bus-go"}`} aria-hidden="true">
-                        <img src={`${base}bus/front34-left.webp`} alt="" />
+                        <img src={`${base}bus/intro-big-mama.webp`} alt="" />
                     </div>
                     <div className="pb-say" role="status">
                         {bigMama && <img src={bigMama} alt="" />}
-                        <p>“Babies, we’ve made it to Palmas, Brazil! The Bible tells us to praise the Lord with instruments. Let’s make a joyful noise and see if you can keep up with the beat!”</p>
+                        <p>“Welcome to Brazil, babies! Big Mama came to make a joyful noise!”</p>
                     </div>
-                    <button type="button" className="pb-skip" onClick={() => setPhase("start")}>
+                    <button type="button" className="pb-skip" onClick={() => (mamaStop(), setPhase("start"))}>
                         Skip ›
                     </button>
                 </>
@@ -535,8 +557,9 @@ const CSS = `
 .pb-bus img{width:100%;display:block;filter:drop-shadow(0 16px 12px rgba(0,0,0,.35))}
 .pb-bus-go{animation:pb-busin 6.2s cubic-bezier(.25,.6,.3,1) both}
 @keyframes pb-busin{0%{transform:translate(70vw,-14vh) scale(.42)}26%{transform:translate(0,0) scale(1)}30%{transform:translate(0,0) rotate(-1.2deg)}34%,84%{transform:translate(0,0) rotate(0)}100%{transform:translate(-75vw,4vh) scale(1.15)}}
-.pb-say{position:absolute;right:max(16px,3vw);top:max(80px,10vh);z-index:5;width:min(520px,88vw);display:flex;gap:12px;align-items:center;padding:30px 42px 32px;background:radial-gradient(closest-side,#FAF5ED 74%,rgba(250,245,237,0)) center/88% 78% no-repeat,var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 8px 12px rgba(0,40,90,.25));animation:pb-pop .5s 1.4s both}
-.pb-say img{width:62px;height:62px;border-radius:50%;flex:none;border:3px solid #fff;background:#FFE600}
+.pb-say{position:absolute;right:max(44px,6vw);top:max(90px,13vh);z-index:5;width:min(440px,80vw);isolation:isolate;display:flex;gap:12px;align-items:center;padding:4px 6px;filter:drop-shadow(0 8px 12px rgba(0,40,90,.25));animation:pb-pop .5s 1.4s both}
+.pb-say::before{content:"";position:absolute;inset:-48% -14%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
+.pb-say img{width:64px;height:auto;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
 .pb-say p{margin:0;font:800 clamp(14px,1.45vw,18px)/1.35 Nunito,sans-serif;color:#242222}
 .pb-skip{position:absolute;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 @keyframes pb-pop{from{transform:scale(.85);opacity:0}}
@@ -553,9 +576,11 @@ const CSS = `
 .pb-dot{width:7px;height:7px;border-radius:50%;background:#70257C;opacity:.7}
 
 /* play */
-.pb-top{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:10px;align-items:center;z-index:6;max-width:calc(100vw - 200px)}
-.pb-cloud{padding:20px 38px 22px;font:800 clamp(16px,1.8vw,23px)/1.15 Nunito,sans-serif;color:#242222;text-align:center;background:radial-gradient(closest-side,#FAF5ED 72%,rgba(250,245,237,0)) center/86% 74% no-repeat,var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 6px 10px rgba(0,40,90,.25))}
-.pb-count{display:flex;align-items:center;gap:6px;padding:16px 26px 18px}
+.pb-top{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:clamp(34px,4vw,56px);align-items:center;z-index:6;max-width:calc(100vw - 230px);margin-top:clamp(20px,2.6vw,30px)}
+.pb-cloud{position:relative;isolation:isolate;padding:16px 14px;max-width:14em;text-wrap:balance;font:800 clamp(16px,1.8vw,23px)/1.15 Nunito,sans-serif;color:#242222;text-align:center;filter:drop-shadow(0 6px 10px rgba(0,40,90,.22))}
+.pb-cloud::before{content:"";position:absolute;inset:-36% -13%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
+.pb-count::before{inset:-40% -24%;background-image:var(--sc)}
+.pb-count{display:flex;align-items:center;gap:6px;padding:12px 8px;max-width:none}
 .pb-count svg{width:26px;height:26px}
 .pb-count b{font:900 clamp(20px,2.2vw,28px)/1 Nunito,sans-serif}
 .pb-lanes{position:absolute;left:50%;z-index:3}
@@ -589,8 +614,8 @@ const CSS = `
 .pb-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .pb-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 
-.pb-portrait .pb-top{flex-direction:column;gap:4px;top:calc(env(safe-area-inset-top) + 76px);max-width:calc(100vw - 24px)}
-.pb-portrait .pb-cloud{font-size:15px;padding:12px 22px 14px}
+.pb-portrait .pb-top{flex-direction:column;gap:30px;top:calc(env(safe-area-inset-top) + 76px);max-width:calc(100vw - 24px)}
+.pb-portrait .pb-cloud{font-size:15px;padding:12px 10px}
 .pb-portrait .pb-say{top:auto;bottom:max(90px,12vh);left:4vw;right:4vw;width:auto}
 .pb-portrait .pb-bus{left:4%;bottom:auto;top:16%;width:70vw}
 @media (prefers-reduced-motion: reduce){.pb-bus-go{animation:none}.pb-mat img,.pb-inst img,.pb-halo,.pb-spark,.pb-countin,.pb-say,.pb-start,.pb-done{animation:none!important}}

@@ -418,6 +418,7 @@
    1100
   ],
   "offset": 160,
+  "headDx": 24,
   "outfits": {
    "varsity-s": {
     "src": "avatar/pose-varsity-s.webp",

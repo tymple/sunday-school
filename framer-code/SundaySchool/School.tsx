@@ -4,7 +4,7 @@
 // and the corkboard that opens My Stickers / Halo Score.
 import * as React from "react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { usePlayer, playerAvatar } from "./Family.tsx"
+import { usePlayer, playerAvatar, mamaSay, mamaStop } from "./Family.tsx"
 import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 
 export type Track = { id: string; title: string; kind: "tape" | "cd"; src: string }
@@ -84,6 +84,12 @@ export default function School({
     onTrack?: (e: string, d?: Record<string, any>) => void
 }) {
     const [room, setRoom] = useState<Room>("outside")
+    // Big Mama's welcome as the courtyard turns to the school
+    useEffect(() => {
+        const t = setTimeout(() => mamaSay(base, "school-arrive", { sound }), quick ? 0 : 600)
+        return () => (clearTimeout(t), mamaStop())
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
     // the profile button shows the player's own avatar (guests keep the halo ring)
     const who = usePlayer()
     const me = playerAvatar(who)
@@ -129,6 +135,7 @@ export default function School({
         }
         audio.current.volume = vol
         if (cur !== i) audio.current.src = t.src
+        mamaStop()
         audio.current.play().catch(() => {})
         setCur(i)
         onTrack?.("boombox_play", { song: t.id })
@@ -161,6 +168,7 @@ export default function School({
     }
     const openLocker = async () => {
         setRoom("open")
+        mamaSay(base, "school-locker", { sound })
         setSwing(quick ? "open" : "opening")
         if (!quick) {
             await new Promise((r) => setTimeout(r, 900))
@@ -186,7 +194,7 @@ export default function School({
         if (sp.id === "lockers") return go("lockers", sp)
         if (sp.id === "yellow") return openLocker()
         if (sp.id === "board") return onHalo()
-        if (sp.id === "boombox" || sp.id === "music") return setPlayer(true)
+        if (sp.id === "boombox" || sp.id === "music") return setPlayer(true), void mamaSay(base, "school-music", { sound })
         setCard(sp.id)
     }
 

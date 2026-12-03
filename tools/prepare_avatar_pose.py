@@ -156,7 +156,7 @@ def waving_figure(path):
 
 TONES = {s["id"]: tuple(int(s["swatch"][i:i + 2], 16) for i in (1, 3, 5)) for s in man["skin"]}
 
-pose = {"canvas": [POSE_W, CH], "offset": OFFSET, "outfits": {}}
+pose = {"canvas": [POSE_W, CH], "offset": OFFSET, "headDx": 24, "outfits": {}}  # headDx: the renders' necks sit 24 px right of the head canvas's chin
 checks = []
 for oid in IDS:
     cell, A = waving_figure(os.path.join(SRC, FILES[oid]))

@@ -7,7 +7,7 @@ import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import StickerPeel from "./StickerPeel.tsx"
 import { loadProgress } from "./ChicagoGame.tsx"
-import { playerKey, syncPlacements, usePlayer } from "./Family.tsx"
+import { playerKey, syncPlacements, usePlayer, mamaSay } from "./Family.tsx"
 import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 
 export type StickerDef = { id: string; label: string; src: string; w: number } // w = width as a share of the cork
@@ -22,6 +22,18 @@ function save(p: Prog) {
     syncPlacements(p.placed)
 }
 
+// stickers peel (WebGL); without it they stay flat pictures that still drag
+const canPeel = (() => {
+    if (typeof document === "undefined") return false
+    try {
+        const c = document.createElement("canvas").getContext("webgl2")
+        c?.getExtension("WEBGL_lose_context")?.loseContext()
+        return !!c
+    } catch {
+        return false
+    }
+})()
+
 function HaloRing({ score }: { score: number }) {
     const s = String(Math.max(0, Math.min(100, Math.round(score))))
     const frac = Math.max(0, Math.min(1, score / 100))
@@ -31,10 +43,6 @@ function HaloRing({ score }: { score: number }) {
     return (
         <svg className="hb-ring" viewBox="0 0 240 240" role="img" aria-label={`Halo Score ${s} out of 100`}>
             <defs>
-                <radialGradient id="hb-disc" cx="50%" cy="42%" r="60%">
-                    <stop offset="0" stopColor="#ffffff" stopOpacity=".97" />
-                    <stop offset="1" stopColor="#fbf7ea" stopOpacity=".94" />
-                </radialGradient>
                 <linearGradient id="hb-gold" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#FFF4A8" />
                     <stop offset=".45" stopColor="#FFE600" />
@@ -57,7 +65,6 @@ function HaloRing({ score }: { score: number }) {
                 </filter>
             </defs>
             <circle cx="120" cy="120" r="112" fill="none" stroke="#FFE600" strokeOpacity=".35" strokeWidth="14" filter="url(#hb-glow)" />
-            <circle cx="120" cy="120" r="98" fill="url(#hb-disc)" />
             <circle cx="120" cy="120" r={R} fill="none" stroke="url(#hb-gold)" strokeWidth="11" />
             <circle cx="120" cy="120" r={R} fill="none" stroke="#fffbe0" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} transform="rotate(-90 120 120)" opacity={frac ? 0.95 : 0} />
             <text x="120" y="74" textAnchor="middle" className="hb-ring-title">
@@ -95,6 +102,20 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
     const earned = stickers.filter((d) => prog.stickers.includes(d.id))
     const fresh = earned.find((d) => !placed[d.id]) // earned but not yet peeled onto the board
     const cork = useRef<HTMLDivElement>(null)
+    const [corkW, setCorkW] = useState(0)
+    useEffect(() => {
+        const el = cork.current
+        if (!el) return
+        const ro = new ResizeObserver(() => setCorkW(el.clientWidth))
+        ro.observe(el)
+        setCorkW(el.clientWidth)
+        return () => ro.disconnect()
+    }, [])
+    // Big Mama on a new sticker
+    const freshId = fresh?.id
+    useEffect(() => {
+        if (freshId) mamaSay(base, "school-sticker")
+    }, [freshId])
     const drag = useRef<{ id: string; dx: number; dy: number } | null>(null)
 
     const place = (id: string, p: Placement) => {
@@ -115,13 +136,25 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
         return () => window.removeEventListener("keydown", k)
     }, [onClose])
 
+    // the board follows the drag on the window: the peeling sticker holds the pointer itself while it curls
     const onDown = (e: React.PointerEvent, id: string) => {
+        if (e.button !== 0) return
         const r = cork.current!.getBoundingClientRect()
         const p = placed[id]
         drag.current = { id, dx: e.clientX - (r.left + p.x * r.width), dy: e.clientY - (r.top + p.y * r.height) }
-        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        if (!canPeel) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        const move = (ev: PointerEvent) => onMove(ev)
+        const up = () => {
+            window.removeEventListener("pointermove", move)
+            window.removeEventListener("pointerup", up)
+            window.removeEventListener("pointercancel", up)
+            onUp()
+        }
+        window.addEventListener("pointermove", move)
+        window.addEventListener("pointerup", up)
+        window.addEventListener("pointercancel", up)
     }
-    const onMove = (e: React.PointerEvent) => {
+    const onMove = (e: { clientX: number; clientY: number }) => {
         const d = drag.current
         if (!d) return
         const r = cork.current!.getBoundingClientRect()
@@ -185,7 +218,7 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                 <HaloRing score={prog.halo} />
                 <div className="hb-board" style={{ backgroundImage: `url(${base}halo/corkboard.webp)` }}>
                     <h2 className="hb-sr">My stickers</h2>
-                    <div className="hb-cork" ref={cork} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+                    <div className="hb-cork" ref={cork}>
                         {earned
                             .filter((d) => placed[d.id])
                             .map((d) => {
@@ -196,11 +229,13 @@ export default function HaloBoard({ base, stickers, onClose, onHop, hopSrc }: { 
                                         type="button"
                                         className="hb-sticker"
                                         aria-label={`${d.label} sticker. Drag, or use the arrow keys, to move it.`}
-                                        style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${d.w * 100}%`, transform: `translate(-50%, -50%) rotate(${p.r}deg)` }}
+                                        style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${d.w * 100}%`, transform: `translate(-50%, -50%)${canPeel && corkW ? "" : ` rotate(${p.r}deg)`}` }}
                                         onPointerDown={(e) => onDown(e, d.id)}
                                         onKeyDown={(e) => nudge(e, d.id)}
                                     >
-                                        <img src={d.src} alt="" draggable={false} />
+                                        {/* the image keeps the button's size; the peel draws the sticker (its corner lifts on hover, more while you drag) */}
+                                        <img src={d.src} alt="" draggable={false} style={canPeel && corkW ? { visibility: "hidden" } : undefined} />
+                                        {canPeel && corkW > 0 && <StickerPeel imageSrc={d.src} width={corkW * d.w} rotate={p.r} peelDirection={200} peelBackHoverPct={22} peelBackActivePct={38} finish="gloss" intro={false} draggable={false} />}
                                     </button>
                                 )
                             })}
@@ -243,12 +278,14 @@ const CSS = `
 @keyframes hb-in{from{opacity:0}}
 .hb-col{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3.5vh,40px);padding:24px 16px;width:min(760px,100%)}
 .hb-ring{width:clamp(170px,26vh,250px);height:auto;overflow:visible}
-.hb-ring-title{font:900 17px Nunito,sans-serif;fill:#242222;letter-spacing:.06em}
+.hb-ring-title{font:900 17px Nunito,sans-serif;fill:#fff;stroke:#242222;stroke-width:4px;stroke-linejoin:round;paint-order:stroke;letter-spacing:.06em}
 .hb-num text{font-family:Modak,'Arial Rounded MT Bold',Nunito,sans-serif;font-weight:400}
 .hb-board{position:relative;width:min(440px,82vw);aspect-ratio:1042/747;background:center/100% 100% no-repeat;filter:drop-shadow(0 16px 24px rgba(0,0,0,.35))}
 .hb-cork{position:absolute;left:5.8%;top:20%;width:88.9%;height:71.3%;touch-action:none}
 .hb-sticker{position:absolute;padding:0;border:0;background:none;cursor:grab;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));touch-action:none}
+.hb-sticker:has(.sticker-peel){filter:none}
 .hb-sticker:active{cursor:grabbing;filter:drop-shadow(0 10px 10px rgba(0,0,0,.35))}
+.hb-sticker:has(.sticker-peel):active{filter:none}
 .hb-sticker img{width:100%;display:block;pointer-events:none}
 .hb-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:0 12%;text-align:center;font:800 clamp(15px,2vw,20px)/1.3 Nunito,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.45)}
 .hb-first{margin:0;padding:5px 14px;border-radius:999px;background:#fff;color:#242222;font:900 clamp(14px,1.9vw,18px)/1.2 Nunito,sans-serif;text-shadow:none;box-shadow:0 3px 8px rgba(0,0,0,.25)}

@@ -8,7 +8,7 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
-import { usePlayer, playerAvatar } from "./Family.tsx"
+import { usePlayer, playerAvatar, mamaSay, mamaStop } from "./Family.tsx"
 import { Puppet, WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
@@ -157,6 +157,7 @@ function FieldTripIntro({
     onReveal,
     onDone,
     kid,
+    say,
 }: {
     base: string
     calm: boolean
@@ -166,6 +167,7 @@ function FieldTripIntro({
     onReveal: () => void // start raising the world
     onDone: () => void
     kid?: React.ReactNode // the child's puppet, waiting by the bus door
+    say?: () => Promise<boolean> // Big Mama's loading line: the screen stays up until she has said all of it
 }) {
     const [phase, setPhase] = useState<IntroPhase>(calm ? "calm" : "in")
     useEffect(() => {
@@ -174,9 +176,13 @@ function FieldTripIntro({
             const t0 = performance.now()
             while (live && !skipped() && (performance.now() - t0 < ms || !cond())) await wait(60)
         }
+        let spoke = !say
+        say?.().finally(() => (spoke = true))
+        setTimeout(() => (spoke = true), 12000) // never hold the screen on a stuck line
+        const heard = () => ready() && spoke
         ;(async () => {
             if (calm) {
-                await until(900, ready)
+                await until(900, heard)
                 if (!live) return
                 onReveal()
                 setPhase("descend")
@@ -184,9 +190,10 @@ function FieldTripIntro({
                 if (live) onDone()
                 return
             }
-            await until(3750, ready) // the fall settles, letters in, bus arrives, a moment to read, and the world has loaded
+            await until(3750, heard) // the fall settles, letters in, bus arrives, a moment to read, the world has loaded and Big Mama has finished
             if (!live) return
             if (skipped()) {
+                mamaStop()
                 onReveal()
                 setPhase("descend")
                 await wait(350)
@@ -395,11 +402,17 @@ type Amb = { src?: string; x: number; y: number; w?: number; h?: number; pivot?:
 const SAIL_LOOP = (() => {
     const n = 24, rx = 46, ry = 17, ox = -22
     let k = ""
+    const at = (a: number, face: number) => {
+        const depth = 1 + 0.06 * Math.sin(a)
+        return `{transform:translate(${(ox + rx * Math.cos(a)).toFixed(1)}px,${(ry * Math.sin(a)).toFixed(1)}px) scale(${(face * depth).toFixed(3)},${depth.toFixed(3)})}`
+    }
+    const faceAt = (a: number) => (Math.sin(a) > 0.02 ? -1 : 1) // along the near side it sails left
     for (let i = 0; i <= n; i++) {
         const a = (i / n) * Math.PI * 2
-        const face = Math.sin(a) > 0.02 ? -1 : 1 // along the near side it sails left
-        const depth = 1 + 0.06 * Math.sin(a)
-        k += `${((i / n) * 100).toFixed(2)}%{transform:translate(${(ox + rx * Math.cos(a)).toFixed(1)}px,${(ry * Math.sin(a)).toFixed(1)}px) scale(${(face * depth).toFixed(3)},${depth.toFixed(3)})}`
+        const face = faceAt(a)
+        // it only ever faces east or west: when it turns round, snap (a scale through 0 reads as a 3D spin)
+        if (i > 0 && faceAt(((i - 1) / n) * Math.PI * 2) !== face) k += `${((i / n) * 100 - 0.01).toFixed(2)}%${at(a, -face)}`
+        k += `${((i / n) * 100).toFixed(2)}%${at(a, face)}`
     }
     return `@keyframes ft-sail{${k}}`
 })()
@@ -518,7 +531,7 @@ function WorldMap({
 
     const onPointerDown = (e: React.PointerEvent) => {
         const el = e.target as HTMLElement
-        if (el.closest("button,.ft-card")) return
+        if (el.closest("button,.ft-card,.ft-stop-name")) return
         pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
         const onBus = !!el.closest(".ft-bus")
         if (busLocked && onBus) return
@@ -596,7 +609,8 @@ function WorldMap({
                             <button type="button" className="ft-stop-hit" aria-label={`${d.label}${open ? "" : ", coming soon"}`} aria-expanded={sel} onClick={() => onSelect(sel ? null : d.id)}>
                                 <span className="ft-stop-glow" />
                             </button>
-                            <span className="ft-stop-name" aria-hidden="true">
+                            {/* the name tag is part of the button's target too (the button itself is what screen readers use) */}
+                            <span className="ft-stop-name" aria-hidden="true" onClick={() => onSelect(sel ? null : d.id)}>
                                 {d.label}
                             </span>
                             {sel && (
@@ -833,6 +847,7 @@ export default function FieldTrip({
         setBusy(true)
         setSelected(null)
         setShowList(false)
+        mamaStop()
         skipRef.current = false
         savedCam.current = camRef.current
         const from = { ...busRef.current }
@@ -900,9 +915,11 @@ export default function FieldTrip({
             setCam({ s: from.s + (back.s - from.s) * k, x: from.x + (back.x - from.x) * k, y: from.y + (back.y - from.y) * k })
         }, () => skipRef.current)
         setBusy(false)
+        mamaSay(base, Math.random() < 0.6 ? "trip-return" : "win-5", { sound: settings.sound })
     }
 
     const exit = async () => {
+        mamaSay(base, "bye", { sound: settings.sound })
         setVeil(true)
         await wait(quick ? 0 : 500)
         onExit()
@@ -971,9 +988,11 @@ export default function FieldTrip({
                     target={{ x: cam.x + BUS_HOME.x * cam.s, y: cam.y + BUS_HOME.y * cam.s, w: BUS_VIEWS.right.w * cam.s }}
                     onReveal={() => setRising(true)}
                     kid={playerAvatar(who) ? <WavingPuppet base={base} m={avatarM} a={playerAvatar(who)!} wave={false} /> : undefined}
+                    say={() => mamaSay(base, "trip-loading", { sound: settings.sound })}
                     onDone={() => {
                         setIntro(false)
                         setBusy(false)
+                        if (!goTo) mamaSay(base, "trip-map", { sound: settings.sound })
                     }}
                 />
             )}
@@ -1141,7 +1160,7 @@ const CSS = `
 .ft-stop-soon .ft-stop-glow{animation:none}
 @keyframes ft-pulse{0%,100%{box-shadow:0 0 0 2px rgba(255,255,255,.0),0 0 10px 2px rgba(255,230,0,.0)}50%{box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 18px 6px rgba(255,230,0,.75)}}
 .ft-stop-sel .ft-stop-glow{box-shadow:0 0 0 3px #fff,0 0 20px 8px rgba(255,230,0,.9);animation:none}
-.ft-stop-name{position:absolute;left:0;top:16px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 0;white-space:nowrap;font:800 15px/1 Nunito,sans-serif;color:#242222;background:rgba(250,245,237,.94);padding:5px 10px 6px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,40,90,.18);pointer-events:none}
+.ft-stop-name{position:absolute;left:0;top:16px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 0;white-space:nowrap;font:800 15px/1 Nunito,sans-serif;color:#242222;background:rgba(250,245,237,.94);padding:5px 10px 6px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,40,90,.18);cursor:pointer}
 .ft-stop-soon .ft-stop-name{color:#6d6a66}
 .ft-card{position:absolute;left:0;bottom:30px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 100%;min-width:220px;padding:16px 18px 14px;background:#FAF5ED;border-radius:26px;box-shadow:0 10px 0 -4px rgba(0,0,0,.08),0 14px 30px rgba(0,40,90,.28);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;z-index:5;cursor:default}
 .ft-card::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-11px;border:11px solid transparent;border-bottom:0;border-top-color:#FAF5ED}
@@ -1255,7 +1274,8 @@ ${SAIL_LOOP}
 .ft-sheet h2{margin:2px 6px 12px;font:900 22px/1.1 Nunito,sans-serif}
 /* Places: see-through so the world shows behind it, Big Mama asking, and a close button */
 .ft-places{background:rgba(250,245,237,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.6)}
-.ft-places li button{background:rgba(255,255,255,.8);box-shadow:0 3px 8px rgba(0,30,70,.16)}
+.ft-places li button{background:transparent;box-shadow:none;border:2px solid rgba(255,255,255,.75)}
+.ft-places li button:not(:disabled):hover{background:rgba(255,255,255,.22)}
 .ft-sheet-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .ft-sheet-head h2{margin:0;flex:1}
 .ft-mama{width:64px;height:64px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,30,70,.25))}

@@ -9,7 +9,7 @@ type Swatch = { id: string; label: string; swatch: string }
 // layers cut from the Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)
 // Pose B per outfit (tools/prepare_avatar_pose.py), on a wider canvas shifted `offset` px left of the head canvas
 type PoseOutfit = { src: string; skin: Record<string, string>; still: string; ctl: string; wave: string; pivot: [number, number]; play: [number, number, number]; drop?: number }
-type Pose = { canvas: [number, number]; offset: number; outfits: Record<string, PoseOutfit> }
+type Pose = { canvas: [number, number]; offset: number; headDx?: number; outfits: Record<string, PoseOutfit> }
 export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; pose?: Pose }
 
 export const DEFAULTS: Record<"boy" | "girl", Omit<AvatarSel, "skin" | "v">> = {
@@ -184,8 +184,8 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
                 </defs>
                 <g mask={`url(#${uid}s)`}>{body}</g>
             </g>
-            {/* the head sits lower in this pose, its chin resting on the collar */}
-            <g transform={`translate(0 ${P.drop || 0})`}>
+            {/* the head sits lower in this pose, its chin resting on the collar (and headDx right, over the renders' neck) */}
+            <g transform={`translate(${m.pose!.headDx || 0} ${P.drop || 0})`}>
                 {img(L.head)}
                 {img(L.hair)}
                 {img(L.glasses)}

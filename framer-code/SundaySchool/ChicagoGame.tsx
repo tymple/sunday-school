@@ -6,7 +6,7 @@
 // once (kept on this device until the server reward table is approved).
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress } from "./Family.tsx"
+import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
 
 // ---------------------------------------------------------------- data (same files as the original game)
 type Clip = { file: string; text: string; seconds?: number }
@@ -332,6 +332,14 @@ export default function ChicagoGame({
     // which question is up: a timer or a line from an earlier question never moves a later one along
     const qRef = useRef(0)
 
+    // Big Mama's welcome, only on a real arrival from the map (not when coming back out of the school)
+    const fromMap = useRef(landing)
+    useEffect(() => {
+        if (landing || !fromMap.current) return
+        fromMap.current = false
+        const t = setTimeout(() => mamaSay(base, "chicago-arrive", { sound }), quick ? 0 : 700)
+        return () => clearTimeout(t)
+    }, [landing])
     // arrival: Big Mama pulls up on the road, brakes, Tenny waves; then the start screen (scene + PLAY only)
     useEffect(() => {
         if (quick) return
@@ -354,6 +362,7 @@ export default function ChicagoGame({
         const v = VERSIONS[r]
         const sc = cm.scenarios[v]
         qRef.current++
+        mamaStop() // Tenny's turn
         const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
         setOrder(ord)
         setWrongPicked(false)
@@ -436,6 +445,10 @@ export default function ChicagoGame({
                 sfx("ding-double", 0.8)
                 const got = completeDestination("chicago", round, { points: 5, sticker: "tenny" })
                 setAward(got)
+                ;(async () => {
+                    await mamaReact(base, "win", { sound, gapMs: 0 })
+                    if (got) await mamaSay(base, "school-halo", { sound }) // Halo Points went up (the sticker line plays when it's peeled onto the board)
+                })()
                 // a signed-in child: the server grants it once per child (a refresh or retry can't add more)
                 if (activeChild()) grantReward("chicago_first_complete").then((r) => r && setAward(r.granted ? { points: 5, sticker: "tenny" } : null))
                 syncFieldTrip()

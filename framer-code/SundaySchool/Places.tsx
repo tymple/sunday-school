@@ -4,7 +4,7 @@
 // rhythm-memory prototype, preview only). No quiz, no timers, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
-import { playerKey, syncFieldTrip } from "./Family.tsx"
+import { playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 
@@ -105,6 +105,7 @@ function DragPlace({
     PlayButton,
     onTrack,
     onMap,
+    bigMama,
 }: {
     base: string
     id: Exclude<PlaceId, "palmas">
@@ -115,13 +116,14 @@ function DragPlace({
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    bigMama?: string
 }) {
     const P = data[id]
     const vp = useViewport()
     const portrait = vp.w / vp.h < 1.05
     const short = !portrait && vp.h < 520
 
-    const [phase, setPhase] = useState<"start" | "play" | "done">("start")
+    const [phase, setPhase] = useState<"arrive" | "start" | "play" | "done">(quick ? "start" : "arrive")
     const [round, setRound] = useState(0)
     const [items, setItems] = useState<Item[]>([])
     const onScreenRef = useRef((l: Item[]) => l)
@@ -277,9 +279,29 @@ function DragPlace({
     }, [id, base])
     useEffect(() => {
         setItems(onScreenRef.current(makeItems()))
-        setPhase("start")
+        setPhase((p) => (p === "arrive" ? p : "start"))
         setMsg("")
     }, [makeItems])
+
+    // Big Mama pulls up and says hello (Timbuktu's welcome has no recording yet: the cloud shows it for a moment)
+    useEffect(() => {
+        let live = true
+        const t0 = Date.now()
+        const minMs = quick ? 0 : 4200 // the bus has to arrive and park
+        const t = setTimeout(async () => {
+            if (ARRIVE_VO[id]) await mamaSay(base, `${id}-arrive`, { sound })
+            else await new Promise((r) => setTimeout(r, 5200))
+            const left = minMs - (Date.now() - t0)
+            if (left > 0) await new Promise((r) => setTimeout(r, left))
+            if (live) setPhase((p) => (p === "arrive" ? "start" : p))
+        }, quick ? 0 : 900)
+        return () => {
+            live = false
+            clearTimeout(t)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+    useEffect(() => () => mamaStop(), [])
 
     // landscape: the scene fills the screen (no blurred edges). The plates are wider than most screens, so the crop is
     // centred on the targets (pen, baskets, shelves, nests, bin), which always stay whole; the scene only shrinks below
@@ -328,6 +350,7 @@ function DragPlace({
             const t = setTimeout(() => {
                 setPhase("done")
                 ding(dingSrc.replace("ding.mp3", "ding-double.mp3"), sound, 0.6)
+                setTimeout(() => mamaSay(base, `${id}-done`, { sound }), quick ? 0 : 700)
                 onTrack?.("place_complete", { place: id, round })
                 try {
                     const k = playerKey("ss-ft-progress")
@@ -364,6 +387,7 @@ function DragPlace({
         const ok = rules.accepts(it, t, list)
         if (ok !== true) {
             setMsg(typeof ok === "string" ? ok : "Try again!")
+            mamaReact(base, "try", { sound, gapMs: 8000 })
             if (it.kind === "fish" || it.kind === "bread") setItems((all) => all.filter((o) => o.id !== itemId))
             else back()
             return
@@ -371,6 +395,8 @@ function DragPlace({
         const p = rules.place(it, t, list)
         setItems((all) => all.map((o) => (o.id === itemId ? { ...o, ...p, placed: t.id } : o)))
         setMsg("")
+        const left = rules.total - rules.count(list.map((o) => (o.id === itemId ? { ...o, placed: t.id } : o)))
+        if (left > 0 && Math.random() < 0.55) mamaReact(base, "yay", { sound, gapMs: 9000 })
         setSettle(itemId)
         setTimeout(() => setSettle(null), 700)
         const fx = id === "baa" ? `${base}sfx/bleat-${1 + (list.filter((o) => o.placed).length % 2)}.m4a` : id === "bird-island" ? `${base}sfx/chirp.m4a` : id === "happy-valley" ? `${base}sfx/bin.m4a` : dingSrc
@@ -463,15 +489,23 @@ function DragPlace({
         setRound((r) => r + 1)
         setItems(onScreen(makeItems()))
         setPhase("play")
+        mamaSay(base, `${id}-instr`, { sound })
         onTrack?.("place_start", { place: id })
     }
+
+    // stuck for a while: a gentle word
+    useEffect(() => {
+        if (phase !== "play") return
+        const t = setTimeout(() => mamaReact(base, "try", { sound, gapMs: 15000 }), 22000)
+        return () => clearTimeout(t)
+    }, [phase, count])
 
     const hintTo = rules.hint && phase === "play" && !items.some((o) => o.placed) ? rules.hint.to(items) : null
     const anySelected = !!selected || !!selSource
     const instructionTop = portrait ? 84 : short ? 8 : 18
 
     return (
-        <div className={`pg-root ${portrait ? "pg-portrait" : ""} ${short ? "pg-short" : ""}`} style={{ ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div className={`pg-root ${portrait ? "pg-portrait" : ""} ${short ? "pg-short" : ""}`} style={{ ["--sc-wide" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--sc" as any]: `url(${base}ui/simple-cloud-original.webp)` }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <style>{CSS}</style>
             {!fit.full && <div className="pg-backdrop" style={{ backgroundImage: `url(${base}${P.plate})` }} aria-hidden="true" />}
             <div className="pg-stage" ref={stage} style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
@@ -556,6 +590,20 @@ function DragPlace({
                     })}
             </div>
 
+            {phase === "arrive" && (
+                <>
+                    <div className={`pg-bus ${quick ? "" : "pg-bus-go"}`} aria-hidden="true">
+                        <img src={`${base}bus/intro-big-mama.webp`} alt="" />
+                    </div>
+                    <div className="pg-say" role="status">
+                        {bigMama && <img src={bigMama} alt="" />}
+                        <p>{ARRIVE_TEXT[id]}</p>
+                    </div>
+                    <button type="button" className="pg-skip" onClick={() => (mamaStop(), setPhase("start"))}>
+                        Skip ›
+                    </button>
+                </>
+            )}
             {phase === "start" && !(portrait && rotateTip) && (
                 <div className="pg-start">
                     <PlayButton base={base} onClick={start} />
@@ -603,6 +651,16 @@ function DragPlace({
         </div>
     )
 }
+
+// ---------------------------------------------------------------- Big Mama's welcome at each place
+const ARRIVE_TEXT: Record<Exclude<PlaceId, "palmas">, string> = {
+    baa: "“Welcome to Baa, England! Baa! You hear that? Even the sheep know where we are!”",
+    salt: "“We made it to Salt, Jordan! And we’ve got some hungry neighbors to feed.”",
+    timbuktu: "“Welcome to Timbuktu! Big Mama loves a good library, but somebody done mixed up all these books!”",
+    "bird-island": "“We’re in Bird Island, China! Oh, look at those precious little baby birds!”",
+    "happy-valley": "“Welcome to Happy Valley! Oh, my goodness. Who left all this trash out here?”",
+}
+const ARRIVE_VO: Record<string, boolean> = { baa: true, salt: true, "bird-island": true, "happy-valley": true } // timbuktu: not recorded yet
 
 // ---------------------------------------------------------------- entry
 export default function PlaceGame(props: {
@@ -661,16 +719,31 @@ const CSS = `
 .pg-item:not(.pg-lying) .pg-book::after{left:12%;right:12%;top:6%;box-shadow:0 140px 0 #E6B23C}
 
 /* clouds */
-.pg-top{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;z-index:8;max-width:calc(100vw - 180px)}
-.pg-cloud{position:relative;padding:24px 46px 26px;font:800 clamp(16px,1.7vw,22px)/1.2 Nunito,sans-serif;color:#242222;background:radial-gradient(closest-side,#FAF5ED 72%,rgba(250,245,237,0)) center/86% 74% no-repeat,var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 6px 10px rgba(0,40,90,.25));text-align:center}
+.pg-top{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:clamp(34px,4vw,56px);align-items:center;z-index:8;max-width:calc(100vw - 220px);margin-top:clamp(18px,2.6vw,30px)}
+/* the simple cloud sits behind the words, larger than them: the words always stay on its solid middle (≤78% wide, ≤52% tall) */
+.pg-cloud{position:relative;isolation:isolate;padding:16px 14px;max-width:14em;text-wrap:balance;font:800 clamp(16px,1.7vw,22px)/1.2 Nunito,sans-serif;color:#242222;text-align:center;filter:drop-shadow(0 6px 10px rgba(0,40,90,.22))}
+.pg-cloud::before{content:"";position:absolute;inset:-36% -13%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
+.pg-count::before{inset:-40% -24%;background-image:var(--sc)}
 .pg-instr{animation:pg-pop .4s both}
-.pg-count{display:flex;align-items:center;gap:8px;padding:14px 22px 16px}
+.pg-count{display:flex;align-items:center;gap:8px;padding:12px 8px;max-width:none}
 .pg-count img{height:36px;width:auto}
 .pg-count b{font:900 clamp(22px,2.2vw,30px)/1 Nunito,sans-serif;color:#242222}
 .pg-ic-book{width:26px;height:32px;border-radius:4px;background:#70257C;box-shadow:inset -5px 0 0 #4a1652}
 .pg-ic-bin{width:26px;height:30px;border-radius:3px 3px 6px 6px;background:#008D45;box-shadow:0 -6px 0 -2px #00632f}
 @keyframes pg-pop{from{transform:scale(.8);opacity:0}}
 .pg-start{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);z-index:8;animation:pg-pop .5s cubic-bezier(.3,1.5,.5,1) both}
+/* arrival: Big Mama's bus pulls up, she says hello from a cloud, then drives on */
+.pg-bus{position:absolute;left:12%;bottom:5%;width:min(40vw,520px);z-index:7;transform-origin:50% 100%;pointer-events:none}
+.pg-bus img{width:100%;display:block;filter:drop-shadow(0 16px 12px rgba(0,0,0,.35))}
+.pg-bus-go{animation:pg-busin 7s cubic-bezier(.25,.6,.3,1) both}
+@keyframes pg-busin{0%{transform:translate(70vw,-14vh) scale(.42)}22%{transform:translate(0,0) scale(1)}26%{transform:translate(0,0) rotate(-1.2deg)}30%,100%{transform:translate(0,0) rotate(0)}}
+.pg-say{position:absolute;right:max(40px,6vw);top:max(70px,12vh);z-index:8;width:min(440px,80vw);isolation:isolate;display:flex;gap:12px;align-items:center;padding:4px 6px;filter:drop-shadow(0 8px 12px rgba(0,40,90,.25));animation:pg-pop .5s 1.3s both}
+.pg-say::before{content:"";position:absolute;inset:-44% -14%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
+.pg-say img{width:64px;height:auto;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+.pg-say p{margin:0;font:800 clamp(14px,1.45vw,18px)/1.35 Nunito,sans-serif;color:#242222}
+.pg-skip{position:absolute;z-index:9;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
+.pg-portrait .pg-say{top:auto;bottom:max(110px,16vh);left:12vw;right:12vw;width:auto}
+.pg-portrait .pg-bus{left:4%;bottom:auto;top:14%;width:62vw}
 .pg-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(520px,92vw);background:#FAF5ED;border-radius:34px;padding:26px 26px 22px;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.7),0 22px 44px rgba(0,30,70,.35);animation:pg-pop .45s both}
 .pg-done h2{margin:0;font:400 clamp(36px,4vw,48px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222}
 .pg-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
@@ -682,15 +755,16 @@ const CSS = `
 .pg-phone{display:block;margin:0 auto;width:44px;height:74px;border-radius:9px;border:5px solid #70257C;animation:pg-turnit 2.4s ease-in-out infinite}
 @keyframes pg-turnit{0%,30%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 .pg-loading{position:absolute;inset:0;display:grid;place-items:center;font:800 20px Nunito,sans-serif;color:#fff}
-.pg-portrait .pg-top{flex-direction:column;gap:6px;max-width:calc(100vw - 24px)}
-.pg-portrait .pg-cloud{font-size:15px;padding:12px 18px 14px}
+.pg-portrait .pg-top{flex-direction:column;max-width:calc(100vw - 24px)}
+.pg-portrait .pg-cloud{font-size:15px;padding:12px 10px}
+.pg-portrait .pg-top{gap:clamp(22px,6vw,34px);margin-top:14px}
 
 
-.pg-short .pg-top{gap:6px}
-.pg-short .pg-cloud{font-size:13px;padding:10px 20px 12px}
-.pg-short .pg-count{padding:8px 14px 10px}
+.pg-short .pg-top{gap:30px;margin-top:12px}
+.pg-short .pg-cloud{font-size:13px;padding:8px 8px}
+.pg-short .pg-count{padding:6px 4px}
 .pg-short .pg-count img{height:22px}
 .pg-short .pg-count b{font-size:17px}
 .pg-short .pg-ic-book,.pg-short .pg-ic-bin{transform:scale(.7)}
-@media (prefers-reduced-motion: reduce){.pg-item{transition:none!important}.pg-dragging img,.pg-settle img,.pg-wiggle,.pg-hint path,.pg-start,.pg-instr,.pg-done{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.pg-item{transition:none!important}.pg-dragging img,.pg-settle img,.pg-wiggle,.pg-hint path,.pg-start,.pg-instr,.pg-done,.pg-bus-go,.pg-say{animation:none!important}}
 `

@@ -1597,7 +1597,12 @@ function SundaySchoolPage() {
                 </div>
             </Portal>
 
-            {session !== "loading" && <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />}
+            {/* on body, not in .ss-root: during the field trip the page has fallen off-screen, and Edit Profile opens from inside the trip */}
+            {session !== "loading" && (
+                <Portal>
+                    <FamilyGate base={FIELD_TRIP_BASE} signedIn={session === "in"} onSignInScreen={<SundayLogin />} mustChoose={choose} onOpen={setGateOpen} />
+                </Portal>
+            )}
             {inside && !gateOpen && !meOpen && <ProfileChip base={FIELD_TRIP_BASE} onOpenProfile={() => setMeOpen(true)} onSwitch={() => setChoose((c) => c + 1)} />}
             {meOpen && !gateOpen && (
                 <div style={{ position: "fixed", inset: 0, zIndex: 2147482950 }}>
@@ -1636,23 +1641,26 @@ function SundaySchoolPage() {
 
                     {!fieldTripOn() && <Game startSignal={startSignal} voice={voice} />}
                     <Notebook open={nbOpen} onClose={closeNotebook} origin={nbOrigin} />
-                    <FieldTrip
-                        base={FIELD_TRIP_BASE}
-                        open={tripOpen}
-                        preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
-                        onExit={() => (setTripOpen(false), setTripGoTo(null), setFall((f) => (f ? "ss-back" : "")))}
-                        goTo={tripGoTo}
-                        game={{
-                            game: GAME,
-                            clips: CLIPS,
-                            bigMama: `${WEEK}/art/big-mama-sound-button.webp`,
-                            stickers: BOARD_STICKERS,
-                            hopPin: HOP_PIN,
-                        }}
-                        music={fieldTripMusic()}
-                        onTrack={(e, d) => track(`ft_${e}`, d)}
-                    />
                 </>
+            )}
+            {/* stays mounted while a family window (Edit Profile) covers it, so the trip picks up where it was */}
+            {inside && (
+                <FieldTrip
+                    base={FIELD_TRIP_BASE}
+                    open={tripOpen}
+                    preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
+                    onExit={() => (setTripOpen(false), setTripGoTo(null), setFall((f) => (f ? "ss-back" : "")))}
+                    goTo={tripGoTo}
+                    game={{
+                        game: GAME,
+                        clips: CLIPS,
+                        bigMama: `${WEEK}/art/big-mama-sound-button.webp`,
+                        stickers: BOARD_STICKERS,
+                        hopPin: HOP_PIN,
+                    }}
+                    music={fieldTripMusic()}
+                    onTrack={(e, d) => track(`ft_${e}`, d)}
+                />
             )}
         </div>
     )

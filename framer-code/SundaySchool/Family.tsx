@@ -816,3 +816,82 @@ const CSS = `${CLOUD_CSS}
 .fm-me{font-size:40px;line-height:1}
 .fm-me-ico{display:grid;place-items:center;width:100%;height:100%;font-size:34px;color:#242222;background:#fff}
 `
+
+// ---------------------------------------------------------------- Big Mama's voice-over (field-trip/vo/big-mama/<key>.m4a)
+// One line at a time on one shared <audio>. It is unlocked on the first tap anywhere, so Safari lets later lines start
+// from timers (arrivals, completions). Reactions ("There you go!") only speak into a quiet moment, and not too often.
+let mamaEl: HTMLAudioElement | null = null
+let mamaTok = 0
+let mamaLive = false
+let mamaLastReaction = 0
+const mamaLastPick: Record<string, number> = {}
+const MAMA_POOLS = { yay: 7, try: 5, win: 4 } as const
+function mamaAudio() {
+    if (!mamaEl) {
+        mamaEl = new Audio()
+        mamaEl.preload = "auto"
+    }
+    return mamaEl
+}
+if (typeof window !== "undefined") {
+    let unlocked = false
+    const unlock = () => {
+        if (unlocked) return
+        unlocked = true
+        const a = mamaAudio()
+        if (mamaLive) return
+        // a few milliseconds of silence, played inside the tap
+        const n = 441
+        const b = new DataView(new ArrayBuffer(44 + n * 2))
+        const s = (o: number, t: string) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)))
+        s(0, "RIFF"), b.setUint32(4, 36 + n * 2, true), s(8, "WAVEfmt "), b.setUint32(16, 16, true), b.setUint16(20, 1, true), b.setUint16(22, 1, true)
+        b.setUint32(24, 44100, true), b.setUint32(28, 88200, true), b.setUint16(32, 2, true), b.setUint16(34, 16, true), s(36, "data"), b.setUint32(40, n * 2, true)
+        a.src = URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }))
+        a.play().catch(() => (unlocked = false))
+    }
+    window.addEventListener("pointerdown", unlock, true)
+    window.addEventListener("keydown", unlock, true)
+}
+/** Is Big Mama talking right now? */
+export const mamaTalking = () => mamaLive
+export function mamaStop() {
+    mamaTok++
+    mamaLive = false
+    if (mamaEl) {
+        mamaEl.onended = mamaEl.onerror = null
+        mamaEl.pause()
+    }
+}
+/** Say a line; resolves true when it finishes, false if it was cut off, muted or failed. */
+export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQuiet?: boolean } = {}): Promise<boolean> {
+    if (opts.sound === false || typeof window === "undefined") return Promise.resolve(false)
+    if (opts.ifQuiet && mamaLive) return Promise.resolve(false)
+    mamaStop()
+    const t = mamaTok
+    const a = mamaAudio()
+    mamaLive = true
+    return new Promise((res) => {
+        const end = (ok: boolean) => {
+            if (t !== mamaTok) return res(false)
+            mamaLive = false
+            a.onended = a.onerror = null
+            res(ok)
+        }
+        a.onended = () => end(true)
+        a.onerror = () => end(false)
+        a.src = `${base}vo/big-mama/${key}.m4a`
+        a.currentTime = 0
+        a.play().catch(() => end(false))
+    })
+}
+/** A short reaction from a pool (never the same one twice running); skipped while she's talking or if one played lately. */
+export function mamaReact(base: string, pool: keyof typeof MAMA_POOLS, opts: { sound?: boolean; gapMs?: number } = {}) {
+    const now = Date.now()
+    if (opts.sound === false || mamaLive || now - mamaLastReaction < (opts.gapMs ?? 7000)) return Promise.resolve(false)
+    mamaLastReaction = now
+    const n = MAMA_POOLS[pool]
+    let i = 1 + Math.floor(Math.random() * n)
+    if (i === mamaLastPick[pool]) i = (i % n) + 1
+    mamaLastPick[pool] = i
+    return mamaSay(base, `${pool}-${i}`, { sound: opts.sound })
+}
