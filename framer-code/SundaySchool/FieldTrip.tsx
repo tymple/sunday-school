@@ -35,16 +35,15 @@ export const DESTINATIONS: Dest[] = [
 // (268, 163), with painted sky above and ocean either side
 const MAP_W = 2215
 const MAP_H = 1110
-// The camera. The whole painting fits the screen at the opening view, with SKY_VIEW px of sky above it and
-// the penguins' ice on the bottom edge; water (sea-l/sea-r.webp) and sky fill whatever the painting leaves
-// at the sides and top. The camera never shows below the painting, so the ice always sits on the bottom.
-const SKY_VIEW = 40 // sky above the painting at the opening view (map px): it has plenty painted in
+// The camera. The painting always fills the screen (no edge of its sky ever shows); the opening view rests on the
+// penguins' ice at the bottom edge, so on wide screens a strip of the painted sky is cropped at the top. Water
+// (sea-l/sea-r.webp) and sky beyond the painting are only for animations that pass the zoom limits.
 const SEA_TOP = 360 // where the side sea strips (map/sea-l.webp, sea-r.webp) start, a little above the horizon
 const HORIZON = 402 // where the painted sea meets the sky at the painting's left and right edges (map px)
 const ZOOM_MAX = 1.15 // closest zoom, as a multiple of "the painting fills the screen"
 function camLimits(vp: { w: number; h: number }) {
     const cover = Math.max(vp.w / MAP_W, vp.h / MAP_H)
-    const min = vp.h / (MAP_H + SKY_VIEW)
+    const min = cover
     return { cover, min, max: Math.max(min, cover * ZOOM_MAX) }
 }
 // keepZoom: animations (the drop from the sky, the dive) may pass the zoom limits; position is still kept on the world
@@ -53,7 +52,7 @@ function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: 
     const s = keepZoom ? c.s : clamp(c.s, min, max)
     const w = MAP_W * s
     const x = w <= vp.w ? (vp.w - w) / 2 : clamp(c.x, vp.w - w, 0)
-    const y = clamp(c.y, vp.h - MAP_H * s, SKY_VIEW * s)
+    const y = clamp(c.y, vp.h - MAP_H * s, 0)
     return { s, x, y }
 }
 
@@ -185,7 +184,7 @@ function FieldTripIntro({
                 if (live) onDone()
                 return
             }
-            await until(3000, ready) // letters in, bus arrives, a moment to read, and the world has loaded
+            await until(3750, ready) // the fall settles, letters in, bus arrives, a moment to read, and the world has loaded
             if (!live) return
             if (skipped()) {
                 onReveal()
@@ -936,7 +935,7 @@ export default function FieldTrip({
 
     return createPortal(
         <div
-            className={`ft-root ${calm ? "ft-calm" : ""} ${brake ? "ft-braking" : ""} ${hidden ? "ft-paused" : ""}`}
+            className={`ft-root ${calm ? "ft-calm" : intro && !rising ? "ft-arriving" : ""} ${brake ? "ft-braking" : ""} ${hidden ? "ft-paused" : ""}`}
             role="application"
             aria-label="Sunday School Field Trip"
             onScrollCapture={(e) => {
@@ -1070,10 +1069,15 @@ export default function FieldTrip({
 // ---------------------------------------------------------------- styles
 const CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@700;800;900&display=swap");
-.ft-root{position:fixed;inset:0;z-index:2147483000;overflow:hidden;overflow:clip;background:#7fb7e6;animation:ft-open .9s ease both;font-family:Nunito,system-ui,sans-serif;color:#242222;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+.ft-root{position:fixed;inset:0;z-index:2147483000;overflow:hidden;overflow:clip;background:#7fb7e6;font-family:Nunito,system-ui,sans-serif;color:#242222;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 .ft-root *{box-sizing:border-box}
+/* Arriving from the landing page we fall through its sky: the page drops away upward (SundaySchool.tsx), this
+   layer starts see-through over the same cloud loop, and the entrance's clouds rush up from below and settle.
+   With reduced motion the entrance simply fades in. */
+.ft-root.ft-arriving{background:transparent}
+.ft-arriving .ft-mapview{visibility:hidden} /* it waits below the screen, but its sky reaches up over it */
+.ft-calm{animation:ft-open .3s ease both}
 @keyframes ft-open{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.ft-root{animation-duration:.3s}}
 .ft-root button{font-family:inherit}
 .ft-root :focus-visible{outline:4px solid #005BAA;outline-offset:3px}
 
@@ -1085,10 +1089,14 @@ const CSS = `
 .ft-bus-hidden{visibility:hidden}
 .fti{position:absolute;inset:0;z-index:45;overflow:hidden;pointer-events:none}
 .fti-skybg{position:absolute;inset:0;background:#7fb7e6;transition:opacity 1.5s .55s ease}
+.fti-in .fti-skybg{animation:fti-skyin .5s .75s ease backwards}
+@keyframes fti-skyin{from{opacity:0}}
 .fti-skybg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fti-descend .fti-skybg{opacity:0}
 .fti-calm.fti-descend{opacity:0;transition:opacity .5s ease}
 .fti-cloud{position:absolute;left:calc(var(--x) * 1vw);top:calc(var(--y) * 1vh);width:calc(var(--w) * 1vw);min-width:calc(var(--w) * 4.2px);transform:translate(-50%,-50%);filter:blur(calc((1 - var(--d)) * 1.6px));opacity:calc(.72 + var(--d) * .28);transition:transform 2.2s cubic-bezier(.55,0,.75,.35),opacity 1.6s .6s ease}
+.fti-in .fti-cloud{animation:fti-rise 1.6s cubic-bezier(.12,.7,.25,1) .15s backwards}
+@keyframes fti-rise{from{transform:translate(-50%,-50%) translate(calc(var(--ox) * -.6vw),calc((70 + var(--d) * 110) * 1vh)) scale(calc(1 + var(--d) * .7));opacity:0}}
 .fti-cloud img{width:100%;display:block;animation:fti-bob 7s ease-in-out infinite alternate}
 @keyframes fti-bob{from{transform:translate(-1.5%,0)}to{transform:translate(1.5%,-4%)}}
 .fti-descend .fti-cloud{transform:translate(-50%,-50%) translate(calc(var(--ox) * 1vw),calc((-55 - var(--d) * 95) * 1vh)) scale(calc(1 + var(--d) * .9));opacity:0}
@@ -1097,18 +1105,18 @@ const CSS = `
 .fti-l2{margin-top:.12em;font:400 clamp(38px,7.2vw,104px)/1 Anton,Impact,sans-serif;color:#FFE600;letter-spacing:.01em;text-shadow:0 4px 0 #d6a400,0 7px 0 rgba(120,80,0,.35),0 14px 24px rgba(0,50,110,.3)}
 .fti-w{white-space:nowrap}
 .fti-ch{display:inline-block;opacity:0}
-.fti-in .fti-ch,.fti-calm .fti-ch{animation:fti-chin .75s cubic-bezier(.3,1.7,.5,1) calc(.4s + var(--i) * 32ms) both}
+.fti-in .fti-ch,.fti-calm .fti-ch{animation:fti-chin .75s cubic-bezier(.3,1.7,.5,1) calc(1.15s + var(--i) * 32ms) both}
 .fti-calm .fti-ch{animation:none;opacity:1}
 .fti-out .fti-ch,.fti-descend .fti-ch{animation:fti-chout .42s ease-in calc(var(--i) * 12ms) both}
 @keyframes fti-chin{from{opacity:0;transform:translateY(46px) scale(.45)}60%{opacity:1}to{opacity:1;transform:none}}
 @keyframes fti-chout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-34px) scale(.75)}}
 .fti-bus{position:absolute;left:50%;top:76%;width:clamp(150px,21vw,290px);transform:translate(-50%,-100%);z-index:2;transition:left 2.1s cubic-bezier(.45,.05,.3,1),top 2.1s cubic-bezier(.45,.05,.3,1),width 2.1s cubic-bezier(.45,.05,.3,1),opacity .35s 1.9s}
-.fti-in .fti-bus,.fti-out .fti-bus{animation:fti-drive 1.7s cubic-bezier(.16,.84,.3,1) .55s both}
+.fti-in .fti-bus,.fti-out .fti-bus{animation:fti-drive 1.7s cubic-bezier(.16,.84,.3,1) 1.3s both}
 @keyframes fti-drive{from{transform:translate(calc(-50% + 75vw),-100%)}to{transform:translate(-50%,-100%)}}
 .fti-bus-settle{opacity:0}
-.fti-kid{position:absolute;left:-32%;bottom:-3%;width:54%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.05s both}
+.fti-kid{position:absolute;left:-32%;bottom:-3%;width:54%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.8s both}
 .fti-kid svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 8px rgba(0,40,90,.25))}
-.fti-out .fti-kid,.fti-descend .fti-kid{animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.05s both,fti-kid-board .5s ease-in forwards}
+.fti-out .fti-kid,.fti-descend .fti-kid{animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.8s both,fti-kid-board .5s ease-in forwards}
 @keyframes fti-kid-in{from{opacity:0;transform:scale(.3) translateY(10%)}}
 @keyframes fti-kid-board{to{opacity:0;transform:translateX(42%) scale(.82)}}
 @media (prefers-reduced-motion:reduce){.fti-kid{animation:none!important}}
@@ -1231,7 +1239,8 @@ ${SAIL_LOOP}
 .ft-backmap-globe svg{width:26px;height:26px;display:block}
 
 /* round buttons + hud */
-.ft-hud{position:absolute;display:flex;gap:12px;align-items:center;z-index:20}
+.ft-hud{position:absolute;display:flex;gap:12px;align-items:center;z-index:20;transition:opacity .6s ease}
+.ft-arriving .ft-hud{opacity:0;pointer-events:none}
 .ft-hud-tl{left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top))}
 .ft-hud-tr{right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top))}
 .ft-hud-bl{left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom))}

@@ -356,6 +356,12 @@ const CSS = `
 .ss-root{position:relative;width:100%;min-height:100vh;font-family:Fredoka,"Patrick Hand",system-ui,sans-serif;color:#fff;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .ss-root.ss-in, .ss-root.ss-in *{cursor:${PENCIL}}
 .ss-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#7fb7e6}
+/* moving makes the page its own layer: keep it above the sky (.ss-bg is added to <body> after it) */
+.ss-falling,.ss-back{z-index:1}
+.ss-falling{animation:ssDrop .95s cubic-bezier(.55,0,.8,.35) forwards;pointer-events:none}
+@keyframes ssDrop{to{transform:translateY(-120vh)}}
+.ss-back{animation:ssBack .8s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes ssBack{from{transform:translateY(-45vh);opacity:0}}
 .ss-bg img,.ss-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ss-bg-blur{transform:scale(1.04)}
 .ss-login{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:0;padding:20px;font-family:Poppins,Nunito,system-ui,sans-serif;overflow-x:hidden;overflow-y:auto}
@@ -1555,6 +1561,15 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const [tripOpen, setTripOpen] = useState(false)
+    // "Hop with Tenny!": we fall through the sky, so the page drops away upward (the sky stays; FieldTrip's clouds
+    // rise from below), and floats back down into place on the way home
+    const [fall, setFall] = useState<"" | "ss-falling" | "ss-back">("")
+    const openTrip = (goTo: "chicago" | null) => {
+        track("field_trip_open")
+        setTripGoTo(goTo)
+        if (!reduceMotion) setFall("ss-falling")
+        setTripOpen(true)
+    }
     const [tripGoTo, setTripGoTo] = useState<"chicago" | null>(null)
     const who = usePlayer()
     const reduceMotion = useReducedMotion()
@@ -1575,7 +1590,7 @@ function SundaySchoolPage() {
     useEffect(() => () => voice.stop(), [voice])
 
     return (
-        <div className={`ss-root ${inside ? "ss-in" : ""}`}>
+        <div className={`ss-root ${inside ? "ss-in" : ""} ${fall}`}>
             <style>{CSS}</style>
             <Portal>
                 <div className="ss-bg" aria-hidden="true">
@@ -1602,11 +1617,8 @@ function SundaySchoolPage() {
                         onHop={() => {
                             setMeOpen(false)
                             voice.unlock()
-                            if (fieldTripOn()) {
-                                track("field_trip_open")
-                                setTripGoTo("chicago")
-                                setTripOpen(true)
-                            } else setStartSignal((s) => s + 1)
+                            if (fieldTripOn()) openTrip("chicago")
+                            else setStartSignal((s) => s + 1)
                         }}
                     />
                 </div>
@@ -1623,10 +1635,8 @@ function SundaySchoolPage() {
                         tennyAvatar={playerAvatar(who) ? <MyWave base={FIELD_TRIP_BASE} a={playerAvatar(who)} name={playerName(who)} /> : undefined}
                         onHop={() => {
                             voice.unlock()
-                            if (fieldTripOn()) {
-                                track("field_trip_open")
-                                setTripOpen(true)
-                            } else setStartSignal((s) => s + 1)
+                            if (fieldTripOn()) openTrip(null)
+                            else setStartSignal((s) => s + 1)
                         }}
                         onLesson={openNotebook}
                         onTrack={track}
@@ -1638,7 +1648,7 @@ function SundaySchoolPage() {
                         base={FIELD_TRIP_BASE}
                         open={tripOpen}
                         preview={!!(window as any).__SS_FIELD_TRIP_PREVIEW}
-                        onExit={() => (setTripOpen(false), setTripGoTo(null))}
+                        onExit={() => (setTripOpen(false), setTripGoTo(null), setFall((f) => (f ? "ss-back" : "")))}
                         goTo={tripGoTo}
                         game={{
                             game: GAME,
