@@ -9,7 +9,7 @@ import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
 import { usePlayer, playerAvatar, mamaSay, mamaStop, mamaMute } from "./Family.tsx"
-import { Puppet, WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
+import { Puppet, useAvatarManifest } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
 // ---------------------------------------------------------------- destinations (release flags live here)
@@ -1037,7 +1037,7 @@ export default function FieldTrip({
                     skipped={() => skipRef.current}
                     target={{ x: cam.x + BUS_HOME.x * cam.s, y: cam.y + BUS_HOME.y * cam.s, w: BUS_VIEWS.right.w * cam.s }}
                     onReveal={() => setRising(true)}
-                    kid={playerAvatar(who) ? <WavingPuppet base={base} m={avatarM} a={playerAvatar(who)!} wave={false} /> : undefined}
+                    kid={playerAvatar(who) ? <Puppet base={base} m={avatarM} a={playerAvatar(who)!} /> : undefined}
                     say={() => mamaSay(base, "trip-loading", { sound: settings.sound })}
                     onDone={() => {
                         setIntro(false)
@@ -1183,8 +1183,8 @@ const CSS = `
 .fti-in .fti-bus,.fti-out .fti-bus{animation:fti-drive 1.7s cubic-bezier(.16,.84,.3,1) 1.3s both}
 @keyframes fti-drive{from{transform:translate(calc(-50% + 75vw),-100%)}to{transform:translate(-50%,-100%)}}
 .fti-bus-settle{opacity:0}
-.fti-kid{position:absolute;left:-32%;bottom:-3%;width:54%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.8s both}
-.fti-kid svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 8px rgba(0,40,90,.25))}
+.fti-kid{position:absolute;left:-22%;bottom:-3%;width:34.5%;transform-origin:50% 100%;animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.8s both}
+.fti-kid > *{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 8px rgba(0,40,90,.25))}
 .fti-out .fti-kid,.fti-descend .fti-kid{animation:fti-kid-in .5s cubic-bezier(.3,1.5,.5,1) 2.8s both,fti-kid-board .5s ease-in forwards}
 @keyframes fti-kid-in{from{opacity:0;transform:scale(.3) translateY(10%)}}
 @keyframes fti-kid-board{to{opacity:0;transform:translateX(42%) scale(.82)}}
@@ -1195,7 +1195,7 @@ const CSS = `
   .fti-l1{font-size:clamp(24px,6.8vw,40px)}
   .fti-l2{font-size:clamp(46px,15.5vw,100px);line-height:.98}
   .fti-bus{width:min(80vw,46vh);top:80%}
-  .fti-kid{left:-12%;width:40%}
+  .fti-kid{left:-3%;width:31%}
 }
 .fti-calm .fti-bus{display:none}
 .fti-bus-b{transform-origin:50% 100%;animation:fti-susp .26s ease-in-out infinite alternate}

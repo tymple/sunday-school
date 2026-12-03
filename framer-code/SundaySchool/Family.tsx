@@ -376,14 +376,16 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                 setPlayer({ kind: "adult", avatar: a, name: n })
                 setStage("play")
             } else if (editing) {
-                await api.updateChild(editing.id, { avatar: a })
-                const upd = { ...editing, avatar: a }
+                // the builder's heading is the child's name, so a new one is saved with the puppet
+                const nick = name?.trim() && name.trim() !== editing.nickname ? name.trim() : null
+                await api.updateChild(editing.id, nick ? { avatar: a, nickname: nick } : { avatar: a })
+                const upd = { ...editing, avatar: a, ...(nick ? { nickname: nick } : {}) }
                 setChildren((l) => l.map((x) => (x.id === editing.id ? upd : x)))
                 if (player.kind === "child" && player.child.id === editing.id) setPlayer({ kind: "child", child: upd })
                 setEditing(null)
                 setStage(player.kind === "child" ? "play" : "parent")
             } else if (draft) {
-                const c = await api.addChild(draft.nickname, draft.age, a, userId)
+                const c = await api.addChild(name?.trim() || draft.nickname, draft.age, a, userId)
                 setChildren((l) => [...l, c])
                 setDraft(null)
                 pickChild(c)
@@ -424,7 +426,6 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                 base={base}
                 initial={editingMe ? me || NEW_AVATAR : editing ? editing.avatar : NEW_AVATAR}
                 name={editingMe ? myName || undefined : editing?.nickname || draft?.nickname}
-                askName={editingMe ? myName : undefined}
                 saving={busy}
                 onSave={saveAvatar}
                 onCancel={

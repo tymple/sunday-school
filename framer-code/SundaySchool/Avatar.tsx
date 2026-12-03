@@ -61,22 +61,45 @@ export function puppetLayers(m: AvatarManifest, a: AvatarSel) {
 
 // Every layer is decoded before it is shown, and the last complete puppet stays up meanwhile: no frame with a
 // missing head or bare arms while a new skin tone loads.
-const ready = new Set<string>()
-const pending = new Map<string, Promise<void>>()
-export function preload(url: string): Promise<void> {
-    if (ready.has(url)) return Promise.resolve()
+// The CDN (jsDelivr) refuses files of this repo at random ("package size exceeded") wherever its cache is cold, so a
+// layer that fails is tried again, then fetched straight from GitHub at the same commit. `ready` maps each layer's
+// URL to the address that actually worked.
+const ready = new Map<string, string>()
+const pending = new Map<string, Promise<boolean>>()
+const CDN_GH = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/
+const fallbacks = (url: string) => {
+    const g = CDN_GH.exec(url)
+    const raw = g ? `https://raw.githubusercontent.com/${g[1]}/${g[2]}/${g[3]}/${g[4]}` : null
+    return [url, `${url}${url.includes("?") ? "&" : "?"}retry=1`, ...(raw ? [raw] : [])]
+}
+const loadOne = (src: string) =>
+    new Promise<boolean>((res) => {
+        const im = new Image()
+        im.decoding = "async"
+        im.onload = () => (im.decode ? im.decode().then(() => res(true), () => res(true)) : res(true))
+        im.onerror = () => res(false)
+        im.src = src
+    })
+export function layerSrc(url: string) {
+    return ready.get(url) || url
+}
+export function preload(url: string): Promise<boolean> {
+    if (ready.has(url)) return Promise.resolve(true)
     let p = pending.get(url)
     if (!p) {
-        p = new Promise<void>((res) => {
-            const im = new Image()
-            im.decoding = "async"
-            im.onload = () => {
-                const done = () => (ready.add(url), pending.delete(url), res())
-                im.decode ? im.decode().then(done, done) : done()
+        p = (async () => {
+            const tries = fallbacks(url)
+            for (let i = 0; i < tries.length; i++) {
+                if (i) await new Promise((r) => setTimeout(r, 350 * i))
+                if (await loadOne(tries[i])) {
+                    ready.set(url, tries[i])
+                    pending.delete(url)
+                    return true
+                }
             }
-            im.onerror = () => (pending.delete(url), res())
-            im.src = url
-        })
+            pending.delete(url)
+            return false
+        })()
         pending.set(url, p)
     }
     return p
@@ -90,9 +113,11 @@ function useReadyLayers(urls: string[]) {
         if (urls.every((u) => ready.has(u))) return setShown({ key, urls })
         let live = true
         const t = setTimeout(() => live && setSlow(true), 160)
-        Promise.all(urls.map(preload)).then(() => {
+        Promise.all(urls.map(preload)).then((ok) => {
             if (!live) return
-            setShown({ key, urls })
+            // a layer that could not be loaded at all: keep the last whole puppet (only the very first one shows anyway)
+            if (!ok.every(Boolean) && shown.urls.length) return setSlow(false)
+            setShown({ key, urls: urls.filter((_, i) => ok[i]) })
             setSlow(false)
         })
         return () => {
@@ -117,7 +142,7 @@ export function Puppet({ base, m, a, view = "full", className = "", label, spinn
         <div className={`av-puppet av-${view} ${className}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} aria-busy={slow || undefined} style={frame}>
             <div className="av-canvas" style={{ position: "absolute", width: `${W * sc}%`, left: `${-box[0] * sc}%`, top: `${(-box[1] / box[3]) * 100}%`, aspectRatio: `${W} / ${H}` }}>
                 {urls.map((src) => (
-                    <img key={src} src={src} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none", userSelect: "none" }} />
+                    <img key={src} src={layerSrc(src)} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none", userSelect: "none" }} />
                 ))}
             </div>
             {spinner && slow && <span className="av-spin" aria-hidden="true" />}
@@ -160,8 +185,8 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
     const [W, H] = m.canvas
     const [PW, PH] = m.pose!.canvas
     const ox = -m.pose!.offset
-    const img = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={W} height={H} preserveAspectRatio="none" /> : null)
-    const pimg = (src: string | null) => (src ? <image href={`${base}${src}`} x={0} y={0} width={PW} height={PH} preserveAspectRatio="none" /> : null)
+    const img = (src: string | null) => (src ? <image href={layerSrc(`${base}${src}`)} x={0} y={0} width={W} height={H} preserveAspectRatio="none" /> : null)
+    const pimg = (src: string | null) => (src ? <image href={layerSrc(`${base}${src}`)} x={0} y={0} width={PW} height={PH} preserveAspectRatio="none" /> : null)
     const body = (
         <>
             {pimg(skin)}
@@ -230,10 +255,10 @@ function usePhone() {
     return on
 }
 
-export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, saving }: { base: string; initial: AvatarSel; name?: string; /** a grown-up names themselves here (kids are named when they're added) */ askName?: string; onSave: (a: AvatarSel, name?: string) => void; onCancel?: () => void; saving?: boolean }) {
+export function AvatarBuilder({ base, initial, name, onSave, onCancel, saving }: { base: string; initial: AvatarSel; /** shown as the page heading, where it can be changed */ name?: string; onSave: (a: AvatarSel, name?: string) => void; onCancel?: () => void; saving?: boolean }) {
     const m = useAvatarManifest(base)
     const [a, setA] = useState<AvatarSel>(initial)
-    const [myName, setMyName] = useState(askName || "")
+    const [myName, setMyName] = useState(name || "")
     const [cat, setCat] = useState(0)
     useEffect(() => {
         if (m) setA((x) => sanitize(x, m))
@@ -264,7 +289,18 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
 
     const phone = usePhone()
     const last = cat === CATS.length - 1
-    const next = () => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a, askName !== undefined ? myName.trim() : undefined))
+    const next = () => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a, myName.trim() || name || undefined))
+    // the heading is the player's name, typed right there (it replaces "MY PROFILE" and the old name box)
+    const nameField = (cls: string) => (
+        <label className={cls}>
+            {/* the hidden copy sizes the field to the name exactly */}
+            <span className="av-fit">
+                <span aria-hidden="true">{myName || "Your name"}</span>
+                <input value={myName} size={1} maxLength={24} placeholder="Your name" aria-label="Your name" autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+            </span>
+            <span className="av-pen" aria-hidden="true">✎</span>
+        </label>
+    )
     const tile = (ch: (typeof choices)[number]) => (
         <button key={ch.id} type="button" role="radio" aria-checked={ch.on} aria-label={ch.label} className={`av-choice ${ch.on ? "av-on" : ""}`} onClick={ch.pick}>
             {ch.id === "none" && c.key === "glasses" ? <span className="av-none">∅</span> : <Puppet base={base} m={m} a={ch.preview} view={ch.view} />}
@@ -286,7 +322,7 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
                         ) : (
                             <span className="avm-icon avm-gap" />
                         )}
-                        <h1>MY PROFILE</h1>
+                        <h1>{nameField("av-title avm-title")}</h1>
                         {onCancel ? (
                             <button type="button" className="avm-icon" aria-label="Close" onClick={onCancel}>
                                 ✕
@@ -300,12 +336,6 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
                             <Puppet base={base} m={m} a={a} label={name ? `${name}'s puppet` : "Your puppet"} spinner />
                         </div>
                         <div className="avm-row">
-                            {askName !== undefined && (
-                                <label className="avm-name">
-                                    <span className="avm-sr">My name</span>
-                                    <input value={myName} maxLength={24} placeholder="My name" aria-label="My name" autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} />
-                                </label>
-                            )}
                             <button type="button" className="avm-over" onClick={() => setA(initial)}>
                                 ↺ Start over
                             </button>
@@ -380,16 +410,10 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
         <div className="av-root">
             <style>{CSS}</style>
             <div className="av-shell">
-                <h1>MY PROFILE</h1>
+                <h1>{nameField("av-title")}</h1>
                 <section className="av-book">
                     <div className="av-stage">
                         <Puppet base={base} m={m} a={a} label={name ? `${name}'s puppet` : "Your puppet"} spinner />
-                        {askName !== undefined && (
-                            <label className="av-name">
-                                <span>My name</span>
-                                <input value={myName} maxLength={24} placeholder="Your name" autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} />
-                            </label>
-                        )}
                         <div className="av-actions">
                             <button type="button" className="av-small" onClick={() => setA(initial)}>
                                 ↺ Start over
@@ -435,7 +459,7 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
                             ) : (
                                 <span />
                             )}
-                            <button type="button" className={`av-next ${cat === CATS.length - 1 ? "av-done" : ""}`} disabled={saving} onClick={() => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a, askName !== undefined ? myName.trim() : undefined))}>
+                            <button type="button" className={`av-next ${cat === CATS.length - 1 ? "av-done" : ""}`} disabled={saving} onClick={next}>
                                 {saving ? "Saving…" : cat < CATS.length - 1 ? "Next →" : "That’s me! ✓"}
                             </button>
                         </div>
@@ -466,9 +490,20 @@ const CSS = `
 .av-spin{position:absolute;left:50%;top:44%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:5px solid rgba(255,230,0,.35);border-top-color:#FFE600;animation:avSpin .8s linear infinite;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
 @keyframes avSpin{to{transform:rotate(360deg)}}
 .av-shell{position:relative;max-width:1120px;margin:24px auto 26px;padding:0 18px}
+.av-title{display:inline-flex;align-items:center;gap:10px;max-width:100%;cursor:text}
+.av-fit{display:inline-grid;min-width:0;max-width:min(70vw,760px)}
+.av-fit > *{grid-area:1/1;min-width:0}
+.av-fit > span{visibility:hidden;white-space:pre;padding:0 6px;border-bottom:3px solid transparent;overflow:hidden}
+.av-title input{width:100%;margin:0;padding:0 4px;border:0;border-bottom:3px dashed transparent;border-radius:0;background:transparent;font:inherit;letter-spacing:inherit;text-transform:uppercase;color:inherit;text-shadow:inherit;-webkit-text-stroke:inherit;outline:none}
+.av-title input::placeholder{color:rgba(255,230,0,.6)}
+.av-title:hover input,.av-title input:focus{border-bottom-color:#FFE600}
+.av-pen{flex:none;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:#FFE600;color:#242222;font:900 .42em/1 Nunito,sans-serif;border:2px solid #242222;-webkit-text-stroke:0;text-shadow:none;box-shadow:0 3px 0 #242222}
+.avm-title{justify-content:center}
+.avm-title .av-fit{max-width:calc(100vw - 150px)}
+.avm-title input{text-align:center}
 .av-shell h1{margin:0 0 14px 8px;font:400 clamp(34px,4.6vw,56px)/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#FFE600;text-shadow:0 3px 0 #242222,0 8px 18px rgba(0,30,70,.35);-webkit-text-stroke:1.5px #242222}
 .av-book{border:3px solid #222;display:grid;grid-template-columns:1fr 1fr;min-height:535px;background:#fff;box-shadow:8px 9px 0 #2224;border-radius:16px;overflow:hidden}
-.av-stage{position:relative;background:repeating-linear-gradient(0deg,#fff 0,#fff 29px,#e6edf1 30px,#fff 31px);padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:12px solid #29292c}
+.av-stage{position:relative;background:#fff;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:12px solid #29292c}
 .av-stage>.av-puppet{max-width:min(290px,calc((100vh - 260px) * .58));filter:drop-shadow(0 10px 8px rgba(74,53,43,.22))}
 .av-actions{display:flex;gap:10px;margin-top:8px}
 .av-name{display:flex;align-items:center;gap:10px;margin-top:10px;font:900 15px Nunito,sans-serif;color:#242222}
@@ -517,7 +552,7 @@ const CSS = `
 .avm-icon{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #242222;background:#fff;color:#242222;font:900 22px/1 Nunito,sans-serif;display:grid;place-items:center;box-shadow:2px 3px #242222;cursor:pointer;padding:0}
 .avm-gap{visibility:hidden}
 .avm-page{flex:1;min-height:0;display:flex;flex-direction:column;border:3px solid #222;border-top:12px solid #29292c;border-radius:16px;background:#fff;box-shadow:6px 7px 0 #2224;overflow:hidden}
-.avm-stage{flex:none;display:flex;justify-content:center;padding:10px 0 0;background:repeating-linear-gradient(0deg,#fff 0,#fff 29px,#e6edf1 30px,#fff 31px)}
+.avm-stage{flex:none;display:flex;justify-content:center;padding:10px 0 0;background:#fff}
 .avm-stage>.av-puppet{width:min(50vw,calc(29dvh * .62))!important;filter:drop-shadow(0 10px 8px rgba(74,53,43,.22))}
 .avm-row{flex:none;display:flex;justify-content:center;align-items:center;gap:8px;padding:6px 12px 8px}
 .avm-name{flex:1;min-width:0;max-width:220px;display:flex}
