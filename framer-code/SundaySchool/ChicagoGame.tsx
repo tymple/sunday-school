@@ -259,6 +259,18 @@ function Speaker() {
 // ---------------------------------------------------------------- the game
 type Phase = "arriving" | "start" | "question" | "solved" | "hopping" | "finale"
 
+// How the courtyard sits on screen before a game (the school's last video ends on exactly this framing)
+export function startStage(vp: { w: number; h: number }) {
+    const cover = Math.max(vp.w / PLATE.w, vp.h / PLATE.h)
+    if (vp.w / vp.h >= 0.9) return { s: cover, x: (vp.w - PLATE.w * cover) / 2, y: (vp.h - PLATE.h * cover) / 2 }
+    // phones: centre on Tenny + the board
+    const s = Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300))
+    const fx = 880, fy = 520
+    const x = Math.min(0, Math.max(vp.w - PLATE.w * s, vp.w / 2 - fx * s))
+    const y = Math.min(0, Math.max(vp.h - PLATE.h * s, vp.h * 0.62 - fy * s))
+    return { s, x, y }
+}
+
 export default function ChicagoGame({
     base,
     game,
@@ -271,6 +283,7 @@ export default function ChicagoGame({
     onTrack,
     onMap,
     onSchool,
+    parked = false,
     PlayButton,
 }: {
     base: string
@@ -284,6 +297,7 @@ export default function ChicagoGame({
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
     onSchool?: () => void // turn around: the Sunday School building across the road
+    parked?: boolean // we came out of the school's back doors: the bus is already parked, straight to PLAY
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
 }) {
     const vo = (c?: Clip | null) => (c ? `${game}/vo/${c.file}` : "")
@@ -310,7 +324,7 @@ export default function ChicagoGame({
         setRound(isNaN(r) ? 0 : r % 4)
     }, [game])
 
-    const [phase, setPhase] = useState<Phase>(quick ? "start" : "arriving")
+    const [phase, setPhase] = useState<Phase>(quick || parked ? "start" : "arriving")
     const phaseRef = useRef(phase)
     phaseRef.current = phase
     const [n, setN] = useState(1)
@@ -328,7 +342,7 @@ export default function ChicagoGame({
     const [reading, setReading] = useState("")
     const [talking, setTalking] = useState(false)
     const [award, setAward] = useState<{ points: number; sticker: string } | null>(null)
-    const [busIn, setBusIn] = useState(quick)
+    const [busIn, setBusIn] = useState(quick || parked)
     const introsHeard = useRef<Set<number>>(new Set())
     // which question is up: a timer or a line from an earlier question never moves a later one along
     const qRef = useRef(0)
@@ -343,7 +357,7 @@ export default function ChicagoGame({
     }, [landing])
     // arrival: Big Mama pulls up on the road, brakes, Tenny waves; then the start screen (scene + PLAY only)
     useEffect(() => {
-        if (quick) return
+        if (quick || parked) return
         if (landing) return
         const a = setTimeout(() => setBusIn(true), 150)
         const b = setTimeout(() => setPhase((p) => (p === "arriving" ? "start" : p)), 2000)
@@ -534,7 +548,7 @@ export default function ChicagoGame({
     const stage = useMemo(() => {
         const cover = Math.max(vp.w / PLATE.w, vp.h / PLATE.h)
         if (!portrait) {
-            if (!playing) return { s: cover, x: (vp.w - PLATE.w * cover) / 2, y: (vp.h - PLATE.h * cover) / 2 }
+            if (!playing) return startStage(vp)
             // in a game the question card covers the left: Tenny and the board move into the space beside it
             // (zooming in just enough that the plate still reaches every edge)
             const cardR = Math.max(14, vp.w * 0.016) + Math.min(860, vp.w * 0.56)
@@ -545,6 +559,7 @@ export default function ChicagoGame({
             const y = Math.min(0, Math.max(vp.h - PLATE.h * s, vp.h * 0.56 - fy * s))
             return { s, x, y }
         }
+        if (!asking) return startStage(vp)
         // phones: centre on Tenny + the board; while a question is up, push them to the bottom third
         const s = Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300))
         const fx = 880
@@ -568,7 +583,7 @@ export default function ChicagoGame({
             <div className={`cg-stage ${landing ? "cg-landing" : ""}`} style={{ width: PLATE.w, height: PLATE.h, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
                 <img className="cg-plate" src={`${base}scenes/chicago-courtyard.webp`} alt="Chicago: a brick courtyard with a hopscotch board in front of a red brick church" draggable={false} />
                 <Board passed={at} target={target} onTap={hopTo} />
-                <div className={`cg-bus ${busIn ? "cg-bus-in" : ""} ${quick ? "cg-noanim" : ""}`} style={{ left: BUS.x, top: BUS.bottom, width: BUS.w }}>
+                <div className={`cg-bus ${busIn ? "cg-bus-in" : ""} ${quick || parked ? "cg-noanim" : ""}`} style={{ left: BUS.x, top: BUS.bottom, width: BUS.w }}>
                     <div className="cg-bus-body">
                         <img src={`${base}${BUS.src}`} alt="Big Mama’s Sunday School bus" draggable={false} />
                     </div>

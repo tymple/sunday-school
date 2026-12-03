@@ -111,33 +111,50 @@ hm = largest(red_of(head[..., :3]) & (head[..., 3] > 128))
 xs = np.nonzero(hm)[1]
 HEAD_MOUTH_W = float(xs.max() - xs.min())
 
+HDX = 24  # the app draws the head (and neck) this far right of the head canvas: the renders' necks sit there
 HEAD_IN = np.zeros((CH, POSE_W), bool)  # the head layer's silhouette on the pose canvas, a little inset
-HEAD_IN[:, OFFSET:OFFSET + CW] = cv2.erode((head[..., 3] > 128).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+HEAD_IN[:, OFFSET + HDX:OFFSET + HDX + CW] = cv2.erode((head[..., 3] > 128).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
 HEAD_FULL = np.zeros((CH, POSE_W), bool)
-HEAD_FULL[:, OFFSET:OFFSET + CW] = head[..., 3] > 128
+HEAD_FULL[:, OFFSET + HDX:OFFSET + HDX + CW] = head[..., 3] > 128
 
 
-def seat_head(B, SK, keep):
-    """The new head sits a little lower, its chin resting on the collar (the app drops it by `drop` px); felt left
-    beside the chin from the old neck goes. `keep` (the raised arms) is never touched. Returns body and skin
-    masks and the drop."""
-    cx = int(ANCHOR[0])
+NECK_SHOW = 18  # felt neck (neck-<tone>.webp, drawn under the clothes) between the chin and the collar
+
+
+def seat_head(B, SK, keep, big):
+    """The new head sits NECK_SHOW px above the collar (the app moves it by `drop` px), the felt neck showing
+    between; felt left round the chin from the old neck goes, and anything above the neckline in front of the neck
+    (the back of the collar, old neck). `keep` (the raised arms) is never touched. Returns body and skin masks and
+    the drop."""
+    cx = int(ANCHOR[0]) + HDX
     y_hb = int(np.nonzero(HEAD_FULL[:, cx])[0].max())  # chin bottom, mid-face
     jaw = np.nonzero(HEAD_FULL[y_hb - 40])[0]
     hw = 0.25 * (jaw.max() - jaw.min())
-    cloth = cv2.erode((B & ~SK & ~keep).astype(np.uint8), np.ones((9, 1), np.uint8)).astype(bool)
+    bh, bs, bv = hsv_of(np.clip(big, 0, 255).astype(np.uint8))
+    feltc = (bh >= 2) & (bh <= 26) & ((bs >= 75) | ((bs >= 35) & (bv < 205)))
+    cloth = cv2.erode((B & ~SK & ~keep & ~feltc).astype(np.uint8), np.ones((9, 1), np.uint8)).astype(bool)
     ys = []
     for x in range(int(cx - hw), int(cx + hw) + 1):  # the collar: the first cloth under the chin, across the neck
         c = np.nonzero(cloth[y_hb - 30:, x])[0]
         if c.size:
             ys.append(y_hb - 30 + c.min())
     y_c = int(np.median(ys)) if ys else y_hb
-    drop = int(np.clip(y_c - 4 - y_hb + 10, 0, 50))  # the chin overlaps the collar by ~10 px
+    drop = int(np.clip(y_c - y_hb - NECK_SHOW, -30, 50))
     hd = np.roll(HEAD_FULL, drop, axis=0)
     yy, xx = np.mgrid[0:CH, 0:POSE_W]
     slab = SK & ~keep & ~hd & (yy < y_c + 6) & (yy > y_hb - 120) & (xx > jaw.min() - 50) & (xx < jaw.max() + 50)
     slab = cv2.dilate(slab.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & SK & ~keep & ~hd
-    return B & ~slab, SK & ~slab, drop
+    front = cv2.erode((B & ~SK & ~feltc & ~keep).astype(np.uint8), np.ones((7, 1), np.uint8)).astype(bool)
+    jw = jaw.max() - jaw.min()
+    for x in range(int(cx - 0.36 * jw), int(cx + 0.36 * jw) + 1):
+        c = np.nonzero(front[y_hb - 20:, x])[0]
+        top = y_hb - 20 + (c.min() if c.size else 60)
+        slab[y_hb - 140:max(y_hb - 140, top - 1), x] = True
+    slab &= ~keep
+    zone = np.zeros_like(slab)
+    for x in range(int(cx - 0.36 * jw), int(cx + 0.36 * jw) + 1):
+        zone[:, x] = slab[:, x]
+    return B & ~slab, SK & ~slab, drop, zone
 
 
 def waving_figure(path):
@@ -156,7 +173,7 @@ def waving_figure(path):
 
 TONES = {s["id"]: tuple(int(s["swatch"][i:i + 2], 16) for i in (1, 3, 5)) for s in man["skin"]}
 
-pose = {"canvas": [POSE_W, CH], "offset": OFFSET, "headDx": 24, "outfits": {}}  # headDx: the renders' necks sit 24 px right of the head canvas's chin
+pose = {"canvas": [POSE_W, CH], "offset": OFFSET, "headDx": HDX, "outfits": {}}  # headDx: the renders' necks sit 24 px right of the head canvas's chin
 checks = []
 for oid in IDS:
     cell, A = waving_figure(os.path.join(SRC, FILES[oid]))
@@ -220,9 +237,13 @@ for oid in IDS:
             if (sk[edge] | ~body[edge]).mean() > 0.97 and sk[edge].mean() > 0.6:
                 sk |= comp
     nl, lab, st, _ = cv2.connectedComponentsWithStats(sk.astype(np.uint8))
+    outside = cv2.dilate((~fig).astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    total = sk.sum()
     for i in range(1, nl):
-        if st[i, 4] < 60:
-            sk[lab == i] = False
+        comp = lab == i
+        # limbs reach the figure's edge; a patch inside the clothes (shadow on a cream vest) is cloth
+        if st[i, 4] < 60 or (not (comp & outside).any() and st[i, 4] < 0.12 * total):
+            sk[comp] = False
     # the waving arm: the raised part right of the face; it turns about the middle of where it crosses the chin line
     wave = largest(above & (xx > mo[0] + 0.9 * mo[2]))
     wy, wx = np.nonzero(wave)
@@ -240,12 +261,12 @@ for oid in IDS:
     big = np.clip(bigp / np.maximum(Aw, 1e-3)[..., None], 0, 255)
     wm = lambda m: cv2.warpAffine(m.astype(np.float32), T, (POSE_W, CH), flags=cv2.INTER_LINEAR) > 0.5
     B, SK, AB, WV = wm(body), wm(sk), wm(above), wm(wave)
-    B, SK, drop = seat_head(B, SK, AB | WV)
+    B, SK, drop, NECKZ = seat_head(B, SK, AB | WV, big)
     WV &= ~np.roll(HEAD_IN, drop, axis=0)
     AB &= ~np.roll(HEAD_IN, drop, axis=0)
     # every visible pixel, soft edge included, belongs to the nearest part: clothes (1) or skin (2); the old head
     # (and anything else outside the body) is 0 and stays out
-    gone = cv2.dilate(wm(oldhead & ~body).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    gone = cv2.dilate(wm(oldhead & ~body).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | NECKZ
     part = np.zeros((CH, POSE_W), np.uint8)
     part[B & ~SK] = 1
     part[SK] = 2
@@ -254,10 +275,22 @@ for oid in IDS:
     # felt-coloured pixels touching the skin are skin, whichever part was nearer (fingertips against the controller)
     bh, bs, bv = hsv_of(big.astype(np.uint8))
     dw = cv2.warpAffine(dist.astype(np.float32), T, (POSE_W, CH), flags=cv2.INTER_LINEAR, borderValue=1e6)
-    feltish = (bh <= 26) & (bs >= 35) & (bv >= 40) & (dw < 160)
+    feltish = (bh <= 26) & ((bs >= 75) | ((bs >= 35) & (bv < 205))) & (bv >= 40) & (dw < 160)
     for _ in range(6):
         grow = cv2.dilate((part == 2).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & (part == 1) & feltish
         part[grow] = 2
+    # each foot: the shoe starts where the figure widens out from the leg (a tan suede shoe is felt-coloured, so
+    # colour can't tell); nothing from there down is skin
+    feet_c = int(T[1, 1] * (yb - 0.2 * (yb - mo[1])) + T[1, 2])
+    sx = int(ANCHOR[0])
+    for xs_ in (slice(0, sx), slice(sx, POSE_W)):
+        side = part[:, xs_]
+        wid = (side > 0).sum(1)
+        w0 = np.median(wid[feet_c - 40:feet_c])
+        rows = np.nonzero(wid[feet_c:] > 1.12 * max(w0, 1))[0]
+        if rows.size:
+            sub = side[max(feet_c, feet_c + rows[0] - 2):]
+            sub[sub == 2] = 1
     # shadow on the controller the fill gave to skin (grey, not felt-coloured) goes back with the clothes, or a tint turns it blue
     part[(part == 2) & ~SK & ~((bh <= 26) & (bs >= 35))] = 1
     soft = lambda m: cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.7)
@@ -326,7 +359,7 @@ if CHECK:
             c.alpha_composite(layer(mk(po["still"])))
             for p in [f"avatar/head-{tone}.webp", hair, glasses]:
                 lyr = Image.new("RGBA", (POSE_W, CH))
-                lyr.paste(rgba(p), (OFFSET, po["drop"]))
+                lyr.paste(rgba(p), (OFFSET + man["pose"]["headDx"], po["drop"]))
                 c.alpha_composite(lyr)
             c.alpha_composite(layer(mk(po["ctl"])))
             c.alpha_composite(layer(mk(po["wave"])).rotate(-9, center=tuple(po["pivot"]), resample=Image.BICUBIC))

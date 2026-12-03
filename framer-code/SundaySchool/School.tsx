@@ -1,38 +1,59 @@
-// The Sunday School building, across the road from the church (Field Trip phase 4):
-// outside → through the doors (a short walk-in video: street → doors swing open → hallway) → hallway → straight on to the lockers → the yellow locker swings open on its hinge.
-// Inside: a working boombox (original songs only), merch previews (no shopping), the stickers on the door,
-// and the corkboard that opens My Stickers / Halo Score.
+// The Sunday School building in Chicago (Field Trip). Arriving from the map, Big Mama's bus pulls up out front:
+// outside → through the doors (walk-in video) → the hallway → tap your locker (video) → it swings open (video) →
+// find the chalk → the locker shuts, back down the hallway and out to the courtyard (videos) → Tenny's hopscotch.
+// From the courtyard, "Visit the school" comes back in at the hallway.
+// Every video starts and ends on one of the still plates. Each is laid over its plate at the rect its first frame
+// was matched to, and on its last frame the next plate takes over at the rect that frame was matched to, so every
+// hand-over is seamless on any screen shape. Nothing can be tapped while a video plays.
+// Inside: a working boombox (original songs only), merch previews (no shopping) and the stickers on the door.
 import * as React from "react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { usePlayer, playerAvatar, mamaSay, mamaStop } from "./Family.tsx"
-import { Puppet, useAvatarManifest, cssUrl, rescueMedia } from "./Avatar.tsx"
+import { usePlayer, playerAvatar, mamaSay, mamaStop, busSfx } from "./Family.tsx"
+import { Puppet, useAvatarManifest, cssUrl, cdnUrl, rescueMedia } from "./Avatar.tsx"
+import { startStage, PLATE as COURT } from "./ChicagoGame.tsx"
 
 export type Track = { id: string; title: string; kind: "tape" | "cd"; src: string }
-type Spot = { id: string; label: string; box: [number, number, number, number] } // plate px: x0, y0, x1, y1
-type PlateDef = { src: string; w: number; h: number; focus: [number, number]; alt: string }
+type Rect = [number, number, number, number] // plate px: x0, y0, x1, y1
+type Spot = { id: string; label: string; box: Rect }
+type PlateDef = { src: string; w: number; h: number; alt: string }
 type Room = "outside" | "hallway" | "lockers" | "open"
 
 const PLATES: Record<Room, PlateDef> = {
-    outside: { src: "school/exterior.webp", w: 1672, h: 941, focus: [862, 520], alt: "The Sunday School building: brick and stone, SUNDAY SCHOOL carved over the doors" },
-    hallway: { src: "school/hallway.webp", w: 1672, h: 941, focus: [1098, 520], alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
-    lockers: { src: "school/lockers-closed.webp", w: 1671, h: 941, focus: [838, 520], alt: "Five lockers: teal, green, yellow, blue and blue" },
-    open: { src: "school/locker-open.webp", w: 1671, h: 941, focus: [838, 520], alt: "Your yellow locker, open" },
+    outside: { src: "school/exterior.webp", w: 1672, h: 941, alt: "The Sunday School building: brick and stone, SUNDAY SCHOOL carved over the doors" },
+    hallway: { src: "school/hallway.webp", w: 1672, h: 941, alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
+    lockers: { src: "school/lockers-closed.webp", w: 1671, h: 941, alt: "Five lockers: teal, green, yellow, blue and blue" },
+    open: { src: "school/locker-open.webp", w: 1671, h: 941, alt: "Your yellow locker, open" },
 }
-const DOOR = { x: 745, y: 229, w: 186, h: 577 } // closed yellow door on the locker plates (hinge on its right edge)
-const SWING_COVER = { x: 923, y: 190 }
-// walk-in video: its first frame is the exterior plate and its last frame is the hallway plate (same 16:9 framing)
-const WALK_IN = "school/walk-in.mp4"
+const full = (r: Room): Rect => [0, 0, PLATES[r].w, PLATES[r].h]
+// the videos, with the plate rects their first and last frames match (measured frame by frame)
+const VID = {
+    walkIn: "school/walk-in.mp4", // exterior (whole) → hallway (whole)
+    toLocker: "school/hall-to-locker.mp4", // hallway (whole) → lockers, LOCKER_END
+    open: "school/locker-open.mp4", // lockers, LOCKER_NEAR → open, OPEN_NEAR
+    close: "school/locker-close.mp4", // the same, backwards
+    toHall: "school/locker-to-hall.mp4", // lockers, LOCKER_NEAR → hallway, HALL_BACK
+    toCourt: "school/hall-to-court.mp4", // hallway (whole) → the courtyard plate (whole)
+}
+const LOCKER_END: Rect = [195.7, 174.9, 1441.7, 877.5]
+const LOCKER_NEAR: Rect = [143.4, 175.6, 1494.4, 877.2]
+const OPEN_NEAR: Rect = [320.6, 258, 1299, 766]
+const HALL_BACK: Rect = [0, 36, 1672, 904]
+const OPEN_VIEW: Rect = LOCKER_NEAR // resting at the open locker: close enough to see inside, chalk and all
+// on a phone the camera looks at one slice; these keep it on the thing that matters (the x it centres on, in plate px)
+const LOCKER_X = 838 // your yellow locker
+const FOCUS: Record<Room, number> = { outside: 862, hallway: 1098, lockers: LOCKER_X, open: LOCKER_X }
+const fr = (r: Rect, x: number) => (x - r[0]) / (r[2] - r[0])
+const CHALK = { x: 798, y: 730, w: 92, h: 100 } // the bucket on the locker floor, in front of the lunchbox
+const BUS = { src: "bus/rear34-right.webp", x: 880, y: 713, w: 300 } // pulled up on the right of the road, out front
+
 const SPOTS: Record<Room, Spot[]> = {
     outside: [{ id: "doors", label: "Go inside", box: [806, 418, 922, 584] }],
     hallway: [
-        { id: "lockers", label: "Go to the lockers", box: [318, 272, 492, 628] },
-        // a portrait phone looks a little right, at this bank (the walk-in pans over to it)
-        { id: "lockers", label: "Go to the lockers", box: [1176, 300, 1306, 606] },
+        { id: "lockers", label: "Find your locker", box: [318, 272, 492, 628] },
+        // a portrait phone looks a little right, at this bank
+        { id: "lockers", label: "Find your locker", box: [1176, 300, 1306, 606] },
     ],
-    lockers: [
-        { id: "yellow", label: "Open your yellow locker", box: [745, 229, 931, 806] },
-        { id: "board", label: "My stickers and Halo Score", box: [0, 150, 205, 532] },
-    ],
+    lockers: [],
     open: [
         { id: "boombox", label: "Boombox", box: [722, 246, 880, 338] },
         { id: "music", label: "Tapes and CDs", box: [720, 350, 886, 418] },
@@ -40,7 +61,6 @@ const SPOTS: Record<Room, Spot[]> = {
         { id: "backpack", label: "Backpack", box: [711, 630, 784, 790] },
         { id: "lunchbox", label: "Lunchbox", box: [786, 706, 860, 795] },
         { id: "door", label: "Stickers on your locker door", box: [884, 300, 1012, 612] },
-        { id: "board", label: "My stickers and Halo Score", box: [0, 150, 205, 532] },
     ],
 }
 const MERCH: Record<string, { title: string; text: string }> = {
@@ -55,23 +75,16 @@ const ringSize = (b: number[]) => {
     const w = b[2] - b[0], h = b[3] - b[1]
     return Math.round(Math.min(Math.max(w, h), Math.min(w, h) * 1.4))
 }
-
-function usePlateFit(room: Room, portrait: boolean) {
-    const [vp, setVp] = useState({ w: 1280, h: 800 })
-    useLayoutEffect(() => {
-        const f = () => setVp({ w: window.innerWidth, h: window.innerHeight })
-        f()
-        window.addEventListener("resize", f)
-        return () => window.removeEventListener("resize", f)
-    }, [])
-    const p = PLATES[room]
-    const s = Math.max(vp.w / p.w, vp.h / p.h)
-    const fx = portrait ? p.focus[0] : p.w / 2
-    const fy = portrait ? p.focus[1] : p.h / 2
-    const x = Math.min(0, Math.max(vp.w - p.w * s, vp.w / 2 - fx * s))
-    const y = Math.min(0, Math.max(vp.h - p.h * s, vp.h / 2 - fy * s))
-    return { s, x, y, vp }
+// cover the screen with rect r of the plate; a phone sees a slice of it, centred at fraction fx across
+function fitCam(vp: { w: number; h: number }, r: Rect, fx: number) {
+    const rw = r[2] - r[0], rh = r[3] - r[1]
+    const s = Math.max(vp.w / rw, vp.h / rh)
+    const vw = vp.w / s, vh = vp.h / s
+    const left = Math.min(r[2] - vw, Math.max(r[0], r[0] + fx * rw - vw / 2))
+    const top = Math.min(r[3] - vh, Math.max(r[1], r[1] + rh / 2 - vh / 2))
+    return { s, x: -left * s, y: -top * s }
 }
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export default function School({
     base,
@@ -79,7 +92,11 @@ export default function School({
     sound,
     tracks,
     cloudBg,
-    onOutside,
+    entry,
+    landing,
+    chalk,
+    onChalk,
+    onCourtyard,
     onHalo,
     onTrack,
 }: {
@@ -88,39 +105,60 @@ export default function School({
     sound: boolean
     tracks: Track[]
     cloudBg: string
-    onOutside: () => void // back across the road to the courtyard
+    entry: "arrive" | "visit" // off the bus from the map (out front), or back in from the courtyard (the hallway)
+    landing: boolean // still dropping in from the map
+    chalk: boolean // already picked up the chalk on this trip
+    onChalk: () => void
+    onCourtyard: () => void // out the back doors: the courtyard takes over on the video's last frame
     onHalo: () => void
     onTrack?: (e: string, d?: Record<string, any>) => void
 }) {
-    const [room, setRoom] = useState<Room>("outside")
-    // Big Mama's welcome as the courtyard turns to the school
-    useEffect(() => {
-        const t = setTimeout(() => mamaSay(base, "school-arrive", { sound }), quick ? 0 : 600)
-        return () => (clearTimeout(t), mamaStop())
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-    // the profile button shows the player's own avatar (guests keep the halo ring)
-    const who = usePlayer()
-    const me = playerAvatar(who)
-    const avatarM = useAvatarManifest(base)
-    const [zoom, setZoom] = useState<{ x: number; y: number; k: number } | null>(null) // camera push toward a spot
-    const [fade, setFade] = useState(false)
-    const [swing, setSwing] = useState<"closed" | "opening" | "open" | "closing">("closed")
-    const [card, setCard] = useState<string | null>(null)
-    const [player, setPlayer] = useState(false)
-    const [walk, setWalk] = useState<"off" | "ready" | "playing">("off") // the walk-in video over the exterior plate
-    const walkRef = useRef<HTMLVideoElement | null>(null)
-    const walkDone = useRef(false)
-    const [portrait, setPortrait] = useState(false)
+    const [vp, setVp] = useState({ w: 1280, h: 800 })
     useLayoutEffect(() => {
-        const f = () => setPortrait(window.innerWidth / window.innerHeight < 0.9)
+        const f = () => setVp({ w: window.innerWidth, h: window.innerHeight })
         f()
         window.addEventListener("resize", f)
         return () => window.removeEventListener("resize", f)
     }, [])
-    const lockRoom: Room = room === "open" ? "lockers" : room // the open locker shares the closed plate's framing
-    const fit = usePlateFit(lockRoom, portrait)
-    const plate = PLATES[room]
+    const portrait = vp.w / vp.h < 0.9
+    const first: Room = entry === "arrive" ? "outside" : "hallway"
+    const [room, setRoom] = useState<Room>(first)
+    // the camera: which rect of the plate fills the screen, where a phone's slice sits, and how long the move takes
+    const [cam, setCam] = useState<{ r: Rect; fx: number; ms: number }>({ r: full(first), fx: fr(full(first), FOCUS[first]), ms: 0 })
+    const [lock, setLock] = useState(false) // a video or a camera move is running: nothing to tap
+    const busy = useRef(false)
+    const alive = useRef(true)
+    useEffect(() => () => void (alive.current = false), [])
+    const heardHall = useRef(entry === "visit")
+    const [taking, setTaking] = useState(false)
+    const [court, setCourt] = useState(false) // heading out the back: frame the hallway as the courtyard will be framed
+
+    // the profile button shows the player's own avatar (guests keep the halo ring)
+    const who = usePlayer()
+    const me = playerAvatar(who)
+    const avatarM = useAvatarManifest(base)
+    const [card, setCard] = useState<string | null>(null)
+    const [player, setPlayer] = useState(false)
+
+    // ---------------- Big Mama's bus pulls up out front, then her welcome
+    const [bus, setBus] = useState<"off" | "in" | "gone">(entry === "arrive" && quick ? "in" : "off")
+    useEffect(() => {
+        if (entry !== "arrive" || landing) return
+        if (quick) {
+            mamaSay(base, "chicago-welcome", { sound })
+            return () => mamaStop()
+        }
+        const a = setTimeout(() => setBus((b) => (b === "off" ? "in" : b)), 200)
+        const screech = busSfx(base, "brake", { sound, delay: 1350 })
+        const b = setTimeout(() => mamaSay(base, "chicago-welcome", { sound }), 2300)
+        return () => {
+            screech()
+            clearTimeout(a)
+            clearTimeout(b)
+            mamaStop()
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [landing])
 
     // ---------------- music
     const audio = useRef<HTMLAudioElement | null>(null)
@@ -160,174 +198,266 @@ export default function School({
         if (audio.current) audio.current.volume = vol
     }, [vol])
 
-    // ---------------- moving between rooms
-    const go = async (to: Room, spot?: Spot) => {
-        if (spot && !quick) {
-            const cx = (spot.box[0] + spot.box[2]) / 2, cy = (spot.box[1] + spot.box[3]) / 2
-            setZoom({ x: cx, y: cy, k: to === "hallway" ? 2.4 : 2.1 })
-            await new Promise((r) => setTimeout(r, 520))
-        }
-        setFade(true)
-        await new Promise((r) => setTimeout(r, quick ? 60 : 260))
-        setZoom(null)
-        setCard(null)
-        setPlayer(false)
-        setSwing("closed")
+    // ---------------- the videos
+    // One <video> plays them all, so a phone that let it play once with sound keeps letting it. It sits in the
+    // stage over rect vidAt of the current plate; it shows only once its first frame is up (that frame matches the
+    // plate under it), and its last frame stays up until the next plate has painted under it.
+    const vidRef = useRef<HTMLVideoElement | null>(null)
+    const [vidAt, setVidAt] = useState<Rect>(full(first))
+    const vidEnd = useRef<(() => void) | null>(null)
+    const hideT = useRef<any>(0)
+    const runVid = (src: string, at: Rect) =>
+        new Promise<void>((resolve) => {
+            const v = vidRef.current
+            if (quick || !v) return resolve()
+            clearTimeout(hideT.current)
+            vidEnd.current?.()
+            let done = false
+            const finish = () => {
+                if (done) return
+                done = true
+                clearTimeout(t)
+                v.onplaying = v.onended = v.oncanplay = null
+                vidEnd.current = null
+                resolve()
+            }
+            const t = setTimeout(finish, 12000) // a stalled video never strands anyone
+            vidEnd.current = finish
+            v.style.opacity = "0"
+            setVidAt(at)
+            const show = () => {
+                const rv = (v as any).requestVideoFrameCallback
+                if (rv) rv.call(v, () => !done && (v.style.opacity = "1"))
+                else v.style.opacity = "1"
+            }
+            v.onplaying = show
+            v.onended = finish
+            const go = () =>
+                v.play().catch(() => {
+                    v.muted = true // sound refused: play it silent
+                    v.play().catch(() => {})
+                })
+            v.oncanplay = () => v.paused && !done && go() // after a refused CDN file is fetched again
+            v.muted = !sound
+            v.volume = 0.7
+            v.src = cdnUrl(`${base}${src}`)
+            go()
+        })
+    const hideVid = () => {
+        clearTimeout(hideT.current)
+        hideT.current = setTimeout(() => vidRef.current && (vidRef.current.style.opacity = "0"), 150)
+    }
+    useEffect(
+        () => () => {
+            vidEnd.current?.()
+            vidRef.current?.pause()
+        },
+        []
+    )
+    // on a video's last frame: the next plate, framed exactly as that frame (same screen mapping, no jump)
+    const land = (to: Room, r: Rect, fx: number) => {
         setRoom(to)
-        await new Promise((r) => setTimeout(r, 40))
-        setFade(false)
+        setCam({ r, fx, ms: 0 })
+        setVidAt(r)
         onTrack?.("school_room", { room: to })
     }
-    // tap the doors: play the walk-in in place; the hallway plate takes over on its last frame
-    const walkIn = () => {
-        const v = walkRef.current
-        if (quick || !v) return go("hallway")
-        walkDone.current = false
-        new Image().src = `${base}${PLATES.hallway.src}`
-        v.muted = !sound
-        v.currentTime = 0
-        setWalk("playing")
-        const fail = () => {
-            if (walkDone.current) return
-            walkDone.current = true
-            setWalk("off")
-            go("hallway")
-        }
-        v.play().catch(() => {
-            v.muted = true // autoplay with sound refused: try it silent
-            v.play().catch(fail)
-        })
-        onTrack?.("school_walk_in")
-    }
-    const walkEnd = () => {
-        if (walkDone.current) return
-        walkDone.current = true
-        walkRef.current?.pause()
-        setCard(null)
-        setRoom("hallway")
-        // keep the video's last frame up until the hallway plate has painted underneath
-        setTimeout(() => setWalk("off"), 120)
-        onTrack?.("school_room", { room: "hallway" })
-    }
-    // a stalled video never strands the child on the steps
-    useEffect(() => {
-        if (walk !== "playing") return
-        const t = setTimeout(() => {
-            if (!walkDone.current) walkEnd()
-        }, 9000)
-        return () => clearTimeout(t)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [walk])
-    const openLocker = async () => {
-        setRoom("open")
-        mamaSay(base, "school-locker", { sound })
-        setSwing(quick ? "open" : "opening")
-        if (!quick) {
-            await new Promise((r) => setTimeout(r, 900))
-            setSwing("open")
-        }
-    }
-    const closeLocker = async () => {
+    const ease = (r: Rect, x: number, ms: number) => setCam({ r, fx: fr(r, x), ms: quick ? 0 : ms })
+    const seq = async (f: () => Promise<void>) => {
+        if (busy.current) return
+        busy.current = true
+        setLock(true)
         setCard(null)
         setPlayer(false)
-        setSwing(quick ? "closed" : "closing")
-        if (!quick) await new Promise((r) => setTimeout(r, 750))
-        setSwing("closed")
-        setRoom("lockers")
+        try {
+            await f()
+        } finally {
+            busy.current = false
+            if (alive.current) setLock(false)
+        }
     }
-    const back = () => {
-        if (room === "open") return closeLocker()
-        if (room === "lockers") return go("hallway")
-        if (room === "hallway") return go("outside")
-        onOutside()
+
+    // out front → the hallway
+    const goInside = () =>
+        seq(async () => {
+            mamaStop()
+            setBus((b) => (b === "off" ? b : "gone"))
+            onTrack?.("school_walk_in")
+            new Image().src = `${base}${PLATES.hallway.src}`
+            const fx = cam.fx
+            await runVid(VID.walkIn, full("outside"))
+            if (!alive.current) return
+            land("hallway", full("hallway"), fx)
+            hideVid()
+            await wait(60)
+            ease(full("hallway"), FOCUS.hallway, 900) // a phone turns to look at the lockers
+            if (!heardHall.current) {
+                heardHall.current = true
+                mamaSay(base, "school-find-locker", { sound })
+            }
+            await wait(quick ? 0 : 900)
+        })
+    // the hallway → your locker → it opens
+    const toLocker = () =>
+        seq(async () => {
+            mamaStop()
+            ;[PLATES.lockers.src, PLATES.open.src, "school/chalk.webp"].forEach((s) => (new Image().src = `${base}${s}`))
+            const fx = fr(LOCKER_END, LOCKER_X) // the phone's slice ends on the yellow locker
+            setCam({ r: full("hallway"), fx, ms: quick ? 0 : 500 })
+            await runVid(VID.toLocker, full("hallway"))
+            if (!alive.current) return
+            land("lockers", LOCKER_END, fx)
+            await wait(40)
+            ease(LOCKER_NEAR, LOCKER_X, 500) // a half step closer, where the door-opening shot begins
+            const fx2 = fr(LOCKER_NEAR, LOCKER_X)
+            await runVid(VID.open, LOCKER_NEAR)
+            if (!alive.current) return
+            land("open", OPEN_NEAR, fx2)
+            hideVid()
+            await wait(60)
+            ease(OPEN_VIEW, LOCKER_X, 900) // step back to see the whole locker, floor and all
+            if (!chalk) mamaSay(base, "school-open-locker", { sound })
+            await wait(quick ? 0 : 900)
+        })
+    // the locker shuts and we walk back up the hallway
+    const shutLocker = async () => {
+        const fx = fr(OPEN_NEAR, LOCKER_X)
+        setCam({ r: OPEN_NEAR, fx, ms: quick ? 0 : 450 })
+        await runVid(VID.close, OPEN_NEAR)
+        if (!alive.current) return false
+        land("lockers", LOCKER_NEAR, fx)
+        await runVid(VID.toHall, LOCKER_NEAR)
+        if (!alive.current) return false
+        land("hallway", HALL_BACK, fx)
+        return true
     }
+    // the hallway → out the back doors to the courtyard
+    const outBack = async () => {
+        new Image().src = `${base}scenes/chicago-courtyard.webp`
+        mamaStop()
+        setCourt(true)
+        onTrack?.("school_out_back")
+        await runVid(VID.toCourt, full("hallway"))
+        if (alive.current) onCourtyard()
+    }
+    const closeLocker = () =>
+        seq(async () => {
+            mamaStop()
+            if (!(await shutLocker())) return
+            hideVid()
+            await wait(60)
+            ease(full("hallway"), FOCUS.hallway, 700)
+            await wait(quick ? 0 : 700)
+        })
+    // the chalk: Big Mama's line, then straight out to recess
+    const takeChalk = () =>
+        seq(async () => {
+            setTaking(true)
+            onTrack?.("school_chalk")
+            const said = mamaSay(base, "school-chalk", { sound })
+            await wait(quick ? 0 : 650)
+            onChalk()
+            if (!(await said)) await wait(quick ? 0 : 1000)
+            if (!alive.current) return
+            if (!(await shutLocker())) return
+            await outBack()
+        })
     const tap = (sp: Spot) => {
-        if (sp.id === "doors") return walkIn()
-        if (sp.id === "lockers") return go("lockers", sp)
-        if (sp.id === "yellow") return openLocker()
-        if (sp.id === "board") return onHalo()
+        if (lock) return
+        if (sp.id === "doors") return goInside()
+        if (sp.id === "lockers") return toLocker()
         if (sp.id === "boombox" || sp.id === "music") return setPlayer(true), void mamaSay(base, "school-music", { sound })
         setCard(sp.id)
     }
+    const back = () => {
+        if (room === "open") return closeLocker()
+        if (room === "hallway") return seq(outBack)
+    }
 
-    const walking = walk === "playing"
-    const hint = walking ? null : room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Find your locker!" : room === "lockers" ? "Tap your yellow locker." : null
-    const showOpenLayers = room === "open"
+    const showChalk = room === "open" && !chalk
+    const hint = lock ? null : room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Which locker is yours? Tap it!" : showChalk ? "Find the chalk!" : null
+    // the last video ends on the courtyard plate (same shape as the hallway), framed as ChicagoGame frames it
+    const fit = court ? ((c) => ({ ...c, s: (c.s * COURT.w) / PLATES.hallway.w }))(startStage(vp)) : fitCam(vp, cam.r, portrait ? cam.fx : 0.5)
+    const plate = PLATES[room]
     const stageStyle: React.CSSProperties = {
         width: plate.w,
         height: plate.h,
         transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})`,
-        // portrait: the hallway looks right at the lockers, so the walk-in ends with a short pan over to them
-        transition: portrait && room === "hallway" ? "transform .9s cubic-bezier(.45,0,.25,1)" : undefined,
+        transition: court && !quick ? "transform 450ms cubic-bezier(.45,0,.25,1)" : cam.ms ? `transform ${cam.ms}ms cubic-bezier(.45,0,.25,1)` : "none",
     }
-    const camStyle: React.CSSProperties = zoom
-        ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k}) translate(${-zoom.x}px, ${-zoom.y}px)`, transition: "transform .55s cubic-bezier(.5,0,.8,.6)" }
-        : { transform: "none", transition: "none" }
+    // what's worth fetching before it's needed
+    const next = room === "outside" ? [VID.walkIn, VID.toLocker] : room === "hallway" ? [VID.toLocker, VID.open, VID.toCourt] : [VID.close, VID.toHall, VID.toCourt]
 
     return (
-        <div className={`sc-root ${portrait ? "sc-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--soft" as any]: cssUrl(`${base}ui/simple-cloud-wide.webp`), ["--soft-tall" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
+        <div className={`sc-root ${portrait ? "sc-portrait" : ""} ${lock ? "sc-locked" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--soft" as any]: cssUrl(`${base}ui/simple-cloud-wide.webp`), ["--soft-tall" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
             <style>{CSS}</style>
-            <div className={`sc-fade ${fade ? "sc-fade-on" : ""}`} aria-hidden="true" />
             <div className="sc-stage" style={stageStyle}>
-                <div className="sc-cam" style={camStyle}>
-                    {showOpenLayers ? (
-                        <>
-                            <img className="sc-plate" src={`${base}${PLATES.open.src}`} alt={PLATES.open.alt} draggable={false} />
-                            {/* until the swing ends, the closed shot hides the painted open door; the closed door swings on its hinge */}
-                            <img className={`sc-cover sc-${swing}`} src={`${base}school/locker-swingcover.webp`} alt="" style={{ left: SWING_COVER.x, top: SWING_COVER.y }} />
-                            <div className={`sc-door sc-${swing}`} style={{ left: DOOR.x, top: DOOR.y, width: DOOR.w, height: DOOR.h }}>
-                                <img src={`${base}school/locker-door.webp`} alt="" />
-                            </div>
-                            {playing && (
-                                <div className="sc-speakers" aria-hidden="true">
-                                    <i style={{ left: 744, top: 293 }} />
-                                    <i style={{ left: 858, top: 293 }} />
-                                </div>
-                            )}
-                        </>
-                    ) : (
-                        <img className="sc-plate" src={`${base}${plate.src}`} alt={plate.alt} draggable={false} />
-                    )}
-                    {(room === "outside" || walk !== "off") && !quick && (
-                        <video
-                            ref={walkRef}
-                            className={`sc-walk ${walk !== "off" ? "sc-walk-on" : ""}`}
-                            src={`${base}${WALK_IN}`}
-                            preload="auto"
-                            playsInline
-                            muted={!sound}
-                            disablePictureInPicture
-                            aria-hidden="true"
-                            onEnded={walkEnd}
+                <img className="sc-plate" src={`${base}${plate.src}`} alt={plate.alt} draggable={false} />
+                {room === "outside" && bus !== "off" && (
+                    <div className={`sc-bus sc-bus-${bus} ${quick ? "sc-noanim" : ""}`} style={{ left: BUS.x, top: BUS.y, width: BUS.w }}>
+                        <img src={`${base}${BUS.src}`} alt="Big Mama’s Sunday School bus, parked out front" draggable={false} />
+                    </div>
+                )}
+                {room === "open" && playing && (
+                    <div className="sc-speakers" aria-hidden="true">
+                        <i style={{ left: 744, top: 293 }} />
+                        <i style={{ left: 858, top: 293 }} />
+                    </div>
+                )}
+                {!quick && (
+                    <video
+                        ref={vidRef}
+                        className="sc-vid"
+                        style={{ left: vidAt[0], top: vidAt[1], width: vidAt[2] - vidAt[0], height: vidAt[3] - vidAt[1] }}
+                        preload="auto"
+                        playsInline
+                        disablePictureInPicture
+                        aria-hidden="true"
+                    />
+                )}
+                {!lock &&
+                    SPOTS[room].map((sp, i) => (
+                        <button
+                            key={`${room}-${sp.id}-${i}`}
+                            type="button"
+                            className={`sc-spot ${sp.id === "doors" || sp.id === "lockers" ? "sc-spot-pulse" : ""}`}
+                            aria-label={sp.label}
+                            title={sp.label}
+                            style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1], ["--d" as any]: `${ringSize(sp.box)}px` }}
+                            onClick={() => tap(sp)}
                         />
-                    )}
-                    {!zoom &&
-                        !walking &&
-                        (swing === "closed" || swing === "open") &&
-                        SPOTS[room].map((sp, i) => (
-                            <button
-                                key={`${sp.id}-${i}`}
-                                type="button"
-                                className={`sc-spot ${sp.id === "yellow" || sp.id === "doors" || sp.id === "lockers" ? "sc-spot-pulse" : ""}`}
-                                aria-label={sp.label}
-                                title={sp.label}
-                                style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1], ["--d" as any]: `${ringSize(sp.box)}px` }}
-                                onClick={() => tap(sp)}
-                            />
-                        ))}
-                </div>
+                    ))}
+                {showChalk && (
+                    <button
+                        type="button"
+                        className={`sc-chalk ${taking ? "sc-chalk-took" : ""} ${lock ? "" : "sc-spot-pulse"}`}
+                        style={{ left: CHALK.x - 18, top: CHALK.y - 14, width: CHALK.w + 36, height: CHALK.h + 28, ["--d" as any]: `${CHALK.w + 50}px` }}
+                        aria-label="The bucket of sidewalk chalk"
+                        title="The chalk"
+                        disabled={lock}
+                        onClick={takeChalk}
+                    >
+                        <img src={`${base}school/chalk.webp`} alt="" draggable={false} style={{ left: 18, top: 14, width: CHALK.w, height: CHALK.h }} />
+                    </button>
+                )}
             </div>
+            {!quick && (
+                <div className="sc-preload" aria-hidden="true">
+                    {next.map((s) => (
+                        <video key={s} src={`${base}${s}`} preload="auto" muted playsInline />
+                    ))}
+                </div>
+            )}
 
-            {hint && !zoom && (
-                <div className="sc-hint" key={room}>
+            {hint && (
+                <div className="sc-hint" key={`${room}-${hint}`}>
                     {hint}
                 </div>
             )}
 
-            {!walking && (
+            {!lock && room !== "outside" && (
                 <div className="sc-hud">
                     <button type="button" className="sc-back" onClick={back}>
-                        ‹ {room === "outside" ? "Back to the courtyard" : room === "open" ? "Close locker" : "Back"}
+                        ‹ {room === "open" ? "Close locker" : "Back to the courtyard"}
                     </button>
                 </div>
             )}
@@ -401,25 +531,31 @@ export default function School({
 const CSS = `
 .sc-root{position:absolute;inset:0;overflow:hidden;overflow:clip;background:#2a1a12}
 .sc-stage{position:absolute;left:0;top:0;transform-origin:0 0}
-.sc-cam{position:absolute;inset:0;transform-origin:0 0}
 .sc-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.sc-walk{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;opacity:0;pointer-events:none;background:transparent}
-.sc-walk-on{opacity:1;pointer-events:auto;cursor:pointer}
-.sc-fade{position:absolute;inset:0;z-index:5;background:#FAF5ED;opacity:0;pointer-events:none;transition:opacity .25s ease}
-.sc-fade-on{opacity:1}
+.sc-vid{position:absolute;display:block;object-fit:fill;opacity:0;pointer-events:none;background:transparent}
+.sc-preload{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.sc-preload video{width:1px;height:1px}
+.sc-locked .sc-stage{pointer-events:none}
+/* Big Mama's bus drives up the road from behind us and stops out front */
+.sc-bus{position:absolute;transform-origin:50% 100%;transition:opacity .3s}
+.sc-bus img{width:100%;display:block;filter:drop-shadow(0 12px 10px rgba(0,0,0,.35))}
+.sc-bus-in{animation:sc-busin 1.9s cubic-bezier(.2,.6,.3,1) both,sc-brake .5s 1.75s ease-out}
+.sc-bus-gone{opacity:0}
+.sc-noanim{animation:none!important}
+@keyframes sc-busin{from{transform:translate(-420px,330px) scale(1.55)}to{transform:none}}
+@keyframes sc-brake{0%{transform:none}35%{transform:translate(4px,0) rotate(1.2deg)}70%{transform:rotate(-.5deg)}100%{transform:none}}
+/* the chalk bucket: its own layer on the locker floor */
+.sc-chalk{position:absolute;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:sc-chalkin .5s .25s both}
+.sc-chalk img{position:absolute;display:block;pointer-events:none;filter:drop-shadow(0 5px 4px rgba(0,0,0,.3))}
+.sc-chalk::after{content:"";position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;
+ box-shadow:0 0 0 7px rgba(255,255,255,.95),0 0 34px 12px rgba(255,255,255,.75),inset 0 0 30px 8px rgba(255,255,255,.5)}
+.sc-chalk:focus-visible{outline:none}
+.sc-chalk:disabled{cursor:default}
+.sc-chalk-took{animation:sc-took .65s ease-in both}
+.sc-chalk-took::after{display:none}
+@keyframes sc-chalkin{from{opacity:0;transform:translateY(10px)}}
+@keyframes sc-took{0%{transform:none}35%{transform:translateY(-40px) scale(1.25)}100%{transform:translateY(-120px) scale(1.6);opacity:0}}
 
-/* the hinged door: swings out toward the viewer around its right edge */
-.sc-door{position:absolute;transform-origin:100% 50%;transform:perspective(900px) rotateY(0deg);backface-visibility:hidden}
-.sc-door img{width:100%;height:100%;display:block}
-.sc-door.sc-opening{animation:sc-swing .9s cubic-bezier(.35,0,.25,1) both}
-.sc-door.sc-open{opacity:0;pointer-events:none}
-.sc-door.sc-closing{animation:sc-swing .75s cubic-bezier(.4,0,.6,1) reverse both}
-@keyframes sc-swing{0%{transform:perspective(900px) rotateY(0deg);opacity:1}80%{opacity:1}100%{transform:perspective(900px) rotateY(104deg);opacity:0}}
-.sc-cover{position:absolute;pointer-events:none}
-.sc-cover.sc-opening{animation:sc-uncover .9s linear both}
-.sc-cover.sc-open{opacity:0}
-.sc-cover.sc-closing{animation:sc-uncover .75s linear reverse both}
-@keyframes sc-uncover{0%,70%{opacity:1}100%{opacity:0}}
 
 .sc-speakers i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.7);animation:sc-thump .45s ease-out infinite}
 .sc-speakers i:nth-child(2){animation-delay:.22s}
@@ -481,5 +617,5 @@ const CSS = `
 .sc-note{margin:8px 0 0;font:700 14px/1.3 Nunito,sans-serif;color:#70257C}
 .sc-now{margin:10px 0 0;font:700 14px/1.3 Nunito,sans-serif;color:#242222}
 
-@media (prefers-reduced-motion: reduce){.sc-door,.sc-cover{animation:none!important}.sc-speakers i,.sc-eq i{animation:none}.sc-spot-pulse::after{animation:none;opacity:1}.sc-cam{transition:none!important}}
+@media (prefers-reduced-motion: reduce){.sc-bus,.sc-chalk{animation:none!important}.sc-speakers i,.sc-eq i{animation:none}.sc-spot-pulse::after{animation:none;opacity:1}}
 `

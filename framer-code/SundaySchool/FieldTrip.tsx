@@ -56,6 +56,12 @@ function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: 
     return { s, x, y }
 }
 
+// the Sunday School building, on the Chicago pier beside the Ferris wheel (map px: part of the painting, so it sits in
+// the same place on every screen)
+const SCHOOL_PIN = { src: "map/amb/school.webp", x: 683, y: 483, w: 125, h: 62 }
+// until they've been to Chicago this visit, a glowing cloud over it says "start here"
+let chicagoBeen = false
+
 // where the bus sits when the world opens (bottom-centre of the bus, in map px): where the art painted it
 const BUS_HOME = { x: 824, y: 691 }
 // map-space size of each bus view: the side views come in layers (body + two wheels that turn as she rolls); the wheels
@@ -648,6 +654,7 @@ function WorldMap({
                 <img className="ft-map-plate" src={`${base}map/world-map.webp`} alt="" draggable={false} />
                 {amb && <img className="ft-map-plate" src={`${base}map/world-map-live.webp`} alt="" draggable={false} />}
                 {amb && <Ambient base={base} amb={amb} />}
+                <img className="ft-landmark" src={`${base}${SCHOOL_PIN.src}`} alt="" draggable={false} style={{ left: SCHOOL_PIN.x, top: SCHOOL_PIN.y, width: SCHOOL_PIN.w, height: SCHOOL_PIN.h }} />
                 {DESTINATIONS.map((d) => {
                     const open = d.released || preview
                     const sel = selected === d.id
@@ -659,6 +666,12 @@ function WorldMap({
                             <span className="ft-stop-name" aria-hidden="true" onClick={() => onSelect(sel ? null : d.id)}>
                                 {d.label}
                             </span>
+                            {d.id === "chicago" && !sel && !chicagoBeen && !selected && !bus.moving && !busHidden && (
+                                <button type="button" className="ft-first" style={{ ["--cloud" as any]: cssUrl(`${base}ui/cotton-cloud.webp`) }} onClick={() => onSelect(d.id)}>
+                                    <span>Start here!</span>
+                                    <small>Hop with Tenny in Chicago</small>
+                                </button>
+                            )}
                             {sel && (
                                 <div className="ft-card" role="dialog" aria-label={d.label}>
                                     <strong>{d.label}</strong>
@@ -702,10 +715,28 @@ function WorldMap({
 
 // ---------------------------------------------------------------- a destination at ground level
 function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, sound, onTrack, music, onHalo }: { base: string; dest: Dest; landing: boolean; onBack: () => void; onHome: () => void; game?: GameAssets; quick: boolean; sound: boolean; onTrack?: (e: string, d?: Record<string, any>) => void; music: Track[]; onHalo: () => void }) {
-    // Chicago has two places: the church courtyard and, across the road (turn around), the Sunday School building
-    const [place, setPlace] = useState<"courtyard" | "school">("courtyard")
+    // Chicago: Big Mama's bus drops us at the Sunday School first (locker, chalk), then out the back to the courtyard
+    // for Tenny's hopscotch; "Visit the school" turns back to the hallway
+    const [place, setPlace] = useState<"courtyard" | "school">("school")
+    useEffect(() => {
+        if (dest.id === "chicago") chicagoBeen = true // the map's "start here" cloud has done its job
+    }, [dest.id])
+    const [entry, setEntry] = useState<"arrive" | "visit">("arrive")
+    const [chalk, setChalk] = useState(false)
+    const [outBack, setOutBack] = useState(false) // the courtyard has taken over from the school's last video
+    const [fading, setFading] = useState(false) // ...and fades in over that video's last frame
+    const fromSchool = async () => {
+        onTrack?.("turn", { to: "courtyard" })
+        setPlace("courtyard")
+        setOutBack(true)
+        if (quick) return
+        setFading(true)
+        await wait(650)
+        setFading(false)
+    }
     const [pan, setPan] = useState<null | "toSchool" | "toCourt">(null)
     const turn = async (to: "courtyard" | "school") => {
+        if (to === "school") setEntry("visit")
         if (pan) return
         onTrack?.("turn", { to })
         if (quick) return setPlace(to)
@@ -720,7 +751,24 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
         <div className={`ft-scene ${landing ? "ft-scene-landing" : ""}`}>
             {dest.id === "chicago" && game ? (
                 <div className={`ft-scene-live ${pan ? `ft-pan ft-${pan} ft-pan-${place}` : ""}`}>
-                    {place === "courtyard" ? (
+                    {(place === "school" || fading) && (
+                        <School
+                            base={base}
+                            quick={quick}
+                            sound={sound}
+                            tracks={music}
+                            cloudBg={cloudBg}
+                            entry={entry}
+                            landing={landing}
+                            chalk={chalk}
+                            onChalk={() => setChalk(true)}
+                            onCourtyard={fromSchool}
+                            onHalo={onHalo}
+                            onTrack={onTrack}
+                        />
+                    )}
+                    {place === "courtyard" && (
+                        <div className={`ft-court ${fading ? "ft-court-in" : ""}`}>
                         <ChicagoGame
                             base={base}
                             game={game.game}
@@ -733,10 +781,10 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
                             onTrack={onTrack}
                             onMap={onBack}
                             onSchool={() => turn("school")}
+                            parked={outBack}
                             PlayButton={PlayButton}
                         />
-                    ) : (
-                        <School base={base} quick={quick} sound={sound} tracks={music} cloudBg={cloudBg} onOutside={() => turn("courtyard")} onHalo={onHalo} onTrack={onTrack} />
+                        </div>
                     )}
                 </div>
             ) : (PLACE_IDS as string[]).includes(dest.id) && game ? (
@@ -1222,6 +1270,15 @@ const CSS = `
 .ft-sea-r{left:calc(100% - 1px);background-position:left top}
 
 .ft-stop{position:absolute;width:0;height:0}
+.ft-landmark{position:absolute;display:block;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.3))}
+/* the "start here" cloud over Chicago: glows and bobs, appears a moment after we land on the world */
+.ft-first{position:absolute;left:0;bottom:218px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 100%;z-index:4;border:0;padding:0;background:none;cursor:pointer;animation:ft-firstin .6s 1.2s both}
+.ft-first::before{content:"";position:absolute;inset:-34px -46px -40px;z-index:-1;background:var(--cloud) center/100% 100% no-repeat;filter:drop-shadow(0 0 10px rgba(255,248,190,1)) drop-shadow(0 0 22px rgba(255,230,0,.75));animation:ft-glow 2.2s 1.8s ease-in-out infinite}
+.ft-first span,.ft-first small{display:block;position:relative;white-space:nowrap;text-align:center;color:#242222}
+.ft-first span{font:900 21px/1.05 Nunito,sans-serif;color:#70257C}
+.ft-first small{margin-top:3px;font:800 13px/1.1 Nunito,sans-serif}
+@keyframes ft-firstin{from{opacity:0;transform:translateX(-50%) scale(var(--inv)) translateY(14px)}}
+@keyframes ft-glow{0%,100%{filter:drop-shadow(0 0 6px rgba(255,248,190,.9)) drop-shadow(0 0 12px rgba(255,230,0,.45))}50%{filter:drop-shadow(0 0 14px rgba(255,248,190,1)) drop-shadow(0 0 30px rgba(255,230,0,.95))}}
 .ft-stop-hit{position:absolute;left:-34px;top:-30px;width:68px;height:60px;border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
 .ft-stop-name{position:absolute;left:0;top:16px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 0;white-space:nowrap;font:800 15px/1 Nunito,sans-serif;color:#242222;background:rgba(250,245,237,.94);padding:5px 10px 6px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,40,90,.18);cursor:pointer}
 .ft-stop-soon .ft-stop-name{color:#6d6a66}
@@ -1298,6 +1355,9 @@ ${SAIL_LOOP}
 .ft-scene{position:absolute;inset:0;background:#55ADE7;overflow:hidden;overflow:clip}
 .ft-scene-plate{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1) translateY(0);transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
 .ft-scene-landing .ft-scene-plate{transform:scale(1.18) translateY(-6%);transition:none}
+.ft-court{position:absolute;inset:0}
+.ft-court-in{animation:ft-courtin .6s ease both}
+@keyframes ft-courtin{from{opacity:0}}
 .ft-scene-missing{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#55ADE7,#9fd3f3 60%,#647D35 60%)}
 .ft-scene-missing p{font:900 34px/1.2 Nunito,sans-serif;text-align:center;color:#242222;background:#FAF5ED;padding:24px 34px;border-radius:30px}
 .ft-scene-missing small{font-size:18px;color:#6d6a66}

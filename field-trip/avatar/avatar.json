@@ -19,49 +19,57 @@
    "id": "porcelain",
    "label": "Porcelain",
    "src": "avatar/head-porcelain.webp",
-   "swatch": "#f3d3b3"
+   "swatch": "#f3d3b3",
+   "neck": "avatar/neck-porcelain.webp"
   },
   {
    "id": "peach",
    "label": "Peach",
    "src": "avatar/head-peach.webp",
-   "swatch": "#e6b58a"
+   "swatch": "#e6b58a",
+   "neck": "avatar/neck-peach.webp"
   },
   {
    "id": "honey",
    "label": "Honey",
    "src": "avatar/head-honey.webp",
-   "swatch": "#d5a16d"
+   "swatch": "#d5a16d",
+   "neck": "avatar/neck-honey.webp"
   },
   {
    "id": "golden",
    "label": "Golden brown",
    "src": "avatar/head-golden.webp",
-   "swatch": "#c48a5e"
+   "swatch": "#c48a5e",
+   "neck": "avatar/neck-golden.webp"
   },
   {
    "id": "warm",
    "label": "Warm brown",
    "src": "avatar/head-warm.webp",
-   "swatch": "#ba805c"
+   "swatch": "#ba805c",
+   "neck": "avatar/neck-warm.webp"
   },
   {
    "id": "chestnut",
    "label": "Chestnut",
    "src": "avatar/head-chestnut.webp",
-   "swatch": "#96603e"
+   "swatch": "#96603e",
+   "neck": "avatar/neck-chestnut.webp"
   },
   {
    "id": "cocoa",
    "label": "Cocoa",
    "src": "avatar/head-cocoa.webp",
-   "swatch": "#704630"
+   "swatch": "#704630",
+   "neck": "avatar/neck-cocoa.webp"
   },
   {
    "id": "deep",
    "label": "Deep cocoa",
    "src": "avatar/head-deep.webp",
-   "swatch": "#4e3225"
+   "swatch": "#4e3225",
+   "neck": "avatar/neck-deep.webp"
   }
  ],
  "outfits": [
@@ -444,7 +452,7 @@
      412.7,
      33.5
     ],
-    "drop": 36
+    "drop": 12
    },
    "christian-tee": {
     "src": "avatar/pose-christian-tee.webp",
@@ -470,7 +478,7 @@
      413.1,
      33.5
     ],
-    "drop": 31
+    "drop": 10
    },
    "john316-tee": {
     "src": "avatar/pose-john316-tee.webp",
@@ -496,7 +504,7 @@
      413.4,
      33.5
     ],
-    "drop": 23
+    "drop": 10
    },
    "varsity-b": {
     "src": "avatar/pose-varsity-b.webp",
@@ -522,7 +530,7 @@
      413.9,
      33.0
     ],
-    "drop": 29
+    "drop": 7
    },
    "good-vibes": {
     "src": "avatar/pose-good-vibes.webp",
@@ -548,7 +556,7 @@
      414.2,
      32.0
     ],
-    "drop": 25
+    "drop": 3
    },
    "smiley-tee": {
     "src": "avatar/pose-smiley-tee.webp",
@@ -574,7 +582,7 @@
      418.3,
      30.0
     ],
-    "drop": 20
+    "drop": 6
    },
    "flannel": {
     "src": "avatar/pose-flannel.webp",
@@ -600,7 +608,7 @@
      412.3,
      34.0
     ],
-    "drop": 32
+    "drop": 11
    },
    "utility-skirt": {
     "src": "avatar/pose-utility-skirt.webp",
@@ -626,8 +634,9 @@
      413.9,
      33.5
     ],
-    "drop": 33
+    "drop": 12
    }
   }
- }
+ },
+ "source_outfits": "transparent neutral-pose renders (tools/prepare_avatar_outfits.py)"
 }

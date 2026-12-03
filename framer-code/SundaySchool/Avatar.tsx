@@ -4,7 +4,7 @@ import * as React from "react"
 import { useEffect, useMemo, useState } from "react"
 
 export type AvatarSel = { base: "boy" | "girl"; skin: string; outfit: string; hair: string; hairColor: string; glasses: string; v: 1 }
-type Layer = { id: string; label: string; src: string | null; swatch?: string; colors?: Record<string, string>; skin?: Record<string, string> }
+type Layer = { id: string; label: string; src: string | null; swatch?: string; colors?: Record<string, string>; skin?: Record<string, string>; neck?: string }
 type Swatch = { id: string; label: string; swatch: string }
 // layers cut from the Baby Junebug hair, glasses and outfit boards (tools/prepare_avatar_boards.py)
 // Pose B per outfit (tools/prepare_avatar_pose.py), on a wider canvas shifted `offset` px left of the head canvas
@@ -44,7 +44,7 @@ export function sanitize(a: any, m: AvatarManifest | null): AvatarSel {
     }
 }
 
-/** The puppet's image layers, bottom to top: felt arms/legs, clothes, head, hair, glasses. */
+/** The puppet's image layers, bottom to top: felt arms/legs, the felt neck, clothes, head, hair, glasses. */
 export function puppetLayers(m: AvatarManifest, a: AvatarSel) {
     const s = sanitize(a, m)
     const o = m.outfits.find((x) => x.id === s.outfit)
@@ -53,6 +53,8 @@ export function puppetLayers(m: AvatarManifest, a: AvatarSel) {
         s,
         skin: o?.skin?.[s.skin] || null,
         cloth: o?.src || null,
+        // the neck shows between the chin and the collar, so the head is always joined to the body
+        neck: m.skin.find((x) => x.id === s.skin)?.neck || null,
         head: m.skin.find((x) => x.id === s.skin)?.src || null,
         hair: h?.src ? h.colors?.[s.hairColor] || h.src : null,
         glasses: m.glasses.find((x) => x.id === s.glasses)?.src || null,
@@ -240,7 +242,7 @@ export function Puppet({ base, m, a, view = "full", className = "", label, spinn
     const box = view === "head" ? [59, 74, 440, 440] : view === "outfit" ? [20, 452, 560, 630] : [0, 60, 600, 1030] // canvas px [x, y, w, h]
     const frame = { position: "relative" as const, overflow: "hidden", width: "100%", aspectRatio: `${box[2]} / ${box[3]}` }
     const L = m ? puppetLayers(m, a) : null
-    const want = L ? ([L.skin, L.cloth, L.head, L.hair, L.glasses].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
+    const want = L ? ([L.skin, L.neck, L.cloth, L.head, L.hair, L.glasses].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
     const { urls, slow } = useReadyLayers(want)
     if (!m) return <div className={`av-puppet av-${view} ${className}`} style={frame} aria-hidden="true" />
     const [W, H] = m.canvas
@@ -268,7 +270,7 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
     const L = m ? puppetLayers(m, a) : null
     const P = m && L ? m.pose?.outfits[L.s.outfit] : undefined
     const skin = P && L ? P.skin[L.s.skin] || Object.values(P.skin)[0] : null
-    const want = P && L ? ([skin, P.src, L.head, L.hair, L.glasses, P.still, P.ctl, P.wave].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
+    const want = P && L ? ([skin, P.src, L.neck, L.head, L.hair, L.glasses, P.still, P.ctl, P.wave].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
     const { loading } = useReadyLayers(want)
     useEffect(() => {
         if (!P || loading || !wave) return
@@ -308,6 +310,8 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
     return (
         <svg className={`wv-puppet ${className}`} viewBox={vb} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} overflow="visible">
             <style>{WV_CSS}</style>
+            {/* the felt neck, under the clothes: it shows between the chin and the collar */}
+            <g transform={`translate(${m.pose!.headDx || 0} ${P.drop || 0})`}>{img(L.neck)}</g>
             <g transform={`translate(${ox} 0)`}>
                 <defs>
                     {mask("s", P.still)}
@@ -316,7 +320,7 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
                 </defs>
                 <g mask={`url(#${uid}s)`}>{body}</g>
             </g>
-            {/* the head sits lower in this pose, its chin resting on the collar (and headDx right, over the renders' neck) */}
+            {/* the head sits `drop` lower in this pose, just above the collar (and headDx right, over the renders' neck) */}
             <g transform={`translate(${m.pose!.headDx || 0} ${P.drop || 0})`}>
                 {img(L.head)}
                 {img(L.hair)}
