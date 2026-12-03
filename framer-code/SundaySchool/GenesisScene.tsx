@@ -1231,7 +1231,7 @@ const CSS = `
 .gs-root{position:relative;z-index:1;width:100%;min-height:100vh;min-height:100svh;overflow:hidden;display:grid;place-items:center}
 .gs-stage{position:relative;width:min(100vw,calc(100vh * var(--ar)));width:min(100vw,calc(100svh * var(--ar)))}
 .gs-stage img{display:block;-webkit-user-drag:none;user-select:none}
-.gs-stage button{position:absolute;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}
+.gs-stage button{position:absolute;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .gs-stage button:focus{outline:none}
 .gs-stage button:focus-visible{outline:3px solid #FFE14A;outline-offset:4px;border-radius:14px}
 
@@ -1380,6 +1380,14 @@ const CSS = `
  background:radial-gradient(circle at calc(35% + var(--px) * 30%) calc(28% + var(--py) * 30%),rgba(255,255,255,.95) 0%,rgba(255,255,255,.35) 18%,rgba(255,255,255,0) 42%),
   linear-gradient(calc(115deg + var(--px) * 25deg),rgba(255,255,255,0) 35%,rgba(255,255,255,.4) 48%,rgba(255,255,255,0) 60%)}
 .gs-pin:hover .gs-pin-glare{opacity:1}
+/* phones and tablets: blend modes in a 3D layer over the moving sky video showed as a grey box around the pin on iOS,
+   so touch screens get the flat pin: no tilt layer, no blended reflection, a soft plain glare */
+@media (hover:none),(pointer:coarse){
+ .gs-pin{perspective:none;-webkit-tap-highlight-color:transparent}
+ .gs-pin-body{transform:scale(var(--sc,1));transform-style:flat;will-change:auto;transition:transform .15s ease-out}
+ .gs-pin-sky{display:none}
+ .gs-pin-glare{mix-blend-mode:normal;opacity:.35}
+}
 @media (prefers-reduced-motion: reduce){
  .gs-tenny-pulse,.gs-pick,.gs-pick-bubble,.gs-pick-arrow,.gs-stack.gs-nudge .gs-spine{animation:none !important;opacity:.95}
  .gs-pin-body,.gs-notebook-body{transform:none !important}

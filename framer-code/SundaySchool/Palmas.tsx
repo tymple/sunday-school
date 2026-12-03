@@ -9,7 +9,7 @@
 // here until the Shout Day instrumental arrives.
 // No points, no lives, misses never stop the music.
 import * as React from "react"
-import { playerKey, syncFieldTrip, mamaSay, mamaStop } from "./Family.tsx"
+import { playerKey, syncFieldTrip, mamaSay, mamaStop, busSfx } from "./Family.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cdnFetch, cssUrl } from "./Avatar.tsx"
 
@@ -226,7 +226,10 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
         const next = () => live && said && parked && setPhase((p) => (p === "arrive" ? "start" : p))
         const t = setTimeout(() => ((parked = true), next()), 6200)
         const v = setTimeout(() => mamaSay(base, "palmas-arrive", { sound }).finally(() => ((said = true), next())), 900)
+        // the bus screeches in (arrives at 26% of its 6.2 s entrance) and zooms off again (from 84%)
+        const sfx = quick ? [] : [busSfx(base, "brake", { sound, delay: 1150 }), busSfx(base, "go", { sound, delay: 5150 })]
         return () => {
+            sfx.forEach((f) => f())
             live = false
             clearTimeout(t)
             clearTimeout(v)
@@ -419,9 +422,6 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                         {bigMama && <img src={bigMama} alt="" />}
                         <p>“Welcome to Brazil, babies! Big Mama came to make a joyful noise!”</p>
                     </div>
-                    <button type="button" className="pb-skip" onClick={() => (mamaStop(), setPhase("start"))}>
-                        Skip ›
-                    </button>
                 </>
             )}
 
@@ -562,7 +562,6 @@ const CSS = `
 .pb-say::before{content:"";position:absolute;inset:-48% -14%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
 .pb-say img{width:64px;height:auto;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
 .pb-say p{margin:0;font:800 clamp(14px,1.45vw,18px)/1.35 Nunito,sans-serif;color:#242222}
-.pb-skip{position:absolute;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 @keyframes pb-pop{from{transform:scale(.85);opacity:0}}
 
 /* start: left of the Christ statue on the hill (it sits at ~67% of the plate) */

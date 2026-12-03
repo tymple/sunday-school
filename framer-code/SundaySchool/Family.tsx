@@ -7,7 +7,7 @@
 // deleting a profile also needs a fresh magic link (enforced in SQL).
 import * as React from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type AvatarSel, cdnPlay, cssUrl } from "./Avatar.tsx"
+import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type AvatarSel, cdnPlay, cdnFetch, cssUrl } from "./Avatar.tsx"
 
 export const NOTICE_VERSION = "draft-2026-12-02" // bump when the parental notice text changes
 const ACTIVE_KEY = "ss-active-child"
@@ -806,6 +806,8 @@ const CSS = `${CLOUD_CSS}
 .fm-gate-card{width:min(340px,100%)}
 .fm-gate-card h3{margin:0;font:800 21px Poppins,Nunito,sans-serif;color:#1a4d82}
 .fm-chip-wrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:2147482900;font-family:Nunito,system-ui,sans-serif}
+/* zoomed in on the TV (its own Back / Close button sits in this corner): no profile chip */
+body:has(.gs-zoomed) .fm-chip-wrap{display:none}
 .fm-chip{display:flex;align-items:center;gap:8px;border:3px solid #fff;border-radius:999px;background:#FAF5ED;padding:3px 14px 3px 3px;cursor:pointer;font:700 14.5px Poppins,Nunito,sans-serif;color:#242222;box-shadow:0 5px 12px rgba(0,30,70,.25)}
 .fm-chip-pic{padding:0;width:62px;height:62px;border-radius:50%;background:#fff;justify-content:center;overflow:hidden}
 .fm-chip-pic .fm-portrait{width:100%;height:100%;background:#fff}
@@ -817,6 +819,65 @@ const CSS = `${CLOUD_CSS}
 .fm-me{font-size:40px;line-height:1}
 .fm-me-ico{display:grid;place-items:center;width:100%;height:100%;font-size:34px;color:#242222;background:#fff}
 `
+
+// ---------------------------------------------------------------- the bus: a tire screech when it stops, an engine zoom when it takes off
+// (field-trip/sfx/bus-brake.m4a, bus-go.m4a). Web Audio, woken by the first tap, so they can start from timers on iPhones too.
+let busCtx: AudioContext | null = null
+const busBufs: Record<string, Promise<AudioBuffer | null>> = {}
+function busAudio() {
+    if (!busCtx && typeof window !== "undefined") {
+        const C = window.AudioContext || (window as any).webkitAudioContext
+        if (C) busCtx = new C()
+    }
+    return busCtx
+}
+if (typeof window !== "undefined") {
+    const wake = () => {
+        const c = busAudio()
+        if (c && c.state !== "running") c.resume().catch(() => {})
+    }
+    window.addEventListener("pointerdown", wake, { capture: true, passive: true })
+    window.addEventListener("keydown", wake, { capture: true })
+}
+function busLoad(url: string) {
+    return (busBufs[url] ||= cdnFetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => new Promise<AudioBuffer>((res, rej) => busAudio()!.decodeAudioData(b, res, rej)))
+        .catch(() => (delete busBufs[url], null)))
+}
+/** The bus pulls away ("go") or stops ("brake"), after `delay` ms. Returns a cancel (a sound already playing fades out). */
+export function busSfx(base: string, kind: "go" | "brake", opts: { sound?: boolean; delay?: number; vol?: number } = {}) {
+    const c = opts.sound === false ? null : busAudio()
+    if (!c) return () => {}
+    let live = true
+    const buf = busLoad(`${base}sfx/bus-${kind}.m4a`)
+    const t = setTimeout(async () => {
+        const b = await buf
+        if (c.state !== "running") await c.resume().catch(() => {})
+        if (!live || !b || c.state !== "running") return
+        const s = c.createBufferSource()
+        const g = c.createGain()
+        s.buffer = b
+        g.gain.value = opts.vol ?? 0.8
+        s.connect(g).connect(c.destination)
+        s.start()
+        playing = { s, g }
+    }, opts.delay || 0)
+    let playing: { s: AudioBufferSourceNode; g: GainNode } | null = null
+    // cancel: not started yet → never plays; playing → fades out quickly
+    return () => {
+        live = false
+        clearTimeout(t)
+        if (!playing) return
+        const now = c.currentTime
+        playing.g.gain.setValueAtTime(playing.g.gain.value, now)
+        playing.g.gain.linearRampToValueAtTime(0, now + 0.25)
+        try {
+            playing.s.stop(now + 0.3)
+        } catch {}
+        playing = null
+    }
+}
 
 // ---------------------------------------------------------------- Big Mama's voice-over (field-trip/vo/big-mama/<key>.m4a)
 // One line at a time on one shared <audio>. It is unlocked on the first tap anywhere, so Safari lets later lines start

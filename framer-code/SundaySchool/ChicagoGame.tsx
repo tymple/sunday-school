@@ -6,7 +6,7 @@
 // once (kept on this device until the server reward table is approved).
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
+import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 // ---------------------------------------------------------------- data (same files as the original game)
@@ -237,7 +237,7 @@ function Board({ passed, target, onTap }: { passed: number; target: number; onTa
                             <text x={q.x} y={q.y + (q.n === 10 ? 15 : 19)} textAnchor="middle" fontSize={q.n === 10 ? 44 : 54}>
                                 {q.n}
                             </text>
-                            {isT && <rect className="cg-glow" x={q.x - 52} y={q.y - 52} width={104} height={104} />}
+                            {isT && <circle className="cg-glow" cx={q.x} cy={q.y} r={56} />}
                             <rect x={q.x - 60} y={q.y - 60} width={120} height={120} fill="transparent" />
                         </g>
                     )
@@ -347,7 +347,9 @@ export default function ChicagoGame({
         if (landing) return
         const a = setTimeout(() => setBusIn(true), 150)
         const b = setTimeout(() => setPhase((p) => (p === "arriving" ? "start" : p)), 2000)
+        const screech = busSfx(base, "brake", { sound, delay: 1050 }) // it rocks on its brakes at 1.4 s
         return () => {
+            screech()
             clearTimeout(a)
             clearTimeout(b)
         }
@@ -690,7 +692,7 @@ const CSS = `
 .cg-fill{fill:#8d8a86;transition:fill .6s ease}
 .cg-lit .cg-fill{fill:var(--c)}
 .cg-sq text{font:900 54px Nunito,sans-serif;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.18);stroke-width:2px;pointer-events:none}
-.cg-glow{fill:none;stroke:#FFE600;stroke-width:9;animation:cg-glow 1.1s ease-in-out infinite}
+.cg-glow{fill:rgba(255,255,255,.18);stroke:#fff;stroke-width:8;filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 16px rgba(255,255,255,.8));animation:cg-glow 1.1s ease-in-out infinite}
 @keyframes cg-glow{0%,100%{stroke-opacity:.35}50%{stroke-opacity:1}}
 
 /* Tenny */
@@ -772,7 +774,8 @@ const CSS = `
 
 /* phones: the question stacks on top on one big cloud, Tenny and the board below. Choices are rows (picture | words) */
 .cg-portrait .cg-q{left:2vw;right:2vw;top:calc(env(safe-area-inset-top) + 72px);width:auto;height:61vh;height:61svh}
-.cg-portrait .cg-q-cloud{inset:-3% -4% -5%}
+/* phones: the cloud runs past the screen edges and further up and down, so every line sits on solid cloud (its scalloped rim is off screen) */
+.cg-portrait .cg-q-cloud{inset:-8% -13% -9%}
 .cg-portrait .cg-q-in{padding:6% 7% 3%;gap:7px}
 .cg-portrait .cg-q-head{gap:9px}
 .cg-portrait .cg-badge{width:44px;height:44px;font-size:24px}
@@ -788,7 +791,7 @@ const CSS = `
 .cg-portrait .cg-choice-btn span{flex:1;min-height:0;padding:0 46px 0 0}
 .cg-portrait .cg-spk{width:38px;height:38px;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
 .cg-portrait .cg-spk svg{width:20px;height:20px}
-.cg-portrait .cg-feedback{font-size:clamp(15px,4.4vw,18px)}
+.cg-portrait .cg-feedback{font-size:clamp(15px,4.4vw,18px);align-self:center;margin-top:4px;padding:7px 16px 8px;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:0 3px 10px rgba(0,40,90,.18)}
 
 @media (prefers-reduced-motion: reduce){.cg-bus,.cg-bus-body,.cg-tenny,.cg-glow,.cg-q,.cg-start{transition:none!important;animation:none!important}}
 `

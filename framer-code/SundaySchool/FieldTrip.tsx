@@ -8,7 +8,7 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
-import { usePlayer, playerAvatar, mamaSay, mamaStop, mamaMute } from "./Family.tsx"
+import { usePlayer, playerAvatar, mamaSay, mamaStop, mamaMute, busSfx } from "./Family.tsx"
 import { Puppet, useAvatarManifest, cdnFetch, cssUrl, useCdn } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
@@ -160,6 +160,7 @@ function FieldTripIntro({
     onDone,
     kid,
     say,
+    sound = true,
 }: {
     base: string
     calm: boolean
@@ -170,6 +171,7 @@ function FieldTripIntro({
     onDone: () => void
     kid?: React.ReactNode // the child's puppet, waiting by the bus door
     say?: () => Promise<boolean> // Big Mama's loading line: the screen stays up until she has said all of it
+    sound?: boolean
 }) {
     const [phase, setPhase] = useState<IntroPhase>(calm ? "calm" : "in")
     useEffect(() => {
@@ -178,6 +180,8 @@ function FieldTripIntro({
             const t0 = performance.now()
             while (live && !skipped() && (performance.now() - t0 < ms || !cond())) await wait(60)
         }
+        // the bus drives in under the words (from 1.3 s) and screeches to a stop
+        const brake = calm ? () => {} : busSfx(base, "brake", { sound, delay: 1950 })
         let spoke = !say
         say?.().finally(() => (spoke = true))
         setTimeout(() => (spoke = true), 12000) // never hold the screen on a stuck line
@@ -206,12 +210,14 @@ function FieldTripIntro({
             await wait(520)
             if (!live) return
             setPhase("descend")
+            busSfx(base, "go", { sound }) // and pulls away onto the map
             onReveal()
             await wait(2400)
             if (live) onDone()
         })()
         return () => {
             live = false
+            brake()
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
@@ -648,7 +654,6 @@ function WorldMap({
                     return (
                         <div key={d.id} className={`ft-stop ${sel ? "ft-stop-sel" : ""} ${open ? "" : "ft-stop-soon"}`} style={{ left: d.stop[0], top: d.stop[1] }}>
                             <button type="button" className="ft-stop-hit" aria-label={`${d.label}${open ? "" : ", coming soon"}`} aria-expanded={sel} onClick={() => onSelect(sel ? null : d.id)}>
-                                <span className="ft-stop-glow" />
                             </button>
                             {/* the name tag is part of the button's target too (the button itself is what screen readers use) */}
                             <span className="ft-stop-name" aria-hidden="true" onClick={() => onSelect(sel ? null : d.id)}>
@@ -907,7 +912,14 @@ export default function FieldTrip({
         const dist = Math.hypot(to.x - from.x, to.y - from.y)
         // an arc so the trip reads as travel, not a slide (and magically over the water)
         const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - Math.min(160, dist * 0.35) }
-        await tween(quick ? 0 : clamp(dist * 2.1, 700, 2200), (t) => {
+        const dur = quick ? 0 : clamp(dist * 2.1, 700, 2200)
+        // the engine zooms as the bus pulls away; the tires screech just before it stops
+        if (!quick) {
+            const goSfx = busSfx(base, "go", { sound: settings.sound })
+            setTimeout(goSfx, Math.max(0, dur - 420))
+            busSfx(base, "brake", { sound: settings.sound, delay: Math.max(0, dur - 380) })
+        }
+        await tween(dur, (t) => {
             const k = easeInOut(t)
             const u = 1 - k
             setBus({ x: u * u * from.x + 2 * u * k * ctrl.x + k * k * to.x, y: u * u * from.y + 2 * u * k * ctrl.y + k * k * to.y, face, moving: t < 1 })
@@ -1040,6 +1052,7 @@ export default function FieldTrip({
                     onReveal={() => setRising(true)}
                     kid={playerAvatar(who) ? <Puppet base={base} m={avatarM} a={playerAvatar(who)!} /> : undefined}
                     say={() => mamaSay(base, "trip-loading", { sound: settings.sound })}
+                    sound={settings.sound}
                     onDone={() => {
                         setIntro(false)
                         setBusy(false)
@@ -1126,11 +1139,6 @@ export default function FieldTrip({
                 />
             )}
             <CloudVeil base={base} closed={veil} dur={vdur} />
-            {busy && !quick && (
-                <button type="button" className="ft-skip" onClick={() => (skipRef.current = true)}>
-                    Skip ›
-                </button>
-            )}
         </div>,
         document.body
     )
@@ -1215,10 +1223,6 @@ const CSS = `
 
 .ft-stop{position:absolute;width:0;height:0}
 .ft-stop-hit{position:absolute;left:-34px;top:-30px;width:68px;height:60px;border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
-.ft-stop-glow{position:absolute;left:50%;top:50%;width:34px;height:20px;margin:-10px 0 0 -17px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,230,0,.0);animation:ft-pulse 2.4s ease-in-out infinite}
-.ft-stop-soon .ft-stop-glow{animation:none}
-@keyframes ft-pulse{0%,100%{box-shadow:0 0 0 2px rgba(255,255,255,.0),0 0 10px 2px rgba(255,230,0,.0)}50%{box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 18px 6px rgba(255,230,0,.75)}}
-.ft-stop-sel .ft-stop-glow{box-shadow:0 0 0 3px #fff,0 0 20px 8px rgba(255,230,0,.9);animation:none}
 .ft-stop-name{position:absolute;left:0;top:16px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 0;white-space:nowrap;font:800 15px/1 Nunito,sans-serif;color:#242222;background:rgba(250,245,237,.94);padding:5px 10px 6px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,40,90,.18);cursor:pointer}
 .ft-stop-soon .ft-stop-name{color:#6d6a66}
 .ft-card{position:absolute;left:0;bottom:30px;transform:translateX(-50%) scale(var(--inv));transform-origin:50% 100%;min-width:220px;padding:16px 18px 14px;background:#FAF5ED;border-radius:26px;box-shadow:0 10px 0 -4px rgba(0,0,0,.08),0 14px 30px rgba(0,40,90,.28);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;z-index:5;cursor:default}
@@ -1359,10 +1363,9 @@ ${SAIL_LOOP}
 .ft-veil-closed .ft-veil-wash{opacity:1;transition-delay:calc(var(--vdur) * .3)}
 .ft-veil img{position:absolute;left:50%;top:50%;width:max(110vmax,900px);transition:transform var(--vdur) cubic-bezier(.6,0,.3,1),opacity var(--vdur) ease;opacity:0}
 .ft-veil-closed img{opacity:1}
-.ft-skip{position:absolute;z-index:50;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 
 /* calm mode / reduced motion */
-.ft-calm .ft-stop-glow,.ft-calm .ft-bus-body,.ft-calm .ft-exhaust i{animation:none!important}
+.ft-calm .ft-bus-body,.ft-calm .ft-exhaust i{animation:none!important}
 .ft-calm .ft-veil img{display:none}
 .ft-calm .ft-scene-plate{transition:none}
 

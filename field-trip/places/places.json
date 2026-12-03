@@ -76,7 +76,106 @@
    388,
    1380,
    468
-  ]
+  ],
+  "tall": {
+   "plate": "places/baa/plate-tall.webp",
+   "w": 941,
+   "h": 1672,
+   "penBox": [
+    560,
+    755,
+    936,
+    942
+   ],
+   "penSlots": [
+    [
+     668,
+     858,
+     0.55
+    ],
+    [
+     752,
+     852,
+     0.55
+    ],
+    [
+     836,
+     850,
+     0.55
+    ],
+    [
+     652,
+     916,
+     0.62
+    ],
+    [
+     752,
+     914,
+     0.62
+    ],
+    [
+     852,
+     912,
+     0.62
+    ]
+   ],
+   "gate": [
+    600,
+    850,
+    720,
+    940
+   ],
+   "sheep": [
+    {
+     "id": "sheep-1",
+     "src": "places/baa/sheep-1.webp",
+     "x": 190,
+     "y": 960,
+     "w": 171,
+     "h": 136
+    },
+    {
+     "id": "sheep-2",
+     "src": "places/baa/sheep-2.webp",
+     "x": 430,
+     "y": 900,
+     "w": 98,
+     "h": 76
+    },
+    {
+     "id": "sheep-3",
+     "src": "places/baa/sheep-3.webp",
+     "x": 320,
+     "y": 1070,
+     "w": 172,
+     "h": 132
+    },
+    {
+     "id": "sheep-4",
+     "src": "places/baa/sheep-4.webp",
+     "x": 560,
+     "y": 1010,
+     "w": 146,
+     "h": 110
+    },
+    {
+     "id": "sheep-5",
+     "src": "places/baa/sheep-5.webp",
+     "x": 215,
+     "y": 850,
+     "w": 128,
+     "h": 95
+    },
+    {
+     "id": "sheep-6",
+     "src": "places/baa/sheep-6.webp",
+     "x": 630,
+     "y": 1130,
+     "w": 142,
+     "h": 105
+    }
+   ]
+  }
  },
  "salt": {
   "plate": "places/salt/plate.webp",
@@ -175,7 +274,86 @@
     1478,
     825
    ]
-  ]
+  ],
+  "tall": {
+   "plate": "places/salt/plate-tall.webp",
+   "w": 941,
+   "h": 1672,
+   "supplyFish": [
+    200,
+    1390,
+    410,
+    1556
+   ],
+   "supplyBread": [
+    530,
+    1400,
+    740,
+    1546
+   ],
+   "baskets": [
+    [
+     78,
+     1092,
+     208,
+     1192
+    ],
+    [
+     240,
+     1092,
+     370,
+     1192
+    ],
+    [
+     402,
+     1092,
+     530,
+     1192
+    ],
+    [
+     564,
+     1092,
+     692,
+     1192
+    ],
+    [
+     726,
+     1092,
+     858,
+     1192
+    ],
+    [
+     56,
+     1208,
+     198,
+     1325
+    ],
+    [
+     230,
+     1208,
+     370,
+     1325
+    ],
+    [
+     400,
+     1208,
+     538,
+     1325
+    ],
+    [
+     570,
+     1208,
+     710,
+     1325
+    ],
+    [
+     742,
+     1208,
+     884,
+     1325
+    ]
+   ]
+  }
  },
  "timbuktu": {
   "plate": "places/timbuktu/plate.webp",
@@ -249,7 +427,27 @@
     1439,
     346
    ]
-  ]
+  ],
+  "tall": {
+   "plate": "places/bird-island/plate-tall.webp",
+   "w": 941,
+   "h": 1672,
+   "bath": [
+    175,
+    875,
+    535,
+    940
+   ],
+   "nests": [
+    [
+     645,
+     695,
+     820,
+     790
+    ]
+   ],
+   "nestHolds": 3
+  }
  },
  "happy-valley": {
   "plate": "places/happy-valley/plate.webp",
@@ -352,7 +550,110 @@
    310,
    1378,
    528
-  ]
+  ],
+  "tall": {
+   "plate": "places/happy-valley/plate-tall.webp",
+   "w": 941,
+   "h": 1672,
+   "bin": [
+    45,
+    860,
+    200,
+    1060
+   ],
+   "recycle": [
+    720,
+    865,
+    856,
+    1045
+   ],
+   "litter": [
+    {
+     "id": "litter-1",
+     "src": "places/happy-valley/litter-1.webp",
+     "x": 430,
+     "y": 1010,
+     "w": 60,
+     "h": 49
+    },
+    {
+     "id": "litter-2",
+     "src": "places/happy-valley/litter-2.webp",
+     "x": 560,
+     "y": 1080,
+     "w": 66,
+     "h": 55,
+     "recycle": true
+    },
+    {
+     "id": "litter-3",
+     "src": "places/happy-valley/litter-3.webp",
+     "x": 300,
+     "y": 1130,
+     "w": 71,
+     "h": 55
+    },
+    {
+     "id": "litter-4",
+     "src": "places/happy-valley/litter-4.webp",
+     "x": 600,
+     "y": 1180,
+     "w": 97,
+     "h": 65
+    },
+    {
+     "id": "litter-5",
+     "src": "places/happy-valley/litter-5.webp",
+     "x": 380,
+     "y": 1240,
+     "w": 101,
+     "h": 84
+    },
+    {
+     "id": "litter-6",
+     "src": "places/happy-valley/litter-6.webp",
+     "x": 220,
+     "y": 1300,
+     "w": 187,
+     "h": 98,
+     "recycle": true
+    },
+    {
+     "id": "litter-7",
+     "src": "places/happy-valley/litter-7.webp",
+     "x": 520,
+     "y": 1300,
+     "w": 86,
+     "h": 25
+    },
+    {
+     "id": "litter-8",
+     "src": "places/happy-valley/litter-8.webp",
+     "x": 600,
+     "y": 1380,
+     "w": 133,
+     "h": 79
+    },
+    {
+     "id": "litter-9",
+     "src": "places/happy-valley/litter-9.webp",
+     "x": 330,
+     "y": 1440,
+     "w": 248,
+     "h": 98,
+     "recycle": true
+    },
+    {
+     "id": "litter-10",
+     "src": "places/happy-valley/litter-10.webp",
+     "x": 250,
+     "y": 1210,
+     "w": 109,
+     "h": 30,
+     "recycle": true
+    }
+   ]
+  }
  },
  "palmas": {
   "sprites": {

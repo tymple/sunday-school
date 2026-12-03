@@ -14,7 +14,7 @@ type Room = "outside" | "hallway" | "lockers" | "open"
 
 const PLATES: Record<Room, PlateDef> = {
     outside: { src: "school/exterior.webp", w: 1672, h: 941, focus: [862, 520], alt: "The Sunday School building: brick and stone, SUNDAY SCHOOL carved over the doors" },
-    hallway: { src: "school/hallway.webp", w: 1672, h: 941, focus: [862, 520], alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
+    hallway: { src: "school/hallway.webp", w: 1672, h: 941, focus: [1098, 520], alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
     lockers: { src: "school/lockers-closed.webp", w: 1671, h: 941, focus: [838, 520], alt: "Five lockers: teal, green, yellow, blue and blue" },
     open: { src: "school/locker-open.webp", w: 1671, h: 941, focus: [838, 520], alt: "Your yellow locker, open" },
 }
@@ -26,9 +26,8 @@ const SPOTS: Record<Room, Spot[]> = {
     outside: [{ id: "doors", label: "Go inside", box: [806, 418, 922, 584] }],
     hallway: [
         { id: "lockers", label: "Go to the lockers", box: [318, 272, 492, 628] },
+        // a portrait phone looks a little right, at this bank (the walk-in pans over to it)
         { id: "lockers", label: "Go to the lockers", box: [1176, 300, 1306, 606] },
-        // straight down the hall: the only way on to the lockers a portrait phone can see
-        { id: "lockers", label: "Go to the lockers", box: [748, 318, 924, 508] },
     ],
     lockers: [
         { id: "yellow", label: "Open your yellow locker", box: [745, 229, 931, 806] },
@@ -49,6 +48,12 @@ const MERCH: Record<string, { title: string; text: string }> = {
     backpack: { title: "Sunday School backpack", text: "Room for your Bible, your notebook and a snack." },
     lunchbox: { title: "Sunday School lunchbox", text: "Big Mama says: don’t forget to say grace!" },
     door: { title: "Your locker stickers", text: "Number 10 and Tenny! Earn more stickers on your field trips." },
+}
+
+// the glowing white circle that shows where to tap: round, about the size of the thing
+const ringSize = (b: number[]) => {
+    const w = b[2] - b[0], h = b[3] - b[1]
+    return Math.round(Math.min(Math.max(w, h), Math.min(w, h) * 1.4))
 }
 
 function usePlateFit(room: Room, portrait: boolean) {
@@ -252,6 +257,8 @@ export default function School({
         width: plate.w,
         height: plate.h,
         transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})`,
+        // portrait: the hallway looks right at the lockers, so the walk-in ends with a short pan over to them
+        transition: portrait && room === "hallway" ? "transform .9s cubic-bezier(.45,0,.25,1)" : undefined,
     }
     const camStyle: React.CSSProperties = zoom
         ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k}) translate(${-zoom.x}px, ${-zoom.y}px)`, transition: "transform .55s cubic-bezier(.5,0,.8,.6)" }
@@ -292,7 +299,6 @@ export default function School({
                             disablePictureInPicture
                             aria-hidden="true"
                             onEnded={walkEnd}
-                            onClick={walkEnd}
                         />
                     )}
                     {!zoom &&
@@ -302,10 +308,10 @@ export default function School({
                             <button
                                 key={`${sp.id}-${i}`}
                                 type="button"
-                                className={`sc-spot ${sp.id === "yellow" || sp.id === "doors" || (portrait && room === "hallway" && i === 2) ? "sc-spot-pulse" : ""}`}
+                                className={`sc-spot ${sp.id === "yellow" || sp.id === "doors" || sp.id === "lockers" ? "sc-spot-pulse" : ""}`}
                                 aria-label={sp.label}
                                 title={sp.label}
-                                style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1] }}
+                                style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1], ["--d" as any]: `${ringSize(sp.box)}px` }}
                                 onClick={() => tap(sp)}
                             />
                         ))}
@@ -318,11 +324,13 @@ export default function School({
                 </div>
             )}
 
-            <div className="sc-hud">
-                <button type="button" className="sc-back" onClick={walking ? walkEnd : back}>
-                    {walking ? "Skip ›" : "‹ "}{walking ? "" : room === "outside" ? "Back to the courtyard" : room === "open" ? "Close locker" : "Back"}
-                </button>
-            </div>
+            {!walking && (
+                <div className="sc-hud">
+                    <button type="button" className="sc-back" onClick={back}>
+                        ‹ {room === "outside" ? "Back to the courtyard" : room === "open" ? "Close locker" : "Back"}
+                    </button>
+                </div>
+            )}
 
             <button type="button" className={`sc-halo ${me ? "sc-me" : ""}`} onClick={onHalo} aria-label="My profile, stickers and Halo Score" title="My profile">
                 {me ? <Puppet base={base} m={avatarM} a={me} view="head" /> : <span className="sc-halo-ring" />}
@@ -417,10 +425,13 @@ const CSS = `
 .sc-speakers i:nth-child(2){animation-delay:.22s}
 @keyframes sc-thump{from{transform:scale(.8);opacity:.9}to{transform:scale(1.5);opacity:0}}
 
-.sc-spot{position:absolute;border:0;background:transparent;padding:0;cursor:pointer;border-radius:14px}
-.sc-spot:hover,.sc-spot:focus-visible{box-shadow:0 0 0 5px rgba(255,230,0,.9),0 0 26px 8px rgba(255,230,0,.55);outline:none}
-.sc-spot-pulse{animation:sc-pulse 2.2s ease-in-out infinite}
-@keyframes sc-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,230,0,0)}50%{box-shadow:0 0 0 5px rgba(255,230,0,.75),0 0 24px 6px rgba(255,230,0,.4)}}
+.sc-spot{position:absolute;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sc-spot::after{content:"";position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s;
+ box-shadow:0 0 0 7px rgba(255,255,255,.95),0 0 34px 12px rgba(255,255,255,.75),inset 0 0 30px 8px rgba(255,255,255,.5)}
+.sc-spot:hover::after,.sc-spot:focus-visible::after{opacity:1}
+.sc-spot:focus-visible{outline:none}
+.sc-spot-pulse::after{animation:sc-pulse 2.2s ease-in-out infinite}
+@keyframes sc-pulse{0%,100%{opacity:.15}50%{opacity:1}}
 
 .sc-hint{position:absolute;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;isolation:isolate;box-sizing:border-box;max-width:calc(100vw - 170px);padding:26px 58px 30px;font:800 clamp(16px,1.6vw,21px)/1.25 Nunito,sans-serif;color:#242222;text-align:center;white-space:nowrap;animation:sc-in .4s .2s both}
 .sc-hint::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--soft) center/100% 100% no-repeat;opacity:.86;filter:drop-shadow(0 6px 10px rgba(0,40,90,.22))}
@@ -470,5 +481,5 @@ const CSS = `
 .sc-note{margin:8px 0 0;font:700 14px/1.3 Nunito,sans-serif;color:#70257C}
 .sc-now{margin:10px 0 0;font:700 14px/1.3 Nunito,sans-serif;color:#242222}
 
-@media (prefers-reduced-motion: reduce){.sc-door,.sc-cover{animation:none!important}.sc-spot-pulse,.sc-speakers i,.sc-eq i{animation:none}.sc-cam{transition:none!important}}
+@media (prefers-reduced-motion: reduce){.sc-door,.sc-cover{animation:none!important}.sc-speakers i,.sc-eq i{animation:none}.sc-spot-pulse::after{animation:none;opacity:1}.sc-cam{transition:none!important}}
 `

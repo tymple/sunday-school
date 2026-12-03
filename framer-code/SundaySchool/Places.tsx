@@ -4,7 +4,7 @@
 // rhythm-memory prototype, preview only). No quiz, no timers, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
-import { playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop } from "./Family.tsx"
+import { playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
@@ -119,10 +119,12 @@ function DragPlace({
     onMap: () => void
     bigMama?: string
 }) {
-    const P = data[id]
     const vp = useViewport()
     const portrait = vp.w / vp.h < 1.05
     const short = !portrait && vp.h < 520
+    // a phone held upright gets the place's tall painting where there is one (its own targets and starting spots)
+    const tall = portrait && !!data[id].tall
+    const P = useMemo(() => (tall ? { ...data[id], ...data[id].tall } : data[id]), [data, id, tall])
 
     const [phase, setPhase] = useState<"arrive" | "start" | "play" | "done">(quick ? "start" : "arrive")
     const [round, setRound] = useState(0)
@@ -143,8 +145,8 @@ function DragPlace({
     // ------------------------------------------------ per-place setup
     const rules: Rules = useMemo(() => {
         if (id === "baa") {
-            const pen: Box = [1200, 244, 1600, 470]
-            const slots = [
+            const pen: Box = P.penBox || [1200, 244, 1600, 470]
+            const slots: number[][] = P.penSlots || [
                 [1320, 330, 0.5], [1415, 322, 0.5], [1505, 318, 0.5],
                 [1295, 420, 0.58], [1400, 416, 0.58], [1505, 410, 0.58],
             ]
@@ -214,15 +216,24 @@ function DragPlace({
             }
         }
         if (id === "bird-island") {
-            const targets: Target[] = P.nests.map((b: Box, i: number) => ({ id: `nest-${i + 1}`, box: b, label: `Nest ${i + 1}` }))
+            // the tall painting has one big nest that all three babies share
+            const holds: number = P.nestHolds || 1
+            const targets: Target[] = P.nests.map((b: Box, i: number) => ({ id: `nest-${i + 1}`, box: b, label: P.nests.length > 1 ? `Nest ${i + 1}` : "The nest" }))
             return {
-                instruction: "Help the baby birds fly home to their nests!",
+                instruction: P.nests.length > 1 ? "Help the baby birds fly home to their nests!" : "Help the baby birds fly home to their nest!",
                 counterIcon: `${base}places/bird-island/bird-1.webp`,
                 total: 3,
                 targets,
-                accepts: (it, t, all) => (all.some((o) => o.placed === t.id && o.id !== it.id) ? "That nest is taken. Try another one!" : true),
-                place: (it, t) => {
+                accepts: (it, t, all) => (all.filter((o) => o.placed === t.id && o.id !== it.id).length >= holds ? "That nest is taken. Try another one!" : true),
+                place: (it, t, all) => {
                     const nw = t.box[2] - t.box[0], nh = t.box[3] - t.box[1]
+                    if (holds > 1) {
+                        const i = all.filter((o) => o.placed === t.id && o.id !== it.id).length
+                        const w = nw * 0.42
+                        const h = w * (it.home.h / it.home.w)
+                        const cx = t.box[0] + nw * [0.24, 0.5, 0.76][i % 3]
+                        return { x: cx - w / 2, y: t.box[1] + nh * 0.5 - h - (i % 3 === 1 ? 10 : 0), w, h }
+                    }
                     const w = nw * 0.58
                     const h = w * (it.home.h / it.home.w)
                     return { x: t.box[0] + (nw - w) / 2, y: t.box[1] + nh * 0.55 - h, w, h }
@@ -291,6 +302,8 @@ function DragPlace({
         setMsg("")
     }, [makeItems])
 
+    // the bus screeches to a stop as it pulls in (it arrives in the first 22% of its 7 s entrance)
+    useEffect(() => (quick ? undefined : busSfx(base, "brake", { sound, delay: 950 })), [])
     // Big Mama pulls up and says hello (a place without a recording shows its cloud for a moment)
     useEffect(() => {
         let live = true
@@ -321,7 +334,7 @@ function DragPlace({
         return [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))] as Box
     }, [rules, P])
     const fit = useMemo(() => {
-        if (!portrait) {
+        if (!portrait || tall) {
             const cover = Math.max(vp.w / P.w, vp.h / P.h)
             // the outermost targets may tuck up to 3% of the scene's span under each edge (their boxes have room to spare)
             const s = Math.min(cover, (vp.w - 16) / ((keep[2] - keep[0]) * 0.94))
@@ -332,7 +345,7 @@ function DragPlace({
         }
         const s = vp.w / (P.w * 0.94)
         return { s, x: (vp.w - P.w * s) / 2, y: Math.max(150, vp.h * 0.56 - (P.h * s) / 2), full: false }
-    }, [vp.w, vp.h, portrait, P.w, P.h, keep])
+    }, [vp.w, vp.h, portrait, tall, P.w, P.h, keep])
     // items that would start off screen are squeezed into the part of their own area that shows (never into a target)
     const onScreen = useCallback(
         (list: Item[]): Item[] => {
@@ -551,7 +564,7 @@ function DragPlace({
                             className={`pg-target ${drag || anySelected ? "pg-target-on" : ""}`}
                             aria-label={t.label}
                             tabIndex={anySelected ? 0 : -1}
-                            style={{ left: t.box[0], top: t.box[1], width: t.box[2] - t.box[0], height: t.box[3] - t.box[1] }}
+                            style={{ left: t.box[0], top: t.box[1], width: t.box[2] - t.box[0], height: t.box[3] - t.box[1], ["--d" as any]: `${Math.round(Math.min(Math.max(t.box[2] - t.box[0], t.box[3] - t.box[1]), Math.min(t.box[2] - t.box[0], t.box[3] - t.box[1]) * 1.4))}px` }}
                             onClick={() => tapTarget(t)}
                         />
                     ))}
@@ -576,7 +589,7 @@ function DragPlace({
                                 aria-label={o.placed ? `${o.label}, done` : o.label}
                                 aria-pressed={selected === o.id}
                                 disabled={phase !== "play" || !!o.placed}
-                                style={{ left: o.x, top: o.y, width: o.w, height: o.h, zIndex: drag === o.id ? 50 : o.placed ? 5 : 10, ["--hit" as any]: `${hitPad}px`, ["--bc" as any]: o.color }}
+                                style={{ left: o.x, top: o.y, width: o.w, height: o.h, zIndex: drag === o.id ? 50 : o.placed ? 5 : 10, ["--hit" as any]: `${hitPad}px`, ["--bc" as any]: o.color, ["--ring" as any]: `${Math.round(Math.max(o.w, o.h) * 1.1)}px` }}
                                 onPointerDown={(e) => startDrag(e, o)}
                                 onKeyDown={(e) => {
                                     if ((e.key === "Enter" || e.key === " ") && !o.placed) {
@@ -607,17 +620,14 @@ function DragPlace({
                         {bigMama && <img src={bigMama} alt="" />}
                         <p>{ARRIVE_TEXT[id]}</p>
                     </div>
-                    <button type="button" className="pg-skip" onClick={() => (mamaStop(), setPhase("start"))}>
-                        Skip ›
-                    </button>
                 </>
             )}
-            {phase === "start" && !(portrait && rotateTip) && (
+            {phase === "start" && !(portrait && rotateTip && !tall) && (
                 <div className="pg-start">
                     <PlayButton base={base} onClick={start} />
                 </div>
             )}
-            {phase === "start" && portrait && rotateTip && (
+            {phase === "start" && portrait && rotateTip && !tall && (
                 <div className="pg-turn" role="dialog" aria-label="Turn your phone sideways">
                     <span className="pg-phone" aria-hidden="true" />
                     <p>Turn your phone sideways to play!</p>
@@ -717,14 +727,22 @@ const CSS = `
 @keyframes pg-walk{from{transform:scale(1.06) translateY(0) rotate(-2deg)}to{transform:scale(1.06) translateY(-6px) rotate(2deg)}}
 .pg-k-bird.pg-dragging img{animation:pg-flap .16s ease-in-out infinite alternate}
 @keyframes pg-flap{from{transform:scale(1.06) scaleY(1)}to{transform:scale(1.06) scaleY(.92) translateY(-4px)}}
-.pg-sel{outline:6px solid #FFE600;outline-offset:6px;border-radius:14px}
+/* settled items never block a tap on the target under them (the shared nest, the pen) */
+.pg-placed{pointer-events:none}
+/* picked up (tap to move): a glowing white circle around it */
+.pg-sel::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--ring,100%));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+ box-shadow:0 0 0 6px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.7),inset 0 0 24px 6px rgba(255,255,255,.45)}
 .pg-wiggle{animation:pg-wig .45s}
 @keyframes pg-wig{25%{transform:translateX(-10px) rotate(-3deg)}75%{transform:translateX(10px) rotate(3deg)}}
 .pg-settle img{animation:pg-bounce .6s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pg-bounce{0%{transform:scale(1.15)}40%{transform:scale(.92,1.08)}100%{transform:scale(1)}}
 .pg-gone{opacity:0;transform:scale(.4)}
-.pg-target{position:absolute;border:0;background:transparent;padding:0;border-radius:28px;pointer-events:none;transition:box-shadow .2s}
-.pg-target-on{pointer-events:auto;box-shadow:0 0 0 6px rgba(255,230,0,.85),0 0 34px 10px rgba(255,230,0,.45);cursor:pointer}
+.pg-target{position:absolute;border:0;background:transparent;padding:0;pointer-events:none;-webkit-tap-highlight-color:transparent}
+/* where it can go: a glowing white circle, round and about the size of the target (--d) */
+.pg-target::after{content:"";position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s;
+ box-shadow:0 0 0 7px rgba(255,255,255,.95),0 0 38px 12px rgba(255,255,255,.75),inset 0 0 30px 8px rgba(255,255,255,.5)}
+.pg-target-on{pointer-events:auto;cursor:pointer}
+.pg-target-on::after{opacity:1}
 .pg-supply{position:absolute;padding:0;border:0;background:none;cursor:grab;touch-action:none}
 .pg-supply img{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(0,0,0,.25))}
 .pg-hint{position:absolute;pointer-events:none;overflow:visible}
@@ -762,7 +780,6 @@ const CSS = `
 .pg-say::before{content:"";position:absolute;inset:-44% -14%;z-index:-1;pointer-events:none;background:var(--sc-wide) center/100% 100% no-repeat}
 .pg-say img{width:64px;height:auto;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
 .pg-say p{margin:0;font:800 clamp(14px,1.45vw,18px)/1.35 Nunito,sans-serif;color:#242222}
-.pg-skip{position:absolute;z-index:9;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 .pg-portrait .pg-say{top:auto;bottom:max(110px,16vh);left:12vw;right:12vw;width:auto}
 .pg-portrait .pg-bus{left:4%;bottom:auto;top:14%;width:62vw}
 .pg-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(520px,92vw);background:#FAF5ED;border-radius:34px;padding:26px 26px 22px;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.7),0 22px 44px rgba(0,30,70,.35);animation:pg-pop .45s both}
