@@ -1,5 +1,5 @@
 // The Sunday School building, across the road from the church (Field Trip phase 4):
-// outside → through the doors → hallway → straight on to the lockers → the yellow locker swings open on its hinge.
+// outside → through the doors (a short walk-in video: street → doors swing open → hallway) → hallway → straight on to the lockers → the yellow locker swings open on its hinge.
 // Inside: a working boombox (original songs only), merch previews (no shopping), the stickers on the door,
 // and the corkboard that opens My Stickers / Halo Score.
 import * as React from "react"
@@ -14,17 +14,21 @@ type Room = "outside" | "hallway" | "lockers" | "open"
 
 const PLATES: Record<Room, PlateDef> = {
     outside: { src: "school/exterior.webp", w: 1672, h: 941, focus: [862, 520], alt: "The Sunday School building: brick and stone, SUNDAY SCHOOL carved over the doors" },
-    hallway: { src: "school/hallway.webp", w: 1447, h: 1087, focus: [720, 470], alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
+    hallway: { src: "school/hallway.webp", w: 1672, h: 941, focus: [862, 520], alt: "The school hallway with lockers on both sides. Over the far doors: TO GOD BE THE GLORY" },
     lockers: { src: "school/lockers-closed.webp", w: 1671, h: 941, focus: [838, 520], alt: "Five lockers: teal, green, yellow, blue and blue" },
     open: { src: "school/locker-open.webp", w: 1671, h: 941, focus: [838, 520], alt: "Your yellow locker, open" },
 }
 const DOOR = { x: 745, y: 229, w: 186, h: 577 } // closed yellow door on the locker plates (hinge on its right edge)
 const SWING_COVER = { x: 923, y: 190 }
+// walk-in video: its first frame is the exterior plate and its last frame is the hallway plate (same 16:9 framing)
+const WALK_IN = "school/walk-in.mp4"
 const SPOTS: Record<Room, Spot[]> = {
     outside: [{ id: "doors", label: "Go inside", box: [806, 418, 922, 584] }],
     hallway: [
-        { id: "lockers", label: "Go to the lockers", box: [150, 255, 378, 652] },
-        { id: "lockers", label: "Go to the lockers", box: [1034, 298, 1178, 648] },
+        { id: "lockers", label: "Go to the lockers", box: [318, 272, 492, 628] },
+        { id: "lockers", label: "Go to the lockers", box: [1176, 300, 1306, 606] },
+        // straight down the hall: the only way on to the lockers a portrait phone can see
+        { id: "lockers", label: "Go to the lockers", box: [748, 318, 924, 508] },
     ],
     lockers: [
         { id: "yellow", label: "Open your yellow locker", box: [745, 229, 931, 806] },
@@ -99,6 +103,9 @@ export default function School({
     const [swing, setSwing] = useState<"closed" | "opening" | "open" | "closing">("closed")
     const [card, setCard] = useState<string | null>(null)
     const [player, setPlayer] = useState(false)
+    const [walk, setWalk] = useState<"off" | "ready" | "playing">("off") // the walk-in video over the exterior plate
+    const walkRef = useRef<HTMLVideoElement | null>(null)
+    const walkDone = useRef(false)
     const [portrait, setPortrait] = useState(false)
     useLayoutEffect(() => {
         const f = () => setPortrait(window.innerWidth / window.innerHeight < 0.9)
@@ -166,6 +173,46 @@ export default function School({
         setFade(false)
         onTrack?.("school_room", { room: to })
     }
+    // tap the doors: play the walk-in in place; the hallway plate takes over on its last frame
+    const walkIn = () => {
+        const v = walkRef.current
+        if (quick || !v) return go("hallway")
+        walkDone.current = false
+        new Image().src = `${base}${PLATES.hallway.src}`
+        v.muted = !sound
+        v.currentTime = 0
+        setWalk("playing")
+        const fail = () => {
+            if (walkDone.current) return
+            walkDone.current = true
+            setWalk("off")
+            go("hallway")
+        }
+        v.play().catch(() => {
+            v.muted = true // autoplay with sound refused: try it silent
+            v.play().catch(fail)
+        })
+        onTrack?.("school_walk_in")
+    }
+    const walkEnd = () => {
+        if (walkDone.current) return
+        walkDone.current = true
+        walkRef.current?.pause()
+        setCard(null)
+        setRoom("hallway")
+        // keep the video's last frame up until the hallway plate has painted underneath
+        setTimeout(() => setWalk("off"), 120)
+        onTrack?.("school_room", { room: "hallway" })
+    }
+    // a stalled video never strands the child on the steps
+    useEffect(() => {
+        if (walk !== "playing") return
+        const t = setTimeout(() => {
+            if (!walkDone.current) walkEnd()
+        }, 9000)
+        return () => clearTimeout(t)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [walk])
     const openLocker = async () => {
         setRoom("open")
         mamaSay(base, "school-locker", { sound })
@@ -190,7 +237,7 @@ export default function School({
         onOutside()
     }
     const tap = (sp: Spot) => {
-        if (sp.id === "doors") return go("hallway", sp)
+        if (sp.id === "doors") return walkIn()
         if (sp.id === "lockers") return go("lockers", sp)
         if (sp.id === "yellow") return openLocker()
         if (sp.id === "board") return onHalo()
@@ -198,7 +245,8 @@ export default function School({
         setCard(sp.id)
     }
 
-    const hint = room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Find your locker!" : room === "lockers" ? "Tap your yellow locker." : null
+    const walking = walk === "playing"
+    const hint = walking ? null : room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Find your locker!" : room === "lockers" ? "Tap your yellow locker." : null
     const showOpenLayers = room === "open"
     const stageStyle: React.CSSProperties = {
         width: plate.w,
@@ -233,13 +281,28 @@ export default function School({
                     ) : (
                         <img className="sc-plate" src={`${base}${plate.src}`} alt={plate.alt} draggable={false} />
                     )}
+                    {(room === "outside" || walk !== "off") && !quick && (
+                        <video
+                            ref={walkRef}
+                            className={`sc-walk ${walk !== "off" ? "sc-walk-on" : ""}`}
+                            src={`${base}${WALK_IN}`}
+                            preload="auto"
+                            playsInline
+                            muted={!sound}
+                            disablePictureInPicture
+                            aria-hidden="true"
+                            onEnded={walkEnd}
+                            onClick={walkEnd}
+                        />
+                    )}
                     {!zoom &&
+                        !walking &&
                         (swing === "closed" || swing === "open") &&
                         SPOTS[room].map((sp, i) => (
                             <button
                                 key={`${sp.id}-${i}`}
                                 type="button"
-                                className={`sc-spot ${sp.id === "yellow" || sp.id === "doors" ? "sc-spot-pulse" : ""}`}
+                                className={`sc-spot ${sp.id === "yellow" || sp.id === "doors" || (portrait && room === "hallway" && i === 2) ? "sc-spot-pulse" : ""}`}
                                 aria-label={sp.label}
                                 title={sp.label}
                                 style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1] }}
@@ -256,8 +319,8 @@ export default function School({
             )}
 
             <div className="sc-hud">
-                <button type="button" className="sc-back" onClick={back}>
-                    ‹ {room === "outside" ? "Back to the courtyard" : room === "open" ? "Close locker" : "Back"}
+                <button type="button" className="sc-back" onClick={walking ? walkEnd : back}>
+                    {walking ? "Skip ›" : "‹ "}{walking ? "" : room === "outside" ? "Back to the courtyard" : room === "open" ? "Close locker" : "Back"}
                 </button>
             </div>
 
@@ -332,6 +395,8 @@ const CSS = `
 .sc-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .sc-cam{position:absolute;inset:0;transform-origin:0 0}
 .sc-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.sc-walk{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;opacity:0;pointer-events:none;background:transparent}
+.sc-walk-on{opacity:1;pointer-events:auto;cursor:pointer}
 .sc-fade{position:absolute;inset:0;z-index:5;background:#FAF5ED;opacity:0;pointer-events:none;transition:opacity .25s ease}
 .sc-fade-on{opacity:1}
 
