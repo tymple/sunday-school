@@ -120,20 +120,11 @@ function DragPlace({
     const vp = useViewport()
     const portrait = vp.w / vp.h < 1.05
     const short = !portrait && vp.h < 520
-    const fit = useMemo(() => {
-        if (!portrait) {
-            // keep (nearly) the whole scene in view: the games use its edges (the pen, the far baskets)
-            const cover = Math.max(vp.w / P.w, vp.h / P.h)
-            const s = Math.min(cover, (vp.h * (vp.h < 520 ? 0.94 : 0.82)) / P.h, (vp.w * 0.97) / P.w)
-            return { s, x: (vp.w - P.w * s) / 2, y: (vp.h - P.h * s) / 2 }
-        }
-        const s = vp.w / (P.w * 0.94)
-        return { s, x: (vp.w - P.w * s) / 2, y: Math.max(150, vp.h * 0.56 - (P.h * s) / 2) }
-    }, [vp.w, vp.h, portrait, P.w, P.h])
 
     const [phase, setPhase] = useState<"start" | "play" | "done">("start")
     const [round, setRound] = useState(0)
     const [items, setItems] = useState<Item[]>([])
+    const onScreenRef = useRef((l: Item[]) => l)
     const itemsRef = useRef(items)
     itemsRef.current = items
     const [drag, setDrag] = useState<string | null>(null)
@@ -285,11 +276,52 @@ function DragPlace({
         })
     }, [id, base])
     useEffect(() => {
-        setItems(makeItems())
+        setItems(onScreenRef.current(makeItems()))
         setPhase("start")
         setMsg("")
     }, [makeItems])
 
+    // landscape: the scene fills the screen (no blurred edges). The plates are wider than most screens, so the crop is
+    // centred on the targets (pen, baskets, shelves, nests, bin), which always stay whole; the scene only shrinks below
+    // filling the screen when the targets can't fit, and only then does the soft backdrop show above and below
+    const keep = useMemo(() => {
+        const bs: Box[] = rules.targets.map((t) => t.box)
+        Object.values(P).forEach((v: any) => Array.isArray(v) && v.length === 4 && v.every((n: any) => typeof n === "number") && bs.push(v as Box))
+        if (!bs.length) return [0, 0, P.w, P.h] as Box
+        return [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))] as Box
+    }, [rules, P])
+    const fit = useMemo(() => {
+        if (!portrait) {
+            const cover = Math.max(vp.w / P.w, vp.h / P.h)
+            // the outermost targets may tuck up to 3% of the scene's span under each edge (their boxes have room to spare)
+            const s = Math.min(cover, (vp.w - 16) / ((keep[2] - keep[0]) * 0.94))
+            const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)))
+            const x = clamp(vp.w / 2 - ((keep[0] + keep[2]) / 2) * s, vp.w - P.w * s, 0)
+            const y = clamp(vp.h * 0.55 - ((keep[1] + keep[3]) / 2) * s, vp.h - P.h * s, 0)
+            return { s, x, y, full: s >= cover - 1e-6 }
+        }
+        const s = vp.w / (P.w * 0.94)
+        return { s, x: (vp.w - P.w * s) / 2, y: Math.max(150, vp.h * 0.56 - (P.h * s) / 2), full: false }
+    }, [vp.w, vp.h, portrait, P.w, P.h, keep])
+    // items that would start off screen are squeezed into the part of their own area that shows (never into a target)
+    const onScreen = useCallback(
+        (list: Item[]): Item[] => {
+            const vx0 = -fit.x / fit.s + 16, vx1 = (vp.w - fit.x) / fit.s - 16
+            const loose = list.filter((o) => !o.placed)
+            if (!loose.length) return list
+            const ix0 = Math.min(...loose.map((o) => o.home.x)), ix1 = Math.max(...loose.map((o) => o.home.x + o.home.w))
+            if (ix0 >= vx0 && ix1 <= vx1) return list
+            const a = Math.max(ix0, vx0), b = Math.min(ix1, vx1)
+            const k = ix1 - ix0 > 0 ? Math.min(1, (b - a) / (ix1 - ix0)) : 1
+            return list.map((o) => {
+                if (o.placed) return o
+                const hx = Math.min(b - o.home.w, Math.max(a, a + (o.home.x - ix0) * k))
+                return { ...o, x: o.x + (hx - o.home.x), home: { ...o.home, x: hx } }
+            })
+        },
+        [fit, vp.w]
+    )
+    onScreenRef.current = onScreen
     const count = rules.count(items)
     useEffect(() => {
         if (phase === "play" && count >= rules.total) {
@@ -429,7 +461,7 @@ function DragPlace({
 
     const start = () => {
         setRound((r) => r + 1)
-        setItems(makeItems())
+        setItems(onScreen(makeItems()))
         setPhase("play")
         onTrack?.("place_start", { place: id })
     }
@@ -441,7 +473,7 @@ function DragPlace({
     return (
         <div className={`pg-root ${portrait ? "pg-portrait" : ""} ${short ? "pg-short" : ""}`} style={{ ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <style>{CSS}</style>
-            <div className="pg-backdrop" style={{ backgroundImage: `url(${base}${P.plate})` }} aria-hidden="true" />
+            {!fit.full && <div className="pg-backdrop" style={{ backgroundImage: `url(${base}${P.plate})` }} aria-hidden="true" />}
             <div className="pg-stage" ref={stage} style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
                 <img className="pg-plate" src={`${base}${P.plate}`} alt="" draggable={false} />
 
@@ -467,18 +499,6 @@ function DragPlace({
                         )
                     })}
 
-                {/* Baa: the gate shuts when every sheep is in */}
-                {id === "baa" && (
-                    <svg className={`pg-gate ${count >= 6 ? "pg-gate-shut" : ""}`} viewBox="0 0 136 80" style={{ left: P.gate[0], top: P.gate[1], width: P.gate[2] - P.gate[0], height: P.gate[3] - P.gate[1] }} aria-hidden="true">
-                        <g fill="#89603D" stroke="#5c3d22" strokeWidth="2">
-                            <rect x="4" y="10" width="128" height="12" rx="3" />
-                            <rect x="4" y="44" width="128" height="12" rx="3" />
-                            <rect x="6" y="4" width="12" height="74" rx="3" />
-                            <rect x="118" y="4" width="12" height="74" rx="3" />
-                            <rect x="20" y="16" width="10" height="100" rx="3" transform="rotate(-28 20 16)" />
-                        </g>
-                    </svg>
-                )}
 
                 {/* drop targets: visible glow when something is picked up; buttons for tap / keyboard */}
                 {phase === "play" &&
@@ -628,8 +648,6 @@ const CSS = `
 .pg-target-on{pointer-events:auto;box-shadow:0 0 0 6px rgba(255,230,0,.85),0 0 34px 10px rgba(255,230,0,.45);cursor:pointer}
 .pg-supply{position:absolute;padding:0;border:0;background:none;cursor:grab;touch-action:none}
 .pg-supply img{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(0,0,0,.25))}
-.pg-gate{position:absolute;transform-origin:4% 50%;transform:perspective(600px) rotateY(-70deg);transition:transform 1s cubic-bezier(.3,1.4,.5,1) .3s;filter:drop-shadow(0 4px 3px rgba(0,0,0,.3))}
-.pg-gate-shut{transform:perspective(600px) rotateY(0deg)}
 .pg-hint{position:absolute;pointer-events:none;overflow:visible}
 .pg-hint path{fill:none;stroke:#fff;stroke-width:9;stroke-dasharray:22 16;stroke-linecap:round;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));animation:pg-dash 1s linear infinite}
 .pg-hint polygon{fill:#fff;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
@@ -674,5 +692,5 @@ const CSS = `
 .pg-short .pg-count img{height:22px}
 .pg-short .pg-count b{font-size:17px}
 .pg-short .pg-ic-book,.pg-short .pg-ic-bin{transform:scale(.7)}
-@media (prefers-reduced-motion: reduce){.pg-item,.pg-gate{transition:none!important}.pg-dragging img,.pg-settle img,.pg-wiggle,.pg-hint path,.pg-start,.pg-instr,.pg-done{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.pg-item{transition:none!important}.pg-dragging img,.pg-settle img,.pg-wiggle,.pg-hint path,.pg-start,.pg-instr,.pg-done{animation:none!important}}
 `

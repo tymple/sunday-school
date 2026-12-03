@@ -12,6 +12,7 @@ import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
+import { fireTympleConfetti } from "./ChicagoGame.tsx"
 import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, Roll, CLOUD_CSS } from "./Family.tsx"
 import { WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
@@ -174,20 +175,6 @@ type Manifest = { commandments: Commandment[]; wrongAnswer: Clip[] }
 
 const vo = (c?: Clip | null) => (c ? `${GAME}/vo/${c.file}` : "")
 const scene = (n: number, v: string, kind: string) => `${GAME}/scenes/c${String(n).padStart(2, "0")}_${v}_${kind}.webp`
-
-// ---------------------------------------------------------------- confetti (same as the rest of tymple.com)
-const TYMPLE_CONFETTI_CODE = `U2FsdGVkX19nWlRiQ5M/sOL/y3Efq+PCSOYhQubYFJhXIbtjy4zMlvqSLFPVpWf1toRbLmNND6kRSRWBJjrZuOw6JxmZSzjC2HIzULChJW268dBFPgpCZ/aF4MGBCqHi37S1nuVrp8lLMDbQiP3ZoSg4bsvoipa6q+RCQd4PKvRCREWdCzmS9e3dz691LY8DWonLDdSIbTgmTTY8sCP4QJve0DxcDDRwNizuUXhdm+RNKYhkZfHmB/1BxrRyhWOn+a40BlT7pp/8Pnzon4DWf6cj1BLvTv4VEzsLK/9IOQv0cajHHA9reY4pXXC1pYnS8aBnCRRb4t5YCrLj3IhluTX70HnCtn7BH/AXLqshV//uNVDNe0mB6R0NKTqoueWsntE175kqqq+yrYQHauNT+LIrnSLDngPssmsH0z8v+Qz/EeKdmcquVPmVQr+xNMhTikrMv/zX9zRSI43iLksZddEQYsqppfYeT2AEqaqJsQlHjH3X1ZJP3O+CZaXr5B/3i6KVOjHj/KqF1cgVX+Gd24bCRlQjUMxEgr9CGoGu1kyFD9rf+g+6kpvXznz85u+62c+ZhTd1OnH7WYOKu2cD5Zt+FVEEEtOfT4sFg7AK2EswZrCGfaif0XwPiC2pWGTmZCyxz1XQv90lPn1KyYcgKdNsGPPoa2yC2QIpiBz67jkw1VwZLDiob9kva9ZCbrDehnW817q1utqA/f6y9B1ws4kPlQPv+WlD9TvbjpHz+x5kFmQXYIhca/NlZyTRNJYDbPE4T/N/Cq8Y56rErtKV4YeLYMKoybflCLvZM/4psq4Q6tI8OlYGElydfJO6aFnH`
-function fireTympleConfetti() {
-    try {
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
-        document.querySelectorAll('script[data-tymple-confetti="sunday"]').forEach((e) => e.remove())
-        const s = document.createElement("script")
-        s.src = `https://run.confettipage.com/here.js?t=${Date.now()}`
-        s.setAttribute("data-confetticode", TYMPLE_CONFETTI_CODE)
-        s.setAttribute("data-tymple-confetti", "sunday")
-        document.body.appendChild(s)
-    } catch {}
-}
 
 // ---------------------------------------------------------------- analytics
 // One row per thing that happens, read on tymple.com/admin > Macro Edits > Growth > Sunday School.
@@ -1021,6 +1008,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
     const camDur = useRef(1000)
     const [tKey, setTKey] = useState(0)
     const [order, setOrder] = useState<("correct" | "wrong")[]>(["correct", "wrong"])
+    const qRef = useRef(0) // which question is up
     const [wrongPicked, setWrongPicked] = useState(false)
     const [rightPicked, setRightPicked] = useState(false)
     const [reading, setReading] = useState<string>("")
@@ -1085,6 +1073,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         const cm = manifest?.commandments[num - 1]
         if (!cm) return
         const sc = cm.scenarios[V]
+        qRef.current++
         const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
         setOrder(ord)
         setWrongPicked(false)
@@ -1160,17 +1149,19 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
         setRightPicked(true)
         act("cheer")
         setTalking(true)
+        const q = qRef.current // a later question is never moved along by this one's line or timer
         setTimeout(() => {
+            if (qRef.current !== q) return
             voice
                 .play([{ src: vo(C.correct), gap: 300 }, ...(C.reassurance ? [{ src: vo(C.reassurance) }] : [])])
                 .then((done) => {
                     setTalking(false)
-                    if (!done) return
-                    setPhase("solved")
+                    if (!done || qRef.current !== q) return
+                    setPhase((p) => (p === "question" ? "solved" : p))
                 })
         }, 650)
         // let kids hop right away if they don't want to wait for Big Mama
-        setTimeout(() => setPhase((p) => (p === "question" ? "solved" : p)), 2600)
+        setTimeout(() => qRef.current === q && setPhase((p) => (p === "question" ? "solved" : p)), 2600)
     }
 
     const hopTo = (sq: number) => {
@@ -1238,6 +1229,7 @@ function Game({ startSignal, voice }: { startSignal: number; voice: Voice }) {
             if (!cm) return
             // re-run ask with the new round's version
             const sc = cm.scenarios[VERSIONS[r]]
+            qRef.current++
             const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
             setOrder(ord)
             setWrongPicked(false)

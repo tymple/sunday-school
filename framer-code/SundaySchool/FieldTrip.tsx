@@ -299,11 +299,11 @@ function RoundButton({ kind, label, onClick, children, pressed }: { kind: "purpl
     )
 }
 
-/** Live text on the approved cotton-ball cloud. */
-export function CloudPanel({ base, children, className = "", style, as = "div", ...rest }: { base: string; children: React.ReactNode; className?: string; style?: React.CSSProperties; as?: "div" | "button" } & Record<string, any>) {
+/** Live text on a simple cloud ("original" 1200x660, or "wide" 1500x600 for a row of things); the text sits in its solid middle. */
+export function CloudPanel({ base, children, className = "", style, as = "div", cloud = "original", ...rest }: { base: string; children: React.ReactNode; className?: string; style?: React.CSSProperties; as?: "div" | "button"; cloud?: "original" | "wide" } & Record<string, any>) {
     const Tag = as as any
     return (
-        <Tag className={`ft-cloud ${className}`} style={{ ...style, ["--cloud" as any]: `url(${base}ui/cotton-cloud.webp)` }} {...rest}>
+        <Tag className={`ft-cloud ${className}`} style={{ ...style, ["--cloud" as any]: `url(${base}ui/simple-cloud-${cloud}.webp)` }} {...rest}>
             <span className="ft-cloud-body">{children}</span>
         </Tag>
     )
@@ -320,7 +320,7 @@ export function PlayButton({ base, onClick, label = "PLAY" }: { base: string; on
 
 function BackToMap({ base, onClick }: { base: string; onClick: () => void }) {
     return (
-        <CloudPanel base={base} as="button" className="ft-backmap" onClick={onClick} aria-label="Back to world map">
+        <CloudPanel base={base} as="button" cloud="wide" className="ft-backmap" onClick={onClick} aria-label="Back to world map">
             <img src={`${base}bus/side-left.webp`} alt="" draggable={false} />
             <span className="ft-backmap-text">
                 Back to
@@ -1228,14 +1228,14 @@ ${SAIL_LOOP}
 /* cotton-cloud UI */
 .ft-cloud{position:relative;display:inline-grid;place-items:center;border:0;background:var(--cloud) center/100% 100% no-repeat;padding:0;filter:drop-shadow(0 8px 10px rgba(0,40,90,.22))}
 .ft-cloud-body{position:relative;display:inline-flex;align-items:center;gap:.35em}
-.ft-play{cursor:pointer;width:clamp(190px,24vw,300px);aspect-ratio:2/1;color:#242222;transition:transform .15s}
-.ft-play-word{font:400 clamp(44px,5.6vw,70px)/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;padding-top:.06em}
-.ft-play svg{width:clamp(30px,3.6vw,46px);height:auto}
+.ft-play{cursor:pointer;width:clamp(230px,26vw,340px);aspect-ratio:1200/660;color:#242222;transition:transform .15s}
+.ft-play-word{font:400 clamp(40px,4.4vw,58px)/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;padding-top:.06em}
+.ft-play svg{width:clamp(26px,2.9vw,38px);height:auto}
 .ft-play:hover{transform:scale(1.04)}
 .ft-play:active{transform:scale(.97)}
-.ft-backmap{cursor:pointer;height:72px;width:230px;font:900 15px/1.05 Nunito,sans-serif;color:#242222;text-align:left}
-.ft-backmap .ft-cloud-body{gap:8px}
-.ft-backmap img{width:58px;height:auto}
+.ft-backmap{cursor:pointer;width:262px;aspect-ratio:1500/600;font:900 15px/1.05 Nunito,sans-serif;color:#242222;text-align:left}
+.ft-backmap .ft-cloud-body{gap:8px;padding-top:4px}
+.ft-backmap img{width:54px;height:auto}
 .ft-backmap-globe svg{width:26px;height:26px;display:block}
 
 /* round buttons + hud */

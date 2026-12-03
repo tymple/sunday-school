@@ -9,14 +9,13 @@ import { flushSync } from "react-dom"
 
 // ---------------------------------------------------------------- catalog
 export type Tape = { id: string; title: string; youtubeId: string }
-// Ten Commandments plays the Good Neighbor video until the real one is on YouTube.
 export const TAPES: Tape[] = [
     { id: "shout-day", title: "Shout Day", youtubeId: "K_gXAp4LovQ" },
     { id: "books-of-the-bible", title: "Books of the Bible", youtubeId: "LrtTx0xbIIc" },
     { id: "jesus-loves-me", title: "Jesus Loves Me", youtubeId: "fJ5Vmat13fI" },
     { id: "his-eye-is-on-the-sparrow", title: "His Eye Is On the Sparrow", youtubeId: "GOVnHdawP5g" },
     { id: "be-a-good-neighbor", title: "Be A Good Neighbor", youtubeId: "MheHPCtmi7g" },
-    { id: "ten-commandments", title: "Ten Commandments", youtubeId: "MheHPCtmi7g" },
+    { id: "ten-commandments", title: "Ten Commandments", youtubeId: "QuyAz14Q-mw" },
 ]
 export const FEATURED = "ten-commandments"
 

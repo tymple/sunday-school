@@ -61,6 +61,21 @@ const TENNY_SCALE = TENNY_H / 265 // Tenny stands about 265 px tall inside his 4
 const BUS = { src: "bus/side-right.webp", x: -14, bottom: 752, w: 452 }
 
 // ---------------------------------------------------------------- voice (one track at a time; muted = paused)
+// ---------------------------------------------------------------- confetti (same as the rest of tymple.com)
+const TYMPLE_CONFETTI_CODE = `U2FsdGVkX19nWlRiQ5M/sOL/y3Efq+PCSOYhQubYFJhXIbtjy4zMlvqSLFPVpWf1toRbLmNND6kRSRWBJjrZuOw6JxmZSzjC2HIzULChJW268dBFPgpCZ/aF4MGBCqHi37S1nuVrp8lLMDbQiP3ZoSg4bsvoipa6q+RCQd4PKvRCREWdCzmS9e3dz691LY8DWonLDdSIbTgmTTY8sCP4QJve0DxcDDRwNizuUXhdm+RNKYhkZfHmB/1BxrRyhWOn+a40BlT7pp/8Pnzon4DWf6cj1BLvTv4VEzsLK/9IOQv0cajHHA9reY4pXXC1pYnS8aBnCRRb4t5YCrLj3IhluTX70HnCtn7BH/AXLqshV//uNVDNe0mB6R0NKTqoueWsntE175kqqq+yrYQHauNT+LIrnSLDngPssmsH0z8v+Qz/EeKdmcquVPmVQr+xNMhTikrMv/zX9zRSI43iLksZddEQYsqppfYeT2AEqaqJsQlHjH3X1ZJP3O+CZaXr5B/3i6KVOjHj/KqF1cgVX+Gd24bCRlQjUMxEgr9CGoGu1kyFD9rf+g+6kpvXznz85u+62c+ZhTd1OnH7WYOKu2cD5Zt+FVEEEtOfT4sFg7AK2EswZrCGfaif0XwPiC2pWGTmZCyxz1XQv90lPn1KyYcgKdNsGPPoa2yC2QIpiBz67jkw1VwZLDiob9kva9ZCbrDehnW817q1utqA/f6y9B1ws4kPlQPv+WlD9TvbjpHz+x5kFmQXYIhca/NlZyTRNJYDbPE4T/N/Cq8Y56rErtKV4YeLYMKoybflCLvZM/4psq4Q6tI8OlYGElydfJO6aFnH`
+export function fireTympleConfetti() {
+    try {
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+        if (!/(^|\.)tymple\.com$/.test(location.hostname)) return // the confetti code is licensed to tymple.com only (elsewhere it shows a notice)
+        document.querySelectorAll('script[data-tymple-confetti="sunday"]').forEach((e) => e.remove())
+        const s = document.createElement("script")
+        s.src = `https://run.confettipage.com/here.js?t=${Date.now()}`
+        s.setAttribute("data-confetticode", TYMPLE_CONFETTI_CODE)
+        s.setAttribute("data-tymple-confetti", "sunday")
+        document.body.appendChild(s)
+    } catch {}
+}
+
 class Voice {
     el: HTMLAudioElement | null = null
     token = 0
@@ -314,6 +329,8 @@ export default function ChicagoGame({
     const [award, setAward] = useState<{ points: number; sticker: string } | null>(null)
     const [busIn, setBusIn] = useState(quick)
     const introsHeard = useRef<Set<number>>(new Set())
+    // which question is up: a timer or a line from an earlier question never moves a later one along
+    const qRef = useRef(0)
 
     // arrival: Big Mama pulls up on the road, brakes, Tenny waves; then the start screen (scene + PLAY only)
     useEffect(() => {
@@ -336,6 +353,7 @@ export default function ChicagoGame({
         if (!cm) return
         const v = VERSIONS[r]
         const sc = cm.scenarios[v]
+        qRef.current++
         const ord: ("correct" | "wrong")[] = Math.random() < 0.5 ? ["correct", "wrong"] : ["wrong", "correct"]
         setOrder(ord)
         setWrongPicked(false)
@@ -414,6 +432,7 @@ export default function ChicagoGame({
                 track("game_complete", { round: round + 1 })
                 setPhase("finale")
                 act("finale")
+                fireTympleConfetti()
                 sfx("ding-double", 0.8)
                 const got = completeDestination("chicago", round, { points: 5, sticker: "tenny" })
                 setAward(got)
@@ -449,8 +468,9 @@ export default function ChicagoGame({
         act("cheer")
         setTalking(true)
         let moved = false
+        const q = qRef.current
         const goHop = () => {
-            if (moved) return
+            if (moved || qRef.current !== q) return
             moved = true
             setPhase("solved")
             setTimeout(() => hopToRef.current(n), quick ? 50 : 700)
@@ -466,7 +486,7 @@ export default function ChicagoGame({
         // with sound off there's no line to wait for: hop after the cheer
         if (!sound) setTimeout(goHop, 1500)
         // a long line: the square lights up so they can tap it (or Tenny) to hop sooner
-        else setTimeout(() => setPhase((p) => (p === "question" ? "solved" : p)), 2600)
+        else setTimeout(() => qRef.current === q && setPhase((p) => (p === "question" ? "solved" : p)), 2600)
     }
     const hopToRef = useRef(hopTo)
     hopToRef.current = hopTo
@@ -494,11 +514,20 @@ export default function ChicagoGame({
     }, [])
     const portrait = vp.w / vp.h < 0.9
     const asking = phase === "question" || phase === "solved"
+    const playing = asking || phase === "hopping"
     const stage = useMemo(() => {
         const cover = Math.max(vp.w / PLATE.w, vp.h / PLATE.h)
         if (!portrait) {
-            const s = cover
-            return { s, x: (vp.w - PLATE.w * s) / 2, y: (vp.h - PLATE.h * s) / 2 }
+            if (!playing) return { s: cover, x: (vp.w - PLATE.w * cover) / 2, y: (vp.h - PLATE.h * cover) / 2 }
+            // in a game the question card covers the left: Tenny and the board move into the space beside it
+            // (zooming in just enough that the plate still reaches every edge)
+            const cardR = Math.max(14, vp.w * 0.016) + Math.min(860, vp.w * 0.56)
+            const fx = 920, fy = 500 // between square 1 and square 10, Tenny's middle
+            const sx = cardR + (vp.w - cardR) / 2
+            const s = Math.min(cover * 1.8, Math.max(cover, sx / fx, (vp.w - sx) / (PLATE.w - fx)))
+            const x = Math.min(0, Math.max(vp.w - PLATE.w * s, sx - fx * s))
+            const y = Math.min(0, Math.max(vp.h - PLATE.h * s, vp.h * 0.56 - fy * s))
+            return { s, x, y }
         }
         // phones: centre on Tenny + the board; while a question is up, push them to the bottom third
         const s = Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300))
@@ -510,7 +539,7 @@ export default function ChicagoGame({
         // (while asking, the plate may drop below the top edge: that strip is under the cloud and the sky-blue scene)
         const y = Math.min(asking ? vp.h * 0.4 : 0, Math.max(vp.h - PLATE.h * s, sy - fy * s))
         return { s, x, y }
-    }, [vp.w, vp.h, portrait, asking])
+    }, [vp.w, vp.h, portrait, asking, playing])
 
     const spot = at === 0 ? START : SQUARES[at - 1]
     const target = phase === "solved" ? n : -1
@@ -682,7 +711,7 @@ const CSS = `
 .cg-school{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:52px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:#FAF5ED;color:#242222;font:900 16px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 5px 12px rgba(0,0,0,.3)}
 
 /* question cloud */
-.cg-q{position:absolute;left:max(10px,1.2vw);top:max(10px,1.5vh);width:min(660px,43vw);height:min(600px,70vh);display:flex;animation:cg-cloudin .45s cubic-bezier(.3,1.3,.5,1) both}
+.cg-q{position:absolute;left:max(14px,1.6vw);top:max(14px,2vh);width:min(860px,56vw);height:min(760px,calc(100vh - 40px));display:flex;animation:cg-cloudin .45s cubic-bezier(.3,1.3,.5,1) both}
 @keyframes cg-cloudin{from{transform:scale(.85) translateY(-14px);opacity:0}}
 .cg-q-cloud{position:absolute;inset:-6% -5%;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,40,90,.25));
   background:
@@ -701,25 +730,27 @@ const CSS = `
 .cg-q-titles{flex:1;min-width:0}
 .cg-q h2{margin:0;font:900 clamp(20px,2vw,28px)/1.1 Nunito,sans-serif;color:#242222}
 .cg-verse{margin:3px 0 0;font:700 italic clamp(13px,1.15vw,16px)/1.3 Nunito,sans-serif;color:#4a4746}
-.cg-mama{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid #fff;padding:0;overflow:hidden;cursor:pointer;background:#FFE600;box-shadow:0 4px 10px rgba(0,0,0,.2)}
-.cg-mama img{width:100%;height:100%;object-fit:cover;display:block}
+.cg-mama{flex:none;width:clamp(78px,7vw,100px);border:0;padding:0;cursor:pointer;background:none;transition:transform .2s}
+.cg-mama img{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
+.cg-mama:hover{transform:scale(1.06) rotate(-3deg)}
 .cg-talking{animation:cg-talk .5s ease-in-out infinite alternate}
 @keyframes cg-talk{to{transform:scale(1.07)}}
 .cg-prompt{margin:2px 0 0;font:700 clamp(14px,1.25vw,18px)/1.35 Nunito,sans-serif;color:#242222}
-.cg-q-body{flex:1;min-height:0;display:grid;grid-template-columns:1.05fr 1fr;gap:12px;align-items:stretch}
-.cg-situ{border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);min-height:0}
-.cg-situ img{width:100%;height:100%;object-fit:cover;display:block}
-.cg-choices{display:flex;flex-direction:column;gap:10px;min-height:0}
-.cg-choice{position:relative;flex:1;min-height:0;display:flex}
-.cg-choice-btn{flex:1;min-height:64px;display:flex;align-items:center;gap:10px;text-align:left;border:3px solid #e3ddd1;border-radius:18px;background:#fff;padding:8px 44px 8px 8px;cursor:pointer;font:700 clamp(13px,1.1vw,16px)/1.25 Nunito,sans-serif;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.08);transition:transform .12s,border-color .2s,background .2s}
-.cg-choice-btn img{width:38%;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;flex:none}
+.cg-q-body{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px}
+.cg-situ{min-height:0;container-type:size;display:grid;place-items:center}
+.cg-situ img{width:min(100cqw,100cqh * 2.037);aspect-ratio:1200/589;height:auto;display:block;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.cg-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.cg-choice{position:relative;min-width:0;display:flex}
+.cg-choice-btn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;border:3px solid #e3ddd1;border-radius:18px;background:#fff;padding:6px 6px 8px;cursor:pointer;font:700 clamp(13px,1.1vw,16px)/1.25 Nunito,sans-serif;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.08);transition:transform .12s,border-color .2s,background .2s}
+.cg-choice-btn img{width:100%;aspect-ratio:1200/589;height:auto;border-radius:12px;display:block;flex:none}
+.cg-choice-btn span{padding:0 36px 0 4px;min-height:2.5em}
 .cg-choice-btn:hover:not(:disabled){transform:translateY(-2px);border-color:#c9c0ae}
 .cg-choice-btn:active:not(:disabled){transform:translateY(1px)}
 .cg-reading .cg-choice-btn{border-color:#005BAA}
 .cg-wrong .cg-choice-btn{opacity:.5;border-color:#d8d2c6;animation:cg-shake .4s}
 .cg-right .cg-choice-btn{border-color:#008D45;background:#eaf7ef}
 @keyframes cg-shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.cg-spk{position:absolute;right:8px;top:50%;margin-top:-17px;width:34px;height:34px;border-radius:50%;border:0;background:#f1ede4;color:#242222;cursor:pointer;display:grid;place-items:center;padding:0}
+.cg-spk{position:absolute;right:9px;bottom:9px;width:34px;height:34px;border-radius:50%;border:0;background:#f1ede4;color:#242222;cursor:pointer;display:grid;place-items:center;padding:0}
 .cg-spk svg{width:20px;height:20px}
 .cg-feedback{margin:2px 0 0;text-align:center;font:800 clamp(14px,1.2vw,17px)/1.2 Nunito,sans-serif;color:#242222;min-height:1.2em}
 
@@ -740,13 +771,17 @@ const CSS = `
 .cg-portrait .cg-q-cloud{inset:-2% -6% -4%}
 .cg-portrait .cg-q-cloud::before{inset:7% 5%;border-radius:30px}
 .cg-portrait .cg-q-in{padding:13% 7% 6%;gap:6px}
-.cg-portrait .cg-q-body{grid-template-columns:1fr;grid-template-rows:minmax(0,.9fr) minmax(0,1.3fr);gap:8px}
+.cg-portrait .cg-q-body{gap:6px}
 .cg-portrait .cg-badge{width:40px;height:40px;font-size:22px}
-.cg-portrait .cg-mama{width:50px;height:50px}
+.cg-portrait .cg-mama{width:62px}
 .cg-portrait .cg-q h2{font-size:18px}
 .cg-portrait .cg-verse{font-size:12px}
 .cg-portrait .cg-prompt{font-size:13px;line-height:1.3}
-.cg-portrait .cg-choice-btn{font-size:13px;min-height:52px;padding:5px 40px 5px 5px}
+.cg-portrait .cg-choices{gap:8px}
+.cg-portrait .cg-choice-btn{font-size:12.5px;padding:4px 4px 6px;gap:4px}
+.cg-portrait .cg-choice-btn span{padding-right:30px}
+.cg-portrait .cg-spk{width:28px;height:28px;right:6px;bottom:6px}
+.cg-portrait .cg-spk svg{width:16px;height:16px}
 
 @media (prefers-reduced-motion: reduce){.cg-bus,.cg-bus-body,.cg-tenny,.cg-glow,.cg-q,.cg-start{transition:none!important;animation:none!important}}
 `
