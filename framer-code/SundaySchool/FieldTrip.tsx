@@ -8,7 +8,7 @@ import { createPortal } from "react-dom"
 import ChicagoGame from "./ChicagoGame.tsx"
 import School, { type Track } from "./School.tsx"
 import HaloBoard, { type StickerDef } from "./HaloBoard.tsx"
-import { usePlayer, playerAvatar, mamaSay, mamaStop } from "./Family.tsx"
+import { usePlayer, playerAvatar, mamaSay, mamaStop, mamaMute } from "./Family.tsx"
 import { Puppet, WavingPuppet, useAvatarManifest } from "./Avatar.tsx"
 import PlaceGame, { PLACE_IDS, type PlaceId } from "./Places.tsx"
 
@@ -58,10 +58,12 @@ function clampCamTo(c: { s: number; x: number; y: number }, vp: { w: number; h: 
 
 // where the bus sits when the world opens (bottom-centre of the bus, in map px): where the art painted it
 const BUS_HOME = { x: 824, y: 691 }
-// map-space size of each bus view (the map bus was cut 184x124 straight from the map, so it is 1:1)
-const BUS_VIEWS = {
-    right: { src: "bus/map-rear34-right.webp", w: 184, h: 124, foot: 0.93 },
-    left: { src: "bus/side-left.webp", w: 172, h: 109, foot: 0.97 },
+// map-space size of each bus view: the side views come in layers (body + two wheels that turn as she rolls); the wheels
+// are placed by percent of the body canvas, with their rolling radius in map px (rotation = distance / radius)
+type BusView = { src: string; w: number; h: number; foot: number; wheels: { src: string; l: number; t: number; s: number }[]; r: number }
+const BUS_VIEWS: Record<"right" | "left", BusView> = {
+    right: { src: "bus/side-right-body.webp", w: 181, h: 103, foot: 0.99, wheels: [{ src: "bus/side-right-wheel-rear.webp", l: 15.37, t: 71.19, s: 16.63 }, { src: "bus/side-right-wheel-front.webp", l: 72.87, t: 70.76, s: 16.87 }], r: 14.8 },
+    left: { src: "bus/side-left-body.webp", w: 176, h: 106, foot: 0.99, wheels: [{ src: "bus/side-left-wheel-front.webp", l: 12.55, t: 70.20, s: 17.63 }, { src: "bus/side-left-wheel-rear.webp", l: 65.68, t: 70.71, s: 17.50 }], r: 15.1 },
 }
 
 // ---------------------------------------------------------------- settings (kept between visits)
@@ -396,7 +398,7 @@ function SkyLoop({ base }: { base: string }) {
 }
 
 // ---------------------------------------------------------------- ambient life on the map (phase 6)
-type Amb = { src?: string; x: number; y: number; w?: number; h?: number; pivot?: [number, number]; motion: string; at?: number[][] }
+type Amb = { src?: string; x: number; y: number; w?: number; h?: number; pivot?: [number, number]; motion: string; at?: number[][]; frames?: { src: string; x: number; y: number; w: number; h: number }[] }
 // the sailboat's loop: a flat ellipse in the open water west of South America (map px, from where it was painted).
 // Further away (top of the loop) it is a touch smaller; it turns to face the way it sails.
 const SAIL_LOOP = (() => {
@@ -434,6 +436,11 @@ function Ambient({ base, amb }: { base: string; amb: Record<string, Amb> }) {
                 if (a.motion === "ripple")
                     return (a.at || []).map(([x, y, w, h], j) => (
                         <i key={`${k}-${j}`} className="ft-ripple" style={{ left: x - w / 2, top: y - h / 2, width: w, height: h, animationDelay: `${-j * 1.3}s` }} />
+                    ))
+                if (a.motion === "leap")
+                    // a dolphin jump, frame by frame (each frame is painted where it sits in the arc), then back under the water
+                    return (a.frames || []).map((f, j) => (
+                        <img key={`${k}-${j}`} className="ft-a ft-leap" src={`${base}${f.src}`} alt="" draggable={false} style={{ left: f.x, top: f.y, width: f.w, height: f.h, animationDelay: `${2 + j * 0.28}s` }} />
                     ))
                 if (a.motion === "beam")
                     return (
@@ -512,7 +519,8 @@ function WorldMap({
 }) {
     const layer = useRef<HTMLDivElement>(null)
     const idle = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const drag = useRef<{ kind: "pan" | "bus"; id: number; sx: number; sy: number; cam: Cam; moved: boolean } | null>(null)
+    const drag = useRef<{ kind: "pan" | "bus"; id: number; sx: number; sy: number; cam: Cam; moved: boolean; lx?: number; ly?: number } | null>(null)
+    const edgeRaf = useRef(0)
     const pinch = useRef<Map<number, { x: number; y: number }>>(new Map())
     const busRef = useRef(bus)
     busRef.current = bus
@@ -538,6 +546,37 @@ function WorldMap({
         drag.current = { kind: onBus ? "bus" : "pan", id: e.pointerId, sx: e.clientX, sy: e.clientY, cam: camRef.current, moved: false }
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     }
+    // the bus follows the finger (a little above it, so the finger doesn't hide her)
+    const busUnder = (cx: number, cy: number) => {
+        const m = toMap(cx, cy + 30)
+        const b = busRef.current
+        if (Math.abs(m.x - b.x) < 0.01 && Math.abs(m.y - b.y) < 0.01) return
+        setBus({ x: clamp(m.x, 80, MAP_W - 80), y: clamp(m.y, 323, MAP_H - 20), face: Math.abs(m.x - b.x) < 0.5 ? b.face : m.x > b.x ? "right" : "left", moving: true })
+        // a held, unmoving finger parks the bus: no engine shake, no smoke
+        if (idle.current) clearTimeout(idle.current)
+        idle.current = setTimeout(() => setBus((o) => ({ ...o, moving: false })), 140)
+    }
+    // while the bus is held near an edge, pan the map that way (faster the closer to the edge), keeping her under the finger
+    const edgeLast = useRef(0)
+    const edgeTick = (now: number) => {
+        const dt = edgeLast.current ? clamp(now - edgeLast.current, 0, 50) : 16
+        edgeLast.current = now
+        const d = drag.current
+        if (!d || d.kind !== "bus" || d.lx === undefined || d.ly === undefined || pinch.current.size > 1) return void ((edgeRaf.current = 0), (edgeLast.current = 0))
+        const ex = Math.min(80, vp.w * 0.16), ey = Math.min(80, vp.h * 0.1)
+        const push = (p: number, lo: number, hi: number, e: number) => (p < lo + e ? (lo + e - p) / e : p > hi - e ? -(p - (hi - e)) / e : 0)
+        // up to ~950 px/s across, ~700 px/s up and down
+        const vx = 0.95 * dt * clamp(push(d.lx, 0, vp.w, ex), -1, 1)
+        const vy = 0.7 * dt * clamp(push(d.ly, 90, vp.h, ey), -1, 1)
+        const c = camRef.current
+        const n = vx || vy ? clampCam({ s: c.s, x: c.x + vx, y: c.y + vy }) : c
+        if (Math.abs(n.x - c.x) < 0.1 && Math.abs(n.y - c.y) < 0.1) return void ((edgeRaf.current = 0), (edgeLast.current = 0))
+        camRef.current = n
+        setCam(n)
+        busUnder(d.lx, d.ly)
+        edgeRaf.current = requestAnimationFrame(edgeTick)
+    }
+    useEffect(() => () => cancelAnimationFrame(edgeRaf.current), [])
     const onPointerMove = (e: React.PointerEvent) => {
         if (pinch.current.has(e.pointerId)) pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
         const d = drag.current
@@ -561,12 +600,11 @@ function WorldMap({
             if (Math.hypot(dx, dy) > 4) d.moved = true
             if (d.kind === "pan") setCam(clampCam({ s: d.cam.s, x: d.cam.x + dx, y: d.cam.y + dy }))
             else {
-                const m = toMap(e.clientX, e.clientY + 30)
-                const b = busRef.current
-                setBus({ x: clamp(m.x, 80, MAP_W - 80), y: clamp(m.y, 323, MAP_H - 20), face: m.x >= b.x ? "right" : "left", moving: true })
-                // a held, unmoving finger parks the bus: no engine shake, no smoke
-                if (idle.current) clearTimeout(idle.current)
-                idle.current = setTimeout(() => setBus((o) => ({ ...o, moving: false })), 140)
+                d.lx = e.clientX
+                d.ly = e.clientY
+                busUnder(e.clientX, e.clientY)
+                // dragged to the edge of the screen: the map slides along so she can keep driving
+                if (!edgeRaf.current) edgeRaf.current = requestAnimationFrame(edgeTick)
             }
             return
         }
@@ -576,6 +614,9 @@ function WorldMap({
         const d = drag.current
         if (!d || d.id !== e.pointerId) return
         drag.current = null
+        cancelAnimationFrame(edgeRaf.current)
+        edgeRaf.current = 0
+        edgeLast.current = 0
         if (d.kind === "bus") {
             setBus((b) => ({ ...b, moving: false }))
             // a bus dropped near a stop offers that stop (never travels on its own)
@@ -637,7 +678,11 @@ function WorldMap({
                     role="img"
                 >
                     <div className="ft-bus-body">
-                        <img src={`${base}${view.src}`} alt="" draggable={false} />
+                        {view.wheels.map((w, i) => (
+                            // rolled by how far she has come (x / radius): clockwise going right, back again going left
+                            <img key={`${bus.face}-${i}`} className="ft-wheel" src={`${base}${w.src}`} alt="" draggable={false} style={{ left: `${w.l}%`, top: `${w.t}%`, width: `${w.s}%`, height: "auto", transform: `rotate(${((bus.x / view.r) * 180) / Math.PI}deg)` }} />
+                        ))}
+                        <img className="ft-bus-shell" src={`${base}${view.src}`} alt="" draggable={false} />
                     </div>
                     <span className={`ft-exhaust ft-exhaust-${bus.face}`} aria-hidden="true">
                         <i />
@@ -739,6 +784,11 @@ export default function FieldTrip({
     const vp = useViewport()
     const sysReduced = useSystemReducedMotion()
     const [settings, setSettingsState] = useState<Settings>(() => (typeof window === "undefined" ? { sound: true, calm: false, skipTravel: false } : loadSettings()))
+    // the sound button mutes Big Mama too, even mid-line
+    useEffect(() => {
+        mamaMute(!settings.sound)
+        return () => mamaMute(false)
+    }, [settings.sound])
     const setSettings = (s: Partial<Settings>) =>
         setSettingsState((o) => {
             const n = { ...o, ...s }
@@ -825,7 +875,7 @@ export default function FieldTrip({
         setRising(false)
         setIntro(true)
         loaded.current = false
-        const srcs = [`${base}map/world-map.webp`, `${base}map/sea-l.webp`, `${base}map/sea-r.webp`, `${base}bus/map-rear34-right.webp`, `${base}bus/side-left.webp`]
+        const srcs = [`${base}map/world-map.webp`, `${base}map/sea-l.webp`, `${base}map/sea-r.webp`, `${base}bus/side-right-body.webp`, `${base}bus/side-left-body.webp`]
         if (!calm) srcs.push(`${base}map/world-map-live.webp`)
         Promise.all(
             srcs.map((src) => {
@@ -1139,6 +1189,14 @@ const CSS = `
 @keyframes fti-kid-in{from{opacity:0;transform:scale(.3) translateY(10%)}}
 @keyframes fti-kid-board{to{opacity:0;transform:translateX(42%) scale(.82)}}
 @media (prefers-reduced-motion:reduce){.fti-kid{animation:none!important}}
+/* phones held upright: a big bus and big words (the loading screen is the first thing a child sees) */
+@media (max-aspect-ratio:3/4){
+  .fti-text{top:25%}
+  .fti-l1{font-size:clamp(24px,6.8vw,40px)}
+  .fti-l2{font-size:clamp(46px,15.5vw,100px);line-height:.98}
+  .fti-bus{width:min(80vw,46vh);top:80%}
+  .fti-kid{left:-12%;width:40%}
+}
 .fti-calm .fti-bus{display:none}
 .fti-bus-b{transform-origin:50% 100%;animation:fti-susp .26s ease-in-out infinite alternate}
 .fti-bus-b img{width:100%;display:block;filter:drop-shadow(0 10px 10px rgba(0,40,90,.25))}
@@ -1179,6 +1237,10 @@ const CSS = `
 .ft-m-drift{animation-name:ft-drift2;animation-direction:alternate}
 @keyframes ft-drift2{from{transform:translateX(-26px)}to{transform:translateX(30px)}}
 .ft-m-float{animation:ft-float 8s ease-in-out infinite}
+.ft-m-spin{animation:ft-spin 48s linear infinite}
+.ft-leap{opacity:0;animation:ft-leap 9s linear infinite backwards}
+@keyframes ft-leap{0%{opacity:0}0.01%,3.1%{opacity:1}3.11%,100%{opacity:0}}
+@keyframes ft-spin{to{transform:rotate(360deg)}}
 @keyframes ft-float{0%,100%{transform:translate(0,0) rotate(-1deg)}50%{transform:translate(6px,-9px) rotate(1.5deg)}}
 .ft-m-spin{animation:ft-spin 48s linear infinite}
 @keyframes ft-spin{to{transform:rotate(360deg)}}
@@ -1205,7 +1267,9 @@ ${SAIL_LOOP}
 /* bus */
 .ft-bus{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;z-index:3}
 .ft-bus-body{width:100%;height:100%;transform-origin:50% 100%}
-.ft-bus img{width:100%;height:100%;display:block;filter:drop-shadow(0 5px 4px rgba(0,30,70,.3))}
+.ft-bus-body{position:relative}
+.ft-bus .ft-bus-shell{position:relative;width:100%;height:100%;display:block;filter:drop-shadow(0 5px 4px rgba(0,30,70,.3))}
+.ft-bus .ft-wheel{position:absolute;display:block;aspect-ratio:1;transform-origin:50% 50%;filter:drop-shadow(0 4px 3px rgba(0,30,70,.3))}
 .ft-bus-moving .ft-bus-body{animation:ft-engine .22s ease-in-out infinite alternate}
 @keyframes ft-engine{from{transform:translateY(0) rotate(-.4deg)}to{transform:translateY(-2px) rotate(.4deg)}}
 .ft-braking .ft-bus-body{animation:ft-brake .42s cubic-bezier(.3,1.6,.5,1)}

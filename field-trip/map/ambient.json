@@ -47,6 +47,18 @@
   ],
   "motion": "drift"
  },
+ "ferris-wheel": {
+  "src": "map/amb/ferris-wheel.webp",
+  "x": 534,
+  "y": 346,
+  "w": 156,
+  "h": 156,
+  "pivot": [
+   0.5,
+   0.5
+  ],
+  "motion": "spin"
+ },
  "balloon": {
   "src": "map/amb/balloon.webp",
   "x": 1406,
@@ -60,16 +72,44 @@
   "motion": "float"
  },
  "dolphin": {
-  "src": "map/amb/dolphin.webp",
-  "x": 1423,
-  "y": 732,
-  "w": 103,
-  "h": 62,
-  "pivot": [
-   0.6,
-   0.9
-  ],
-  "motion": "rock"
+  "motion": "leap",
+  "frames": [
+   {
+    "src": "map/amb/dolphin-1.webp",
+    "x": 1441,
+    "y": 703,
+    "w": 75,
+    "h": 104
+   },
+   {
+    "src": "map/amb/dolphin-2.webp",
+    "x": 1413,
+    "y": 670,
+    "w": 83,
+    "h": 141
+   },
+   {
+    "src": "map/amb/dolphin-3.webp",
+    "x": 1389,
+    "y": 664,
+    "w": 82,
+    "h": 129
+   },
+   {
+    "src": "map/amb/dolphin-4.webp",
+    "x": 1369,
+    "y": 665,
+    "w": 75,
+    "h": 142
+   },
+   {
+    "src": "map/amb/dolphin-5.webp",
+    "x": 1336,
+    "y": 696,
+    "w": 92,
+    "h": 117
+   }
+  ]
  },
  "sailboat": {
   "src": "map/amb/sailboat.webp",
@@ -121,10 +161,10 @@
  },
  "sheep-1": {
   "src": "map/amb/sheep-1.webp",
-  "x": 1140,
-  "y": 416,
-  "w": 64,
-  "h": 48,
+  "x": 1137,
+  "y": 413,
+  "w": 70,
+  "h": 51,
   "pivot": [
    0.25,
    1.0
@@ -134,14 +174,14 @@
  "sparrow": {
   "src": "map/amb/sparrow.webp",
   "x": 1690,
-  "y": 395,
-  "w": 44,
-  "h": 34,
+  "y": 384,
+  "w": 118,
+  "h": 79,
   "pivot": [
-   0.6,
-   1.0
+   0.95,
+   0.6
   ],
-  "motion": "hop"
+  "motion": "breathe"
  },
  "lighthouse": {
   "x": 1845,

@@ -7,9 +7,9 @@
    {
     "id": "sheep-1",
     "src": "places/baa/sheep-1.webp",
-    "x": 160,
+    "x": 153,
     "y": 309,
-    "w": 214,
+    "w": 228,
     "h": 181
    },
    {
@@ -23,33 +23,33 @@
    {
     "id": "sheep-3",
     "src": "places/baa/sheep-3.webp",
-    "x": 390,
+    "x": 384,
     "y": 424,
-    "w": 218,
+    "w": 230,
     "h": 176
    },
    {
     "id": "sheep-4",
     "src": "places/baa/sheep-4.webp",
-    "x": 678,
+    "x": 660,
     "y": 354,
-    "w": 160,
+    "w": 195,
     "h": 146
    },
    {
     "id": "sheep-5",
     "src": "places/baa/sheep-5.webp",
-    "x": 895,
+    "x": 892,
     "y": 292,
-    "w": 166,
+    "w": 171,
     "h": 127
    },
    {
     "id": "sheep-6",
     "src": "places/baa/sheep-6.webp",
-    "x": 1111,
+    "x": 1112,
     "y": 460,
-    "w": 191,
+    "w": 189,
     "h": 140
    }
   ],
@@ -80,174 +80,174 @@
  },
  "salt": {
   "plate": "places/salt/plate.webp",
-  "w": 1376,
-  "h": 660,
+  "w": 1672,
+  "h": 941,
   "fish": {
    "src": "places/salt/fish.webp",
    "w": 120,
-   "h": 70
+   "h": 68
   },
   "bread": {
    "src": "places/salt/bread.webp",
-   "w": 104,
-   "h": 60
+   "w": 108,
+   "h": 59
   },
   "supplyFish": [
-   176,
-   264,
-   448,
-   484
+   460,
+   532,
+   660,
+   692
   ],
   "supplyBread": [
-   676,
-   280,
-   972,
-   504
+   1012,
+   553,
+   1212,
+   692
   ],
   "basketFish": {
    "src": "places/salt/basket-fish.webp",
-   "w": 451,
-   "h": 302
+   "w": 720,
+   "h": 607
   },
   "basketBread": {
    "src": "places/salt/basket-bread.webp",
-   "w": 444,
-   "h": 293
+   "w": 720,
+   "h": 543
   },
   "baskets": [
    [
-    30.0,
-    506,
-    146.0,
-    616
+    188,
+    727,
+    306,
+    825
    ],
    [
-    165.0,
-    506,
-    281.0,
-    616
+    319,
+    727,
+    437,
+    825
    ],
    [
-    300.0,
-    506,
-    416.0,
-    616
+    449,
+    727,
+    567,
+    825
    ],
    [
-    435.0,
-    506,
-    551.0,
-    616
+    580,
+    727,
+    698,
+    825
    ],
    [
-    570.0,
-    506,
-    686.0,
-    616
+    710,
+    727,
+    828,
+    825
    ],
    [
-    705.0,
-    506,
-    821.0,
-    616
+    840,
+    727,
+    958,
+    825
    ],
    [
-    840.0,
-    506,
-    956.0,
-    616
+    969,
+    727,
+    1087,
+    825
    ],
    [
-    975.0,
-    506,
-    1091.0,
-    616
+    1099,
+    727,
+    1217,
+    825
    ],
    [
-    1110.0,
-    506,
-    1226.0,
-    616
+    1229,
+    727,
+    1347,
+    825
    ],
    [
-    1245.0,
-    506,
-    1361.0,
-    616
+    1360,
+    727,
+    1478,
+    825
    ]
   ]
  },
  "timbuktu": {
   "plate": "places/timbuktu/plate.webp",
-  "w": 1376,
-  "h": 714,
+  "w": 1955,
+  "h": 1466,
   "old": [
-   96,
-   284,
-   524,
-   454
+   400,
+   594,
+   842,
+   1010
   ],
   "new": [
-   836,
-   284,
-   1276,
-   454
+   1163,
+   594,
+   1605,
+   1010
   ],
   "pile": [
-   160,
-   504,
-   1200,
-   708
+   466,
+   1094,
+   1516,
+   1298
   ]
  },
  "bird-island": {
   "plate": "places/bird-island/plate.webp",
-  "w": 1608,
-  "h": 696,
+  "w": 1672,
+  "h": 941,
   "birds": [
    {
     "id": "bird-1",
     "src": "places/bird-island/bird-1.webp",
-    "w": 217,
-    "h": 203
+    "w": 178,
+    "h": 189
    },
    {
     "id": "bird-2",
     "src": "places/bird-island/bird-2.webp",
-    "w": 256,
-    "h": 215
+    "w": 178,
+    "h": 161
    },
    {
     "id": "bird-3",
     "src": "places/bird-island/bird-3.webp",
-    "w": 236,
-    "h": 194
+    "w": 178,
+    "h": 192
    }
   ],
   "bath": [
-   160,
-   392,
-   800,
-   502
+   400,
+   531,
+   826,
+   600
   ],
   "nests": [
    [
-    84,
-    12,
+    308,
+    140,
+    493,
+    246
+   ],
+   [
+    1000,
     340,
-    148
+    1192,
+    446
    ],
    [
-    1076,
-    28,
-    1424,
-    208
-   ],
-   [
-    1216,
-    328,
-    1536,
-    492
+    1265,
+    247,
+    1439,
+    346
    ]
   ]
  },
@@ -259,82 +259,86 @@
    {
     "id": "litter-1",
     "src": "places/happy-valley/litter-1.webp",
-    "x": 749,
-    "y": 394,
-    "w": 49,
-    "h": 29
+    "x": 748,
+    "y": 382,
+    "w": 50,
+    "h": 41
    },
    {
     "id": "litter-2",
     "src": "places/happy-valley/litter-2.webp",
-    "x": 855,
-    "y": 423,
-    "w": 45,
-    "h": 39
+    "x": 850,
+    "y": 416,
+    "w": 55,
+    "h": 46,
+    "recycle": true
    },
    {
     "id": "litter-3",
     "src": "places/happy-valley/litter-3.webp",
-    "x": 569,
-    "y": 433,
-    "w": 56,
-    "h": 34
+    "x": 568,
+    "y": 421,
+    "w": 59,
+    "h": 46
    },
    {
     "id": "litter-4",
     "src": "places/happy-valley/litter-4.webp",
-    "x": 384,
-    "y": 469,
-    "w": 70,
-    "h": 43
+    "x": 378,
+    "y": 458,
+    "w": 81,
+    "h": 54
    },
    {
     "id": "litter-5",
     "src": "places/happy-valley/litter-5.webp",
-    "x": 438,
-    "y": 518,
-    "w": 66,
-    "h": 62
+    "x": 429,
+    "y": 510,
+    "w": 84,
+    "h": 70
    },
    {
     "id": "litter-6",
     "src": "places/happy-valley/litter-6.webp",
-    "x": 268,
-    "y": 587,
-    "w": 134,
-    "h": 66
+    "x": 257,
+    "y": 571,
+    "w": 156,
+    "h": 82,
+    "recycle": true
    },
    {
     "id": "litter-7",
     "src": "places/happy-valley/litter-7.webp",
-    "x": 1002,
+    "x": 992,
     "y": 474,
-    "w": 51,
+    "w": 72,
     "h": 21
    },
    {
     "id": "litter-8",
     "src": "places/happy-valley/litter-8.webp",
-    "x": 1078,
-    "y": 513,
-    "w": 89,
-    "h": 57
+    "x": 1067,
+    "y": 504,
+    "w": 111,
+    "h": 66
    },
    {
     "id": "litter-9",
     "src": "places/happy-valley/litter-9.webp",
-    "x": 1151,
-    "y": 584,
-    "w": 163,
-    "h": 72
+    "x": 1129,
+    "y": 574,
+    "w": 207,
+    "h": 82,
+    "recycle": true
    },
    {
     "id": "litter-10",
     "src": "places/happy-valley/litter-10.webp",
-    "x": 1438,
-    "y": 516,
-    "w": 72,
-    "h": 22
+    "x": 1428,
+    "y": 513,
+    "w": 91,
+    "h": 25,
+    "recycle": true
    }
   ],
   "bin": [
@@ -342,19 +346,25 @@
    294,
    344,
    560
+  ],
+  "recycle": [
+   1193,
+   310,
+   1378,
+   528
   ]
  },
  "palmas": {
   "sprites": {
    "bongos": {
     "src": "places/palmas/bongos.webp",
-    "w": 389,
-    "h": 250
+    "w": 960,
+    "h": 589
    },
    "shakers": {
     "src": "places/palmas/shakers.webp",
-    "w": 307,
-    "h": 247
+    "w": 720,
+    "h": 701
    },
    "claves": {
     "src": "places/palmas/claves.webp",
@@ -363,23 +373,23 @@
    }
   },
   "plate": "places/palmas/plate.webp",
-  "w": 1520,
-  "h": 748,
+  "w": 1671,
+  "h": 941,
   "mat": {
    "bongos": [
-    1124,
-    632,
-    380
+    862,
+    772,
+    280
    ],
    "shakers": [
-    864,
-    692,
-    264
+    662,
+    814,
+    170
    ],
    "claves": [
-    1230,
-    708,
-    240
+    1030,
+    826,
+    170
    ]
   }
  }

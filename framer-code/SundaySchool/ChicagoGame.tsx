@@ -446,8 +446,8 @@ export default function ChicagoGame({
                 const got = completeDestination("chicago", round, { points: 5, sticker: "tenny" })
                 setAward(got)
                 ;(async () => {
-                    await mamaReact(base, "win", { sound, gapMs: 0 })
-                    if (got) await mamaSay(base, "school-halo", { sound }) // Halo Points went up (the sticker line plays when it's peeled onto the board)
+                    const heard = await mamaReact(base, "win", { sound, gapMs: 0 })
+                    if (got && heard) await mamaSay(base, "school-halo", { sound }) // Halo Points went up (the sticker line plays when it's peeled onto the board)
                 })()
                 // a signed-in child: the server grants it once per child (a refresh or retry can't add more)
                 if (activeChild()) grantReward("chicago_first_complete").then((r) => r && setAward(r.granted ? { points: 5, sticker: "tenny" } : null))
@@ -545,9 +545,9 @@ export default function ChicagoGame({
         // phones: centre on Tenny + the board; while a question is up, push them to the bottom third
         const s = Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300))
         const fx = 880
-        // asking: Tenny's head (plate y ~395) sits just under the question cloud (top 70px, 58% of the height)
+        // asking: Tenny's head (plate y ~395) sits just under the question cloud (top 72px, 61% of the height)
         const fy = asking ? 395 : 520
-        const sy = asking ? 70 + vp.h * 0.58 + 6 : vp.h * 0.62
+        const sy = asking ? 72 + vp.h * 0.61 + 14 : vp.h * 0.62
         const x = Math.min(0, Math.max(vp.w - PLATE.w * s, vp.w / 2 - fx * s))
         // (while asking, the plate may drop below the top edge: that strip is under the cloud and the sky-blue scene)
         const y = Math.min(asking ? vp.h * 0.4 : 0, Math.max(vp.h - PLATE.h * s, sy - fy * s))
@@ -560,7 +560,7 @@ export default function ChicagoGame({
     const title = C ? C.title.text.replace(/\b\w/g, (c) => c.toUpperCase()) : ""
 
     return (
-        <div className={`cg-root ${portrait ? "cg-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg }}>
+        <div className={`cg-root ${portrait ? "cg-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--sct" as any]: `url(${base}ui/simple-cloud-tall.webp)` }}>
             <style>{CSS}</style>
             <div className={`cg-stage ${landing ? "cg-landing" : ""}`} style={{ width: PLATE.w, height: PLATE.h, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
                 <img className="cg-plate" src={`${base}scenes/chicago-courtyard.webp`} alt="Chicago: a brick courtyard with a hopscotch board in front of a red brick church" draggable={false} />
@@ -724,19 +724,9 @@ const CSS = `
 .cg-school{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:52px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:#FAF5ED;color:#242222;font:900 16px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 5px 12px rgba(0,0,0,.3)}
 
 /* question cloud */
-.cg-q{position:absolute;left:max(14px,1.6vw);top:max(14px,2vh);width:min(860px,56vw);height:min(760px,calc(100vh - 40px));display:flex;animation:cg-cloudin .45s cubic-bezier(.3,1.3,.5,1) both}
+.cg-q{position:absolute;left:max(56px,4.4vw);top:max(58px,7.5vh);width:min(820px,54vw);height:min(720px,calc(100vh - 132px));display:flex;animation:cg-cloudin .45s cubic-bezier(.3,1.3,.5,1) both}
 @keyframes cg-cloudin{from{transform:scale(.85) translateY(-14px);opacity:0}}
-.cg-q-cloud{position:absolute;inset:-6% -5%;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,40,90,.25));
-  background:
-    var(--cloud) 0% 0%/42% 34% no-repeat,
-    var(--cloud) 50% -2%/46% 30% no-repeat,
-    var(--cloud) 100% 0%/42% 34% no-repeat,
-    var(--cloud) -1% 50%/26% 46% no-repeat,
-    var(--cloud) 101% 50%/26% 46% no-repeat,
-    var(--cloud) 0% 100%/44% 34% no-repeat,
-    var(--cloud) 50% 102%/46% 30% no-repeat,
-    var(--cloud) 100% 100%/44% 34% no-repeat}
-.cg-q-cloud::before{content:"";position:absolute;inset:9% 7%;border-radius:44px;background:#FBF8F2;box-shadow:0 0 30px 18px #FBF8F2}
+.cg-q-cloud{position:absolute;inset:-7.5% -6.5% -8%;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,40,90,.25));background:var(--sct) center/100% 100% no-repeat}
 .cg-q-in{position:relative;flex:1;display:flex;flex-direction:column;gap:8px;padding:7% 8% 6%;min-height:0}
 .cg-q-head{display:flex;align-items:center;gap:12px}
 .cg-badge{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 28px/1 Nunito,sans-serif;border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.15)}
@@ -779,22 +769,25 @@ const CSS = `
 .cg-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .cg-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 
-/* phones: the question stacks on top, Tenny and the board below */
-.cg-portrait .cg-q{left:0;right:0;top:calc(env(safe-area-inset-top) + 70px);width:auto;height:58vh;height:58svh}
-.cg-portrait .cg-q-cloud{inset:-2% -6% -4%}
-.cg-portrait .cg-q-cloud::before{inset:7% 5%;border-radius:30px}
-.cg-portrait .cg-q-in{padding:13% 7% 6%;gap:6px}
-.cg-portrait .cg-q-body{gap:6px}
-.cg-portrait .cg-badge{width:40px;height:40px;font-size:22px}
-.cg-portrait .cg-mama{width:62px}
-.cg-portrait .cg-q h2{font-size:18px}
-.cg-portrait .cg-verse{font-size:12px}
-.cg-portrait .cg-prompt{font-size:13px;line-height:1.3}
-.cg-portrait .cg-choices{gap:8px}
-.cg-portrait .cg-choice-btn{font-size:12.5px;padding:4px 4px 6px;gap:4px}
-.cg-portrait .cg-choice-btn span{padding-right:30px}
-.cg-portrait .cg-spk{width:28px;height:28px;right:6px;bottom:6px}
-.cg-portrait .cg-spk svg{width:16px;height:16px}
+/* phones: the question stacks on top on one big cloud, Tenny and the board below. Choices are rows (picture | words) */
+.cg-portrait .cg-q{left:2vw;right:2vw;top:calc(env(safe-area-inset-top) + 72px);width:auto;height:61vh;height:61svh}
+.cg-portrait .cg-q-cloud{inset:-3% -4% -5%}
+.cg-portrait .cg-q-in{padding:6% 7% 3%;gap:7px}
+.cg-portrait .cg-q-head{gap:9px}
+.cg-portrait .cg-badge{width:44px;height:44px;font-size:24px}
+.cg-portrait .cg-mama{width:58px}
+.cg-portrait .cg-q h2{font-size:clamp(21px,6.2vw,28px)}
+.cg-portrait .cg-verse{font-size:clamp(11.5px,3.3vw,14px)}
+.cg-portrait .cg-prompt{font-size:clamp(14.5px,4.2vw,18px);line-height:1.28}
+.cg-portrait .cg-q-body{gap:7px}
+.cg-portrait .cg-situ img{border-radius:14px}
+.cg-portrait .cg-choices{grid-template-columns:1fr;gap:7px}
+.cg-portrait .cg-choice-btn{flex-direction:row;align-items:center;gap:10px;padding:4px;border-radius:16px;font-size:clamp(14px,4vw,17px);line-height:1.22}
+.cg-portrait .cg-choice-btn img{width:38%;border-radius:11px}
+.cg-portrait .cg-choice-btn span{flex:1;min-height:0;padding:0 46px 0 0}
+.cg-portrait .cg-spk{width:38px;height:38px;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
+.cg-portrait .cg-spk svg{width:20px;height:20px}
+.cg-portrait .cg-feedback{font-size:clamp(15px,4.4vw,18px)}
 
 @media (prefers-reduced-motion: reduce){.cg-bus,.cg-bus-body,.cg-tenny,.cg-glow,.cg-q,.cg-start{transition:none!important;animation:none!important}}
 `

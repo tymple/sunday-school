@@ -214,6 +214,22 @@ const CATS: { key: Cat; label: string; title: string; icon: string }[] = [
     { key: "glasses", label: "Glasses", title: "Choose your glasses", icon: "👓" },
 ]
 
+// phones (under 768px wide) get their own stacked layout of the same builder
+const PHONE_QUERY = "(max-width: 767px)"
+function usePhone() {
+    const mq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia(PHONE_QUERY) : null
+    const [on, setOn] = useState(() => !!mq?.matches)
+    useEffect(() => {
+        if (!mq) return
+        const f = () => setOn(mq.matches)
+        f()
+        mq.addEventListener?.("change", f)
+        return () => mq.removeEventListener?.("change", f)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+    return on
+}
+
 export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, saving }: { base: string; initial: AvatarSel; name?: string; /** a grown-up names themselves here (kids are named when they're added) */ askName?: string; onSave: (a: AvatarSel, name?: string) => void; onCancel?: () => void; saving?: boolean }) {
     const m = useAvatarManifest(base)
     const [a, setA] = useState<AvatarSel>(initial)
@@ -245,6 +261,120 @@ export function AvatarBuilder({ base, initial, name, askName, onSave, onCancel, 
             if (o?.skin?.[t.id]) preload(`${base}${o.skin[t.id]}`)
         })
     }, [m, c.key, a.outfit])
+
+    const phone = usePhone()
+    const last = cat === CATS.length - 1
+    const next = () => (cat < CATS.length - 1 ? setCat(cat + 1) : onSave(a, askName !== undefined ? myName.trim() : undefined))
+    const tile = (ch: (typeof choices)[number]) => (
+        <button key={ch.id} type="button" role="radio" aria-checked={ch.on} aria-label={ch.label} className={`av-choice ${ch.on ? "av-on" : ""}`} onClick={ch.pick}>
+            {ch.id === "none" && c.key === "glasses" ? <span className="av-none">∅</span> : <Puppet base={base} m={m} a={ch.preview} view={ch.view} />}
+            <span>{ch.label}</span>
+        </button>
+    )
+    if (phone)
+        // one tall notebook page: heading, the big puppet, Start over, the four tabs, then the options (which scroll on
+        // their own when the screen is tall enough), and a big Next / Save at the bottom
+        return (
+            <div className="av-root av-phone">
+                <style>{CSS}</style>
+                <div className="avm">
+                    <header className="avm-head">
+                        {onCancel ? (
+                            <button type="button" className="avm-icon" aria-label="Back" onClick={() => (cat > 0 ? setCat(cat - 1) : onCancel())}>
+                                ←
+                            </button>
+                        ) : (
+                            <span className="avm-icon avm-gap" />
+                        )}
+                        <h1>MY PROFILE</h1>
+                        {onCancel ? (
+                            <button type="button" className="avm-icon" aria-label="Close" onClick={onCancel}>
+                                ✕
+                            </button>
+                        ) : (
+                            <span className="avm-icon avm-gap" />
+                        )}
+                    </header>
+                    <section className="avm-page">
+                        <div className="avm-stage">
+                            <Puppet base={base} m={m} a={a} label={name ? `${name}'s puppet` : "Your puppet"} spinner />
+                        </div>
+                        <div className="avm-row">
+                            {askName !== undefined && (
+                                <label className="avm-name">
+                                    <span className="avm-sr">My name</span>
+                                    <input value={myName} maxLength={24} placeholder="My name" aria-label="My name" autoComplete="given-name" onChange={(e) => setMyName(e.target.value)} />
+                                </label>
+                            )}
+                            <button type="button" className="avm-over" onClick={() => setA(initial)}>
+                                ↺ Start over
+                            </button>
+                        </div>
+                        <nav className="avm-tabs" aria-label="Customization categories">
+                            {CATS.map((k, i) => (
+                                <button key={k.key} type="button" className={`avm-tab ${i === cat ? "av-on" : ""}`} aria-pressed={i === cat} onClick={() => setCat(i)}>
+                                    <span className="av-ico" aria-hidden="true">
+                                        {k.icon}
+                                    </span>
+                                    {k.label}
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="avm-opts">
+                            <div className="avm-step" aria-label={`Step ${cat + 1} of ${CATS.length}`}>
+                                <span>
+                                    Step {cat + 1} of {CATS.length}
+                                </span>
+                                <i aria-hidden="true">
+                                    {CATS.map((_, i) => (
+                                        <b key={i} className={i < cat ? "avm-was" : i === cat ? "avm-now" : ""} />
+                                    ))}
+                                </i>
+                            </div>
+                            <h2>{c.title}</h2>
+                            <div className={`avm-grid avm-${c.key}`} role="radiogroup" aria-label={c.title}>
+                                {choices.map(tile)}
+                            </div>
+                            {c.key === "about" && m && (
+                                <>
+                                    <h3>Skin color</h3>
+                                    <div className="avm-grid avm-swatches" role="radiogroup" aria-label="Skin color">
+                                        {m.skin.map((t) => (
+                                            <button key={t.id} type="button" role="radio" aria-checked={a.skin === t.id} aria-label={t.label} className={`av-choice av-skin ${a.skin === t.id ? "av-on" : ""}`} onClick={() => set({ skin: t.id })}>
+                                                <span className="av-swatch" style={{ background: t.swatch }} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                            {c.key === "hair" && m && a.hair !== "none" && (
+                                <>
+                                    <h3>Hair color</h3>
+                                    <div className="avm-grid avm-swatches" role="radiogroup" aria-label="Hair color">
+                                        {m.hairColors.map((t) => (
+                                            <button key={t.id} type="button" role="radio" aria-checked={a.hairColor === t.id} aria-label={`${t.label} hair`} className={`av-choice av-skin ${a.hairColor === t.id ? "av-on" : ""}`} onClick={() => set({ hairColor: t.id })}>
+                                                <span className="av-swatch" style={{ background: t.swatch }} />
+                                                <span>{t.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                        <footer className="avm-foot">
+                            {onCancel && (
+                                <button type="button" className="avm-cancel" onClick={onCancel}>
+                                    Cancel
+                                </button>
+                            )}
+                            <button type="button" className={`avm-next ${last ? "av-done" : ""}`} disabled={saving} onClick={next}>
+                                {saving ? "Saving…" : last ? "Save — that’s me! ✓" : "Next →"}
+                            </button>
+                        </footer>
+                    </section>
+                </div>
+            </div>
+        )
 
     return (
         <div className="av-root">
@@ -378,6 +508,59 @@ const CSS = `
   .av-tab{font-size:10.5px;padding:8px 1px}
   .av-stage>.av-puppet{max-width:150px}
   .av-tabs{position:sticky;bottom:0;z-index:2;margin:10px -10px 0;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(255,255,255,.85) 30%)}
+}
+/* ---- phones: one tall notebook page ---- */
+.av-phone{overflow:hidden;display:flex;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom))}
+.avm{width:95vw;height:100%;display:flex;flex-direction:column;min-height:0}
+.avm-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 8px}
+.avm-head h1{margin:0;flex:1;text-align:center;font:400 clamp(32px,9.5vw,44px)/1 Anton,Impact,sans-serif;letter-spacing:.03em;color:#FFE600;text-shadow:0 3px 0 #242222,0 8px 18px rgba(0,30,70,.35);-webkit-text-stroke:1.5px #242222}
+.avm-icon{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #242222;background:#fff;color:#242222;font:900 22px/1 Nunito,sans-serif;display:grid;place-items:center;box-shadow:2px 3px #242222;cursor:pointer;padding:0}
+.avm-gap{visibility:hidden}
+.avm-page{flex:1;min-height:0;display:flex;flex-direction:column;border:3px solid #222;border-top:12px solid #29292c;border-radius:16px;background:#fff;box-shadow:6px 7px 0 #2224;overflow:hidden}
+.avm-stage{flex:none;display:flex;justify-content:center;padding:10px 0 0;background:repeating-linear-gradient(0deg,#fff 0,#fff 29px,#e6edf1 30px,#fff 31px)}
+.avm-stage>.av-puppet{width:min(50vw,calc(29dvh * .62))!important;filter:drop-shadow(0 10px 8px rgba(74,53,43,.22))}
+.avm-row{flex:none;display:flex;justify-content:center;align-items:center;gap:8px;padding:6px 12px 8px}
+.avm-name{flex:1;min-width:0;max-width:220px;display:flex}
+.avm-name input{width:100%;min-height:46px;border:2px solid #29323c;border-radius:12px;padding:0 12px;font:800 17px Nunito,sans-serif;color:#242222;background:#fff;box-shadow:2px 3px #29323c}
+.avm-name input:focus{outline:3px solid #FFE600;outline-offset:1px}
+.avm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.avm-over{flex:none;min-height:46px;padding:0 16px;border:2px solid #29323c;border-radius:999px;background:#fff;font:900 15px/1 Nunito,sans-serif;color:#242222;box-shadow:2px 3px #29323c;cursor:pointer}
+.avm-tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px;border-top:2px solid #e3e8ec;border-bottom:2px solid #e3e8ec;background:#fafbfc}
+.avm-tab{min-height:58px;border:2px solid #26303c;background:#fff;border-radius:12px;padding:6px 2px;font:900 13px/1.05 Nunito,sans-serif;color:#242222;box-shadow:2px 3px #273240;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.avm-tab .av-ico{font-size:21px;line-height:1}
+.avm-tab.av-on{background:#FFE600;transform:translateY(2px);box-shadow:0 1px #273240}
+.avm-opts{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 12px 12px}
+.avm-step{display:flex;align-items:center;justify-content:space-between;font:900 12px/1 Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7782}
+.avm-step i{display:flex;gap:5px}
+.avm-step b{width:9px;height:9px;border-radius:50%;background:#d4dde2}
+.avm-step b.avm-was{background:#008D45}
+.avm-step b.avm-now{background:#242222;width:22px;border-radius:5px}
+.avm-opts h2{margin:6px 0 10px;font:400 26px/1.1 Anton,Impact,sans-serif;color:#242222;letter-spacing:.01em}
+.avm-opts h3{margin:14px 0 8px;font:900 18px Nunito,sans-serif;color:#242222}
+.avm-grid{display:grid;gap:10px}
+.avm-about,.avm-clothes{grid-template-columns:repeat(2,1fr)}
+.avm-hair,.avm-glasses{grid-template-columns:repeat(3,1fr)}
+.avm-swatches{grid-template-columns:repeat(4,1fr)}
+.av-phone .av-choice{min-height:96px;font-size:14px;border-radius:14px}
+.av-phone .av-choice .av-puppet{width:min(100%,80px)!important}
+.av-phone .avm-about .av-choice,.av-phone .avm-clothes .av-choice{min-height:116px}
+.av-phone .avm-about .av-choice .av-puppet{width:min(100%,84px)!important}
+.av-phone .avm-clothes .av-choice .av-puppet{width:min(100%,96px)!important}
+.av-phone .av-skin{min-height:64px}
+.av-phone .av-swatch{width:46px;height:46px}
+.av-phone .av-choice.av-on::after{width:24px;height:24px;font-size:14px}
+.avm-foot{flex:none;display:flex;gap:10px;padding:10px 12px;border-top:2px solid #e3e8ec;background:#fff}
+.avm-cancel{flex:none;min-height:56px;padding:0 16px;border:2px solid #29323c;border-radius:14px;background:#fff;font:900 16px/1 Nunito,sans-serif;color:#242222;box-shadow:2px 3px #29323c;cursor:pointer}
+.avm-next{flex:1;min-height:56px;border:2px solid #25282b;border-radius:14px;background:#008D45;color:#fff;box-shadow:3px 4px #26303c;font:900 19px/1 Nunito,sans-serif;cursor:pointer}
+.avm-next.av-done{background:#FFE600;color:#242222}
+.avm-next:disabled{opacity:.6}
+.avm-cancel:active,.avm-next:active,.avm-tab:active,.avm-over:active,.avm-icon:active{transform:translateY(2px);box-shadow:none}
+/* short screens: the whole page scrolls instead (the options box would be too small on its own) */
+@media (max-width:767px) and (max-height:640px){
+  .av-phone{overflow:auto;display:block}
+  .avm{height:auto;margin:0 auto}
+  .avm-page,.avm-opts{overflow:visible}
+  .avm-stage>.av-puppet{width:min(48vw,170px)!important}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `

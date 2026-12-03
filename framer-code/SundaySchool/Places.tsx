@@ -39,7 +39,7 @@ const shuffle = <T,>(a: T[]) => {
 // ---------------------------------------------------------------- items and targets
 type Item = {
     id: string
-    kind: string // sheep, fish, bread, book, bird, litter
+    kind: string // sheep, fish, bread, book, bird, litter, recycle
     src?: string
     label?: string // book name, for live text + screen readers
     testament?: "old" | "new"
@@ -230,24 +230,31 @@ function DragPlace({
                 done: "Every baby bird is home. His eye is on the sparrow, and I know He watches me!",
             }
         }
-        // happy-valley
+        // happy-valley: trash in the green bin, recycling (bottle, can, notebook paper) in the blue one
         const bin: Box = P.bin
+        const recycle: Box | undefined = P.recycle // (older data has only the one bin: then everything goes in it)
+        const into = (b: Box, it: Item) => ({ x: (b[0] + b[2]) / 2 - it.home.w * 0.15, y: b[1] + 10, w: it.home.w * 0.3, h: it.home.h * 0.3, gone: true })
         return {
-            instruction: "Clean up Happy Valley!",
+            instruction: recycle ? "Trash in the green bin, recycling in the blue bin!" : "Clean up Happy Valley!",
             counterIcon: "",
-            total: 10,
-            targets: [{ id: "bin", box: bin, label: "The green rubbish bin" }],
-            accepts: () => true,
-            place: (it) => ({ x: (bin[0] + bin[2]) / 2 - it.home.w * 0.15, y: bin[1] + 10, w: it.home.w * 0.3, h: it.home.h * 0.3, gone: true }),
+            total: P.litter.length,
+            targets: [{ id: "bin", box: bin, label: "The green trash bin" }, ...(recycle ? [{ id: "recycle", box: recycle, label: "The blue recycling bin" }] : [])],
+            accepts: (it, t) =>
+                !recycle || (it.kind === "recycle") === (t.id === "recycle")
+                    ? true
+                    : it.kind === "recycle"
+                      ? `${it.label} can be made into something new. Put it in the blue recycling bin!`
+                      : `${it.label} can’t be recycled. Put it in the green trash bin!`,
+            place: (it, t) => into(t.box, it),
             count: (all) => all.filter((o) => o.gone).length,
-            done: "Happy Valley is sparkling clean! That’s what a good neighbor does.",
+            done: "Happy Valley is sparkling clean, and the recycling is sorted! That’s what a good neighbor does.",
         }
     }, [id, P, base])
 
     const makeItems = useCallback((): Item[] => {
         const mk = (o: Omit<Item, "home" | "placed">): Item => ({ ...o, home: { x: o.x, y: o.y, w: o.w, h: o.h }, placed: null })
         if (id === "baa") return P.sheep.map((s: any) => mk({ id: s.id, kind: "sheep", src: `${base}${s.src}`, x: s.x, y: s.y, w: s.w, h: s.h, label: "Sheep" }))
-        if (id === "happy-valley") return P.litter.map((s: any) => mk({ id: s.id, kind: "litter", src: `${base}${s.src}`, x: s.x, y: s.y, w: s.w, h: s.h, label: "Litter" }))
+        if (id === "happy-valley") return P.litter.map((s: any) => mk({ id: s.id, kind: s.recycle ? "recycle" : "litter", src: `${base}${s.src}`, x: s.x, y: s.y, w: s.w, h: s.h, label: LITTER_NAMES[s.id] || (s.recycle ? "Recycling" : "Trash") }))
         if (id === "bird-island") {
             const bath: Box = P.bath
             const xs = [0.2, 0.5, 0.8]
@@ -458,7 +465,7 @@ function DragPlace({
             }
             setItems((all) => all.map((o) => (o.id === d.id ? { ...o, ...o.home, lying: o.kind === "book" ? true : o.lying } : o)))
             setSelected((s) => (s === d.id ? null : d.id))
-            setMsg(id === "timbuktu" ? `Tap the shelf for ${it.label}.` : "")
+            setMsg(id === "timbuktu" ? `Tap the shelf for ${it.label}.` : id === "happy-valley" ? `Which bin does ${it.label!.toLowerCase()} go in? Tap it.` : "")
             return
         }
         const p = toPlate(e.clientX, e.clientY)
@@ -659,6 +666,19 @@ const ARRIVE_TEXT: Record<Exclude<PlaceId, "palmas">, string> = {
     timbuktu: "“Welcome to Timbuktu! Big Mama loves a good library, but somebody done mixed up all these books!”",
     "bird-island": "“We’re in Bird Island, China! Oh, look at those precious little baby birds!”",
     "happy-valley": "“Welcome to Happy Valley! Oh, my goodness. Who left all this trash out here?”",
+}
+// what each piece of Happy Valley litter is (for the gentle "wrong bin" message and screen readers)
+const LITTER_NAMES: Record<string, string> = {
+    "litter-1": "A used napkin",
+    "litter-2": "A soda can",
+    "litter-3": "A used napkin",
+    "litter-4": "A used napkin",
+    "litter-5": "A used plastic cup",
+    "litter-6": "Notebook paper",
+    "litter-7": "A banana peel",
+    "litter-8": "A used napkin",
+    "litter-9": "A water bottle",
+    "litter-10": "Notebook paper",
 }
 const ARRIVE_VO: Record<string, boolean> = { baa: true, salt: true, "bird-island": true, "happy-valley": true, timbuktu: true }
 

@@ -3,7 +3,7 @@
 // this week's video, "Hop to It, Tenny!" hopscotch game and the lesson notebook.
 // Assets: github.com/tymple/sunday-school (served by jsDelivr, pinned to a commit).
 import * as React from "react"
-import { useEffect, useMemo, useRef, useState, useCallback } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
 import { RenderTarget } from "framer"
 // tymple's shared Supabase client (the same one tymple.com's login uses; it also sets window.supabase)
@@ -1545,7 +1545,29 @@ function MyWave({ base, a, name }: { base: string; a: any; name: string }) {
 
 const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 }]
 
+// The /sunday page only has a desktop layout in Framer, so Framer tells phones the page is 1440px wide and the
+// browser shrinks the whole thing to about a quarter (tiny buttons and words). This page is one full-screen
+// component that lays itself out for any screen, so ask for the real device width (and the notch/toolbar safe areas).
+function useDeviceViewport() {
+    useLayoutEffect(() => {
+        let m = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null
+        const made = !m
+        if (!m) {
+            m = document.createElement("meta")
+            m.name = "viewport"
+            document.head.appendChild(m)
+        }
+        const was = m.getAttribute("content")
+        m.setAttribute("content", "width=device-width, initial-scale=1, viewport-fit=cover")
+        return () => {
+            if (made) m!.remove()
+            else if (was !== null) m!.setAttribute("content", was)
+        }
+    }, [])
+}
+
 function SundaySchoolPage() {
+    useDeviceViewport()
     useFonts()
     const session = useSession()
     const voice = useMemo(() => new Voice(), [])

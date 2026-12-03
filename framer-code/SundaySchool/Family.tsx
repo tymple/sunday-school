@@ -824,6 +824,8 @@ let mamaEl: HTMLAudioElement | null = null
 let mamaTok = 0
 let mamaLive = false
 let mamaLastReaction = 0
+let mamaMuted = false
+let mamaCut: (() => void) | null = null // settles the line in progress when she's cut off
 const mamaLastPick: Record<string, number> = {}
 const MAMA_POOLS = { yay: 7, try: 5, win: 4 } as const
 function mamaAudio() {
@@ -852,11 +854,20 @@ if (typeof window !== "undefined") {
     window.addEventListener("pointerdown", unlock, true)
     window.addEventListener("keydown", unlock, true)
 }
+/** The game's sound button: muting cuts her off mid-line and keeps her quiet until it's turned back on
+ *  (games hold their own copy of the setting in timers, so this is the switch that always wins). */
+export function mamaMute(muted: boolean) {
+    mamaMuted = muted
+    if (muted) mamaStop()
+}
 /** Is Big Mama talking right now? */
 export const mamaTalking = () => mamaLive
 export function mamaStop() {
     mamaTok++
     mamaLive = false
+    const cut = mamaCut
+    mamaCut = null
+    cut?.()
     if (mamaEl) {
         mamaEl.onended = mamaEl.onerror = null
         mamaEl.pause()
@@ -864,16 +875,18 @@ export function mamaStop() {
 }
 /** Say a line; resolves true when it finishes, false if it was cut off, muted or failed. */
 export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQuiet?: boolean } = {}): Promise<boolean> {
-    if (opts.sound === false || typeof window === "undefined") return Promise.resolve(false)
+    if (opts.sound === false || mamaMuted || typeof window === "undefined") return Promise.resolve(false)
     if (opts.ifQuiet && mamaLive) return Promise.resolve(false)
     mamaStop()
     const t = mamaTok
     const a = mamaAudio()
     mamaLive = true
     return new Promise((res) => {
+        mamaCut = () => res(false)
         const end = (ok: boolean) => {
             if (t !== mamaTok) return res(false)
             mamaLive = false
+            mamaCut = null
             a.onended = a.onerror = null
             res(ok)
         }
@@ -887,7 +900,7 @@ export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQu
 /** A short reaction from a pool (never the same one twice running); skipped while she's talking or if one played lately. */
 export function mamaReact(base: string, pool: keyof typeof MAMA_POOLS, opts: { sound?: boolean; gapMs?: number } = {}) {
     const now = Date.now()
-    if (opts.sound === false || mamaLive || now - mamaLastReaction < (opts.gapMs ?? 7000)) return Promise.resolve(false)
+    if (opts.sound === false || mamaMuted || mamaLive || now - mamaLastReaction < (opts.gapMs ?? 7000)) return Promise.resolve(false)
     mamaLastReaction = now
     const n = MAMA_POOLS[pool]
     let i = 1 + Math.floor(Math.random() * n)

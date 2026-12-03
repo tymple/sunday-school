@@ -387,7 +387,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
         <div className={`pb-root ${portrait ? "pb-portrait" : ""}`} style={{ ["--sc-wide" as any]: `url(${base}ui/simple-cloud-wide.webp)`, ["--sc" as any]: `url(${base}ui/simple-cloud-original.webp)` }}>
             <style>{CSS}</style>
             <div className="pb-stage" style={{ width: P.w, height: P.h, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}>
-                <img className="pb-plate" src={`${base}${P.plate}`} alt="A colourful plaza in Palmas, Brazil, with a wooden sign and a woven mat" draggable={false} />
+                <img className="pb-plate" src={`${base}${P.plate}`} alt="A colourful plaza in Palmas, Brazil, with a wooden sign, a woven mat and the Christ statue on the hill" draggable={false} />
                 {(phase === "arrive" || phase === "start") &&
                     (["shakers", "bongos", "claves"] as Inst[]).map((k) => {
                         const [cx, by, w] = P.mat[k]
@@ -564,8 +564,8 @@ const CSS = `
 .pb-skip{position:absolute;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border-radius:999px;border:0;background:rgba(36,34,34,.72);color:#fff;font:900 16px/1 Nunito,sans-serif;cursor:pointer}
 @keyframes pb-pop{from{transform:scale(.85);opacity:0}}
 
-/* start */
-.pb-start{position:absolute;left:62%;top:30%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;animation:pb-pop .45s both}
+/* start: left of the Christ statue on the hill (it sits at ~67% of the plate) */
+.pb-start{position:absolute;left:42%;top:30%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;animation:pb-pop .45s both}
 .pb-portrait .pb-start{left:50%;top:32%}
 .pb-pattern{background:#FFF6D6;border:4px solid #FFE600;border-radius:26px;padding:10px 16px 12px;box-shadow:0 10px 24px rgba(0,30,70,.3);text-align:center}
 .pb-pattern-title{font:900 15px/1 Nunito,sans-serif;color:#242222;letter-spacing:.04em}

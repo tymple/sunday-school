@@ -21,7 +21,7 @@ export const FEATURED = "ten-commandments"
 
 // ---------------------------------------------------------------- layouts (percent of the stage)
 // Two compositions of the same objects: the wide one (the approved 1510 x 1041 mockup) and a tall one for phones
-// and portrait tablets (1000 x 2830), where the sections stack: logo, TV, tapes, lesson book, Tenny.
+// and portrait tablets (1000 x 2960), where the sections stack: logo, TV, tapes, lesson book, Tenny.
 type Box = { left: number; top: number; width: number; height?: number }
 const pct = (b: Box): React.CSSProperties => ({ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, ...(b.height ? { height: `${b.height}%` } : {}) })
 // Two clouds, one look: the same cotton texture with no tinting.
@@ -99,9 +99,9 @@ const WIDE = withTV({
     pins: { hop: { x: 12.4, y: 71.9 }, lesson: { x: 91.5, y: 55 } },
 })
 
-// The tall layout is drawn in units of a 1000 x 2830 stage, then turned into percentages.
+// The tall layout is drawn in units of a 1000 x 2960 stage, then turned into percentages.
 const TW = 1000
-const TH = 2830
+const TH = 2960
 const tb = (left: number, top: number, width: number, height?: number) => ({
     left: (left / TW) * 100,
     top: (top / TH) * 100,
@@ -121,7 +121,7 @@ const TALL = withTV({
     pick: { ...tp(800, 1410), arrow: "left", size: 5.4 },
     // the lesson book, then Tenny (box = the Tenny area, 277 x 262 in the clip), each with its pin to the right
     notebook: tb(330, 1690, 290),
-    tenny: tb(265, 2195, 440, 416) as Box & { height: number },
+    tenny: tb(265, 2325, 440, 416) as Box & { height: number }, // clear of the book's cloud: a player's avatar stands taller than Tenny
     starW: 7,
     stars: [
         { x: 8, y: 9.2, s: 1 },
@@ -136,11 +136,11 @@ const TALL = withTV({
         { src: "cloudLong", ...tb(105, 1478, 620, 200), cut: 40, bumpW: 9, bumpH: 11, shadow: true, front: false },
         // under the lesson book; it wraps up the book's sides
         { src: "cloudBig", ...tb(170, 1880, 640), cut: 50.4, bumpW: 10, bumpH: 12, shadow: true },
-        // under Tenny: his soles sink just into the front copy (y 2606)
-        { src: "cloudLong", ...tb(40, 2488, 920, 300), cut: 39.3, bumpW: 8, bumpH: 10 },
+        // under Tenny: his soles sink just into the front copy (y 2736)
+        { src: "cloudLong", ...tb(40, 2618, 920, 300), cut: 39.3, bumpW: 8, bumpH: 10 },
     ],
     pinW: 19,
-    pins: { lesson: tp(735, 1935), hop: tp(790, 2470) },
+    pins: { lesson: tp(735, 1935), hop: tp(790, 2600) },
 })
 
 // the tall layout for portrait screens (phones, tablets held upright)
