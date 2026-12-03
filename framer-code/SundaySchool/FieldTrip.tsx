@@ -213,7 +213,9 @@ function FieldTripIntro({
     const busStyle: React.CSSProperties = settle ? { left: target.x, top: target.y, width: target.w * 1.15 } : {}
     return (
         <div className={`fti fti-${phase}`} aria-hidden="true">
-            <div className="fti-skybg" />
+            <div className="fti-skybg">
+                <SkyLoop base={base} />
+            </div>
             {INTRO_CLOUDS.map((c, i) => (
                 <div
                     key={i}
@@ -360,6 +362,30 @@ function CloudVeil({ base, closed, dur }: { base: string; closed: boolean; dur: 
                 />
             ))}
         </div>
+    )
+}
+
+// The landing page's own cloud loop behind the entrance, picked up at the frame the landing page is showing, so the
+// sky stays put while the field trip dissolves in over the page.
+function SkyLoop({ base }: { base: string }) {
+    const ref = useRef<HTMLVideoElement>(null)
+    useEffect(() => {
+        const v = ref.current
+        if (!v) return
+        const page = [...document.querySelectorAll("video")].find((x) => x !== v && /\/ui\/sky\.(webm|mp4)/.test(x.currentSrc))
+        const sync = () => {
+            if (page && page.currentTime) v.currentTime = page.currentTime
+            v.play().catch(() => {})
+        }
+        if (v.readyState >= 1) sync()
+        else v.addEventListener("loadedmetadata", sync, { once: true })
+        return () => v.removeEventListener("loadedmetadata", sync)
+    }, [])
+    return (
+        <video ref={ref} autoPlay muted loop playsInline preload="auto">
+            <source src={`${base}ui/sky.webm`} type="video/webm" />
+            <source src={`${base}ui/sky.mp4`} type="video/mp4" />
+        </video>
     )
 }
 
@@ -1044,8 +1070,10 @@ export default function FieldTrip({
 // ---------------------------------------------------------------- styles
 const CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@700;800;900&display=swap");
-.ft-root{position:fixed;inset:0;z-index:2147483000;overflow:hidden;overflow:clip;background:#55ADE7;font-family:Nunito,system-ui,sans-serif;color:#242222;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+.ft-root{position:fixed;inset:0;z-index:2147483000;overflow:hidden;overflow:clip;background:#7fb7e6;animation:ft-open .9s ease both;font-family:Nunito,system-ui,sans-serif;color:#242222;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 .ft-root *{box-sizing:border-box}
+@keyframes ft-open{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ft-root{animation-duration:.3s}}
 .ft-root button{font-family:inherit}
 .ft-root :focus-visible{outline:4px solid #005BAA;outline-offset:3px}
 
@@ -1055,9 +1083,9 @@ const CSS = `
 .ft-mapview{transition:transform 2.3s cubic-bezier(.3,.62,.2,1)}
 .ft-mapview.ft-below{transform:translateY(105%);transition:none}
 .ft-bus-hidden{visibility:hidden}
-.fti{position:absolute;inset:0;z-index:45;overflow:hidden;pointer-events:none;animation:fti-fade .45s ease both}
-@keyframes fti-fade{from{opacity:0}}
-.fti-skybg{position:absolute;inset:0;background:linear-gradient(180deg,#3E98DF 0%,#55ADE7 45%,#7CC1EE 100%);transition:opacity 1.5s .55s ease}
+.fti{position:absolute;inset:0;z-index:45;overflow:hidden;pointer-events:none}
+.fti-skybg{position:absolute;inset:0;background:#7fb7e6;transition:opacity 1.5s .55s ease}
+.fti-skybg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fti-descend .fti-skybg{opacity:0}
 .fti-calm.fti-descend{opacity:0;transition:opacity .5s ease}
 .fti-cloud{position:absolute;left:calc(var(--x) * 1vw);top:calc(var(--y) * 1vh);width:calc(var(--w) * 1vw);min-width:calc(var(--w) * 4.2px);transform:translate(-50%,-50%);filter:blur(calc((1 - var(--d)) * 1.6px));opacity:calc(.72 + var(--d) * .28);transition:transform 2.2s cubic-bezier(.55,0,.75,.35),opacity 1.6s .6s ease}
