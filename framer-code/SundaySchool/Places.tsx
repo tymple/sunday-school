@@ -283,7 +283,7 @@ function DragPlace({
         setMsg("")
     }, [makeItems])
 
-    // Big Mama pulls up and says hello (Timbuktu's welcome has no recording yet: the cloud shows it for a moment)
+    // Big Mama pulls up and says hello (a place without a recording shows its cloud for a moment)
     useEffect(() => {
         let live = true
         const t0 = Date.now()
@@ -660,7 +660,7 @@ const ARRIVE_TEXT: Record<Exclude<PlaceId, "palmas">, string> = {
     "bird-island": "“We’re in Bird Island, China! Oh, look at those precious little baby birds!”",
     "happy-valley": "“Welcome to Happy Valley! Oh, my goodness. Who left all this trash out here?”",
 }
-const ARRIVE_VO: Record<string, boolean> = { baa: true, salt: true, "bird-island": true, "happy-valley": true } // timbuktu: not recorded yet
+const ARRIVE_VO: Record<string, boolean> = { baa: true, salt: true, "bird-island": true, "happy-valley": true, timbuktu: true }
 
 // ---------------------------------------------------------------- entry
 export default function PlaceGame(props: {
