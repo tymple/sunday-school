@@ -28,6 +28,9 @@ def tint_skin(bgr, mask, tone_rgb):
     ck = 0.85 - 0.45 * dark  # the board's orange in highlights would show on dark felt
     out[..., 1] = t[1] + (lab[..., 1] - a0) * ck
     out[..., 2] = t[2] + (lab[..., 2] - b0) * ck
+    # shadow carries less colour than the mean; on a pale tone that offset would cross neutral into blue-green
+    for i in (1, 2):
+        out[..., i] = np.maximum(out[..., i], 128 + 0.45 * (t[i] - 128))
     res = bgr.astype(np.float32).copy()
     res[mask] = cv2.cvtColor(np.clip(out, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)[mask]
     return res
