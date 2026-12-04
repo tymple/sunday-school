@@ -101,6 +101,19 @@ const SALT_NEED = { fish: 5, bread: 2 }
 const FISH_AT: [number, number][] = [[0.0, 0], [0.2, 5], [0.4, 0], [0.1, -14], [0.3, -12]]
 const BREAD_AT: [number, number][] = [[0.5, -2], [0.38, -20]]
 const SALT_STICKER = "feed-the-village"
+// Big Mama's Salt lines: what she says when a basket can't take one more (the text shows on screen too)
+const SALT_SAYS = {
+    needsBread: "That basket has its fish. Now some bread!",
+    needsFish: "Now that basket needs some fish!",
+    tooManyFish: "That's enough fish for that basket, baby!",
+    tooMuchBread: "Save some bread for the other families!",
+}
+const SALT_VO: Record<string, string> = {
+    [SALT_SAYS.needsBread]: "salt-needs-bread",
+    [SALT_SAYS.needsFish]: "salt-needs-fish",
+    [SALT_SAYS.tooManyFish]: "salt-too-many-fish",
+    [SALT_SAYS.tooMuchBread]: "salt-too-much-bread",
+}
 // Timbuktu: all 66 books, dealt into six piles, five of 12 (7 Old, 5 New) and the last 6 (4 Old, 2 New): a shelf
 // holds 7, and the shelves are cleared for each new pile. Sorting them all earns the "All 66 Books" sticker.
 const BOOK_SETS: [number, number][] = [[7, 5], [7, 5], [7, 5], [7, 5], [7, 5], [4, 2]]
@@ -222,8 +235,8 @@ function DragPlace({
                     if (n(all, t.id, k, it.id) < SALT_NEED[k]) return true
                     const other = k === "fish" ? "bread" : "fish"
                     return n(all, t.id, other, it.id) < SALT_NEED[other]
-                        ? k === "fish" ? "That basket has all 5 fish. Now some bread!" : "That basket has both loaves. Now some fish!"
-                        : "That basket is full! Try another one."
+                        ? k === "fish" ? SALT_SAYS.needsBread : SALT_SAYS.needsFish
+                        : k === "fish" ? SALT_SAYS.tooManyFish : SALT_SAYS.tooMuchBread
                 },
                 place: (it, t, all) => {
                     const k = it.kind as "fish" | "bread"
@@ -371,6 +384,9 @@ function DragPlace({
             const left = minMs - (Date.now() - t0)
             if (left > 0) await new Promise((r) => setTimeout(r, left))
             if (live) setPhase((p) => (p === "arrive" ? "start" : p))
+            // Salt: how to play ("five fish and two loaves in every basket") while the Play button waits; Play's
+            // "Ready, set, GO!" starts the clock (and cuts this short)
+            if (live && id === "salt") mamaSay(base, "salt-instr", { sound })
         }, quick ? 0 : 900)
         return () => {
             live = false
@@ -456,7 +472,7 @@ function DragPlace({
             const t = setTimeout(() => {
                 setPhase("done")
                 ding(dingSrc.replace("ding.mp3", "ding-double.mp3"), sound, 0.6)
-                setTimeout(() => mamaSay(base, `${id}-done`, { sound }), quick ? 0 : 700)
+                if (id !== "salt") setTimeout(() => mamaSay(base, `${id}-done`, { sound }), quick ? 0 : 700)
                 onTrack?.("place_complete", { place: id, round })
                 try {
                     const k = playerKey("ss-ft-progress")
@@ -488,6 +504,15 @@ function DragPlace({
                     if (sticker) {
                         window.dispatchEvent(new Event("ss-progress-loaded"))
                         fireTympleConfetti()
+                    }
+                    if (id === "salt") {
+                        const best = !!prev && ms < prev
+                        setTimeout(async () => {
+                            if (!(await mamaSay(base, "salt-done", { sound }))) return
+                            if (sticker && !(await mamaSay(base, "salt-badge", { sound }))) return
+                            if (best && !(await mamaSay(base, "salt-best", { sound }))) return
+                            if (!sticker) mamaSay(base, "salt-again", { sound })
+                        }, quick ? 0 : 700)
                     }
                 } catch {}
             }, quick ? 200 : 900)
@@ -535,7 +560,8 @@ function DragPlace({
         const ok = rules.accepts(it, t, list)
         if (ok !== true) {
             setMsg(typeof ok === "string" ? ok : "Try again!")
-            mamaReact(base, "try", { sound, gapMs: 8000 })
+            if (id === "salt" && typeof ok === "string" && SALT_VO[ok]) mamaSay(base, SALT_VO[ok], { sound, ifQuiet: true })
+            else mamaReact(base, "try", { sound, gapMs: 8000 })
             if (it.kind === "fish" || it.kind === "bread") {
                 itemsRef.current = itemsRef.current.filter((o) => o.id !== itemId)
                 setItems((all) => all.filter((o) => o.id !== itemId))
@@ -546,8 +572,12 @@ function DragPlace({
         itemsRef.current = itemsRef.current.map((o) => (o.id === itemId ? { ...o, ...p, placed: t.id } : o)) // so the next quick tap counts this one
         setItems((all) => all.map((o) => (o.id === itemId ? { ...o, ...p, placed: t.id } : o)))
         setMsg("")
-        const left = rules.total - rules.count(list.map((o) => (o.id === itemId ? { ...o, placed: t.id } : o)))
-        if (left > 0 && Math.random() < 0.55) mamaReact(base, "yay", { sound, gapMs: 9000 })
+        const filled = rules.count(list.map((o) => (o.id === itemId ? { ...o, placed: t.id } : o)))
+        const left = rules.total - filled
+        if (id === "salt" && filled > rules.count(list) && left > 0)
+            // a basket just filled (the last one has its own line when the game ends)
+            mamaSay(base, filled === rules.total / 2 ? "salt-halfway" : left === 1 ? "salt-one-more" : "salt-basket", { sound })
+        else if (left > 0 && Math.random() < 0.55) mamaReact(base, "yay", { sound, gapMs: 9000 })
         setSettle(itemId)
         setTimeout(() => setSettle(null), 700)
         const fx = id === "baa" ? `${base}sfx/bleat-${1 + (list.filter((o) => o.placed).length % 2)}.m4a` : id === "bird-island" ? `${base}sfx/chirp.m4a` : id === "happy-valley" ? `${base}sfx/bin.m4a` : dingSrc
@@ -649,7 +679,7 @@ function DragPlace({
         setBset(0)
         setItems(onScreen(makeItems(0)))
         setPhase("play")
-        mamaSay(base, `${id}-instr`, { sound })
+        mamaSay(base, id === "salt" ? "salt-go" : `${id}-instr`, { sound })
         onTrack?.("place_start", { place: id })
     }
 
