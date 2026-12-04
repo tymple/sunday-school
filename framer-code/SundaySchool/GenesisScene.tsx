@@ -284,12 +284,47 @@ export default function GenesisScene({ base, tennyClips, notebookSrc, skyImg, lo
     }
     React.useEffect(() => {
         if (!zoom) return
-        const onResize = () => zoomRef.current?.mode === "tv" && setZoomState(zoomBoxRef.current())
+        // A phone reports its new size late after turning, and later still coming back from YouTube's own full screen
+        // (the first resize can still carry the sideways size, which put the TV off to one side): measure again as
+        // the page settles, and keep an eye on the window size while zoomed in case no event comes at all.
+        let seen = ""
+        const dims = () => `${rootRef.current?.clientWidth}x${window.innerHeight}`
+        const place = () => {
+            if (zoomRef.current?.mode !== "tv" || !rootRef.current) return
+            seen = dims()
+            setZoomState(zoomBoxRef.current())
+        }
+        const timers: any[] = []
+        const onResize = () => {
+            place()
+            requestAnimationFrame(place)
+            timers.push(setTimeout(place, 250), setTimeout(place, 700), setTimeout(place, 1500))
+        }
+        const onVis = () => document.visibilityState === "visible" && onResize()
+        const watch = setInterval(() => zoomRef.current?.mode === "tv" && dims() !== seen && onResize(), 600)
+        seen = dims()
         const onKey = (e: KeyboardEvent) => e.key === "Escape" && tvApi.current?.leaveZoom()
+        const vv = window.visualViewport
         window.addEventListener("resize", onResize)
+        window.addEventListener("orientationchange", onResize)
+        window.addEventListener("pageshow", onResize)
+        window.addEventListener("focus", onResize)
+        document.addEventListener("visibilitychange", onVis)
+        document.addEventListener("fullscreenchange", onResize)
+        document.addEventListener("webkitfullscreenchange", onResize)
+        vv?.addEventListener("resize", onResize)
         window.addEventListener("keydown", onKey)
         return () => {
+            timers.forEach(clearTimeout)
+            clearInterval(watch)
             window.removeEventListener("resize", onResize)
+            window.removeEventListener("orientationchange", onResize)
+            window.removeEventListener("pageshow", onResize)
+            window.removeEventListener("focus", onResize)
+            document.removeEventListener("visibilitychange", onVis)
+            document.removeEventListener("fullscreenchange", onResize)
+            document.removeEventListener("webkitfullscreenchange", onResize)
+            vv?.removeEventListener("resize", onResize)
             window.removeEventListener("keydown", onKey)
         }
     }, [!!zoom])

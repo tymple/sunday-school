@@ -28,6 +28,7 @@ type Stats = {
     funnel: { step: string; n: number }[]
     daily: Day[]
     commandments: { n: number; right: number; wrong: number }[]
+    games?: { game: string; players: number; starts: number; finishes: number }[]
     devices: Record<string, number>
     recent: { created_at: string; event: string; detail: any; device: string | null; signed_in: boolean }[]
 }
@@ -53,6 +54,17 @@ const METRICS: { key: keyof Day; label: string }[] = [
     { key: "games", label: "Game plays" },
     { key: "downloads", label: "Lesson downloads" },
 ]
+// every game kids can play, in the order the dashboard lists them
+const GAMES: { key: string; label: string; where: string }[] = [
+    { key: "tenny", label: "Hop to It, Tenny!", where: "Landing page · Ten Commandments" },
+    { key: "chicago", label: "Chicago", where: "Field trip · Hop with Tenny" },
+    { key: "baa", label: "Baa, England", where: "Field trip · Jesus Loves Me" },
+    { key: "bird-island", label: "Bird Island, China", where: "Field trip · His Eye Is on the Sparrow" },
+    { key: "salt", label: "Salt, Jordan", where: "Field trip · Feed the Village" },
+    { key: "timbuktu", label: "Timbuktu, Mali", where: "Field trip · Books of the Bible" },
+    { key: "palmas", label: "Palmas, Brazil", where: "Field trip · Shout Day" },
+    { key: "happy-valley", label: "Happy Valley, Australia", where: "Field trip · Be a Good Neighbor" },
+]
 const EVENT_WORDS: Record<string, string> = {
     page_view: "Visited the page",
     login_request: "Asked for a login link",
@@ -63,7 +75,16 @@ const EVENT_WORDS: Record<string, string> = {
     notebook_open: "Opened the notebook",
     lesson_download: "Downloaded the lesson",
     music_toggle: "Music",
+    field_trip_open: "Opened the field trip",
+    ft_game_start: "Started Chicago",
+    ft_game_complete: "Finished a Chicago round",
+    ft_answer: "Answered in Chicago",
+    ft_place_start: "Started",
+    ft_place_complete: "Finished",
+    ft_school_chalk: "Picked up the chalk",
+    ft_boombox_play: "Played the boombox",
 }
+const gameName = (k?: string) => GAMES.find((g) => g.key === k)?.label || k || ""
 
 const CSS = `
 .sa{max-width:1240px;margin:0 auto;padding:96px 28px 60px;color:#E8EEF8;font-family:Outfit,Inter,system-ui,sans-serif}
@@ -108,6 +129,10 @@ const CSS = `
 .sa-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 .sa-table th,.sa-table td{padding:4px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06)}
 .sa-table th:first-child,.sa-table td:first-child{text-align:left}
+.sa-games{margin-bottom:14px}
+.sa-games .sa-table{font-size:13px}
+.sa-games .sa-table td,.sa-games .sa-table th{padding:8px 6px}
+.sa-where{color:#A9B4C8;font-size:12px;margin-left:6px}
 .sa-people{margin-top:14px}
 .sa-phead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .sa-search{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;color:#E8EEF8;font:400 13px/1 Outfit,Inter,sans-serif;width:220px}
@@ -359,10 +384,10 @@ export default function SundayAdmin() {
                         <div className="sa-card sa-kpi"><div className="l">Visits</div><div className="v">{fmt(T.visits)}</div><div className="s">{fmt(T.visitors)} visitors</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Signed-in kids</div><div className="v">{fmt(T.signed_in_kids)}</div><div className="s">{fmt(T.login_requests)} login emails sent</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Video plays</div><div className="v">{fmt(T.video_plays)}</div><div className="s">The Ten Commandments</div></div>
-                        <div className="sa-card sa-kpi"><div className="l">Game plays</div><div className="v">{fmt(T.game_starts)}</div><div className="s">{fmt(T.games_finished)} rounds finished</div></div>
+                        <div className="sa-card sa-kpi"><div className="l">Game plays</div><div className="v">{fmt(T.game_starts)}</div><div className="s">{fmt(T.games_finished)} finished · all games</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Lesson downloads</div><div className="v">{fmt(T.lesson_downloads)}</div><div className="s">{fmt(T.notebook_opens)} notebook opens</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Answers right</div><div className="v">{answers ? `${pct(T.answers_right, answers)}%` : "–"}</div><div className="s">{fmt(answers)} answers in the game</div></div>
-                        <div className="sa-card sa-kpi"><div className="l">Finished rate</div><div className="v">{T.game_starts ? `${pct(T.games_finished, T.game_starts)}%` : "–"}</div><div className="s">of games reach square 10</div></div>
+                        <div className="sa-card sa-kpi"><div className="l">Finished rate</div><div className="v">{T.game_starts ? `${pct(T.games_finished, T.game_starts)}%` : "–"}</div><div className="s">of games played to the end</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Music turned off</div><div className="v">{fmt(T.music_offs)}</div><div className="s">times kids muted it</div></div>
                     </div>
 
@@ -400,6 +425,28 @@ export default function SundayAdmin() {
                                     <p className="sa-note">Visitors who reached each step (percent of all visitors)</p>
                                     <Bars rows={stats.funnel.map((f) => ({ label: f.step, n: f.n }))} base={stats.funnel[0]?.n || 0} />
                                 </div>
+                            </div>
+                            <div className="sa-card sa-games">
+                                <p className="sa-title">Games</p>
+                                <p className="sa-note">Visitors who played each game, how many times it was played, and how many plays were finished.</p>
+                                <table className="sa-table">
+                                    <thead><tr><th>Game</th><th>Players</th><th>Plays</th><th>Finished</th><th>Finish rate</th></tr></thead>
+                                    <tbody>
+                                        {GAMES.map((g) => {
+                                            const r = stats.games?.find((x) => x.game === g.key)
+                                            return (
+                                                <tr key={g.key}>
+                                                    <td><b>{g.label}</b> <span className="sa-where">{g.where}</span></td>
+                                                    <td>{fmt(r?.players || 0)}</td>
+                                                    <td>{fmt(r?.starts || 0)}</td>
+                                                    <td>{fmt(r?.finishes || 0)}</td>
+                                                    <td>{r?.starts ? `${pct(r.finishes, r.starts)}%` : "–"}</td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                                {!stats.games && <p className="sa-note">Run the updated tymple_sunday_school_analytics.sql in Supabase to see every game here.</p>}
                             </div>
                             <div className="sa-grid">
                                 <div className="sa-card">
@@ -446,7 +493,8 @@ export default function SundayAdmin() {
                                                         {EVENT_WORDS[r.event] || r.event}
                                                         {r.event === "answer" && r.detail ? ` ${r.detail.n}${r.detail.v ? r.detail.v : ""}: ${r.detail.correct ? "right" : "try again"}` : ""}
                                                         {r.event === "music_toggle" && r.detail ? (r.detail.on ? " on" : " off") : ""}
-                                                        {r.event === "game_complete" && r.detail?.round ? ` (round ${r.detail.round})` : ""}
+                                                        {(r.event === "ft_place_start" || r.event === "ft_place_complete") && r.detail?.place ? ` ${gameName(r.detail.place)}` : ""}
+                                                        {(r.event === "game_complete" || r.event === "ft_game_complete") && r.detail?.round ? ` (round ${r.detail.round})` : ""}
                                                         {r.signed_in ? "" : " · not signed in"}
                                                     </span>
                                                     <span>{r.device || ""}</span>

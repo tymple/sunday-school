@@ -191,10 +191,18 @@ function sessionId() {
         return "nostore-" + Math.random().toString(36).slice(2, 12)
     }
 }
+// by the device, not the window: a phone held sideways is still a phone, an iPad Pro held sideways still a tablet,
+// and an iPad asking for desktop sites (it calls itself a Mac) is still a tablet
 function deviceKind() {
-    const w = window.innerWidth
-    const touch = (navigator.maxTouchPoints || 0) > 0
-    return w < 600 ? "phone" : touch && w < 1100 ? "tablet" : "desktop"
+    const ua = navigator.userAgent || ""
+    const touch = (navigator.maxTouchPoints || 0) > 1
+    const coarse = !!window.matchMedia?.("(pointer: coarse)").matches
+    const short = Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight)
+    if (/iPhone|iPod|Android.+Mobile|Windows Phone/i.test(ua)) return "phone"
+    if (/iPad|Tablet|Silk|Kindle|Android/i.test(ua) || (/Macintosh/.test(ua) && touch)) return "tablet"
+    if (coarse && short < 600) return "phone"
+    if (coarse && touch) return "tablet"
+    return "desktop"
 }
 const sb = (): any => (typeof window !== "undefined" && (window as any).supabase) || supabase
 const tracked = new Set<string>()

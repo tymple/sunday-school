@@ -1,5 +1,5 @@
 -- Sunday School analytics (tymple.com/sunday -> tymple.com/admin > Macro Edits > Growth > Sunday School)
--- 2026-11-29. Safe to run more than once.
+-- 2026-11-29; every game counted, with a per-game breakdown, 2026-12-04. Safe to run more than once.
 --
 -- The Sunday page writes one row per thing that happens (a visit, a video play, a game,
 -- an answer, a lesson download...). Anyone visiting can ADD rows (the login page is seen
@@ -53,8 +53,17 @@ begin
         raise exception 'Super Admins only.';
     end if;
 
+    -- a game's start / finish: Hop to It, Tenny! on the landing page (game_*), Chicago on the field trip
+    -- (ft_game_*), and the other field-trip places (ft_place_*, with the place in detail->>'place')
     with e as (
-        select * from public.sunday_events where created_at >= v_from
+        select *,
+            event in ('game_start', 'ft_game_start', 'ft_place_start') as g_start,
+            event in ('game_complete', 'ft_game_complete', 'ft_place_complete') as g_done,
+            case when event in ('game_start', 'game_complete') then 'tenny'
+                 when event in ('ft_game_start', 'ft_game_complete') then 'chicago'
+                 when event in ('ft_place_start', 'ft_place_complete') then coalesce(detail->>'place', 'other')
+            end as game
+        from public.sunday_events where created_at >= v_from
     )
     select jsonb_build_object(
         'from', v_from,
@@ -64,8 +73,8 @@ begin
             'signed_in_kids',   (select count(distinct user_id) from e where event = 'page_view' and user_id is not null),
             'login_requests',   (select count(*) from e where event = 'login_request'),
             'video_plays',      (select count(*) from e where event = 'video_play'),
-            'game_starts',      (select count(*) from e where event = 'game_start'),
-            'games_finished',   (select count(*) from e where event = 'game_complete'),
+            'game_starts',      (select count(*) from e where g_start),
+            'games_finished',   (select count(*) from e where g_done),
             'answers_right',    (select count(*) from e where event = 'answer' and (detail->>'correct')::boolean),
             'answers_wrong',    (select count(*) from e where event = 'answer' and not (detail->>'correct')::boolean),
             'notebook_opens',   (select count(*) from e where event = 'notebook_open'),
@@ -77,8 +86,8 @@ begin
             jsonb_build_object('step', 'Visited',          'n', (select count(distinct session_id) from e where event = 'page_view')),
             jsonb_build_object('step', 'Signed in',        'n', (select count(distinct session_id) from e where event = 'page_view' and user_id is not null)),
             jsonb_build_object('step', 'Played the video', 'n', (select count(distinct session_id) from e where event = 'video_play')),
-            jsonb_build_object('step', 'Started the game', 'n', (select count(distinct session_id) from e where event = 'game_start')),
-            jsonb_build_object('step', 'Finished a round', 'n', (select count(distinct session_id) from e where event = 'game_complete')),
+            jsonb_build_object('step', 'Played a game',    'n', (select count(distinct session_id) from e where g_start)),
+            jsonb_build_object('step', 'Finished a game',  'n', (select count(distinct session_id) from e where g_done)),
             jsonb_build_object('step', 'Downloaded lesson','n', (select count(distinct session_id) from e where event = 'lesson_download'))
         ),
         'daily', coalesce((
@@ -90,7 +99,7 @@ begin
                 select g.day::date as day,
                     count(*) filter (where e.event = 'page_view')       as visits,
                     count(*) filter (where e.event = 'video_play')      as video,
-                    count(*) filter (where e.event = 'game_start')      as games,
+                    count(*) filter (where e.g_start)                   as games,
                     count(*) filter (where e.event = 'lesson_download') as downloads
                 from generate_series(date_trunc('day', v_from), date_trunc('day', now()), interval '1 day') g(day)
                 left join e on date_trunc('day', e.created_at) = g.day
@@ -106,6 +115,18 @@ begin
                 from e where event = 'answer' and detail ? 'n'
                 group by 1
             ) c
+        ), '[]'::jsonb),
+        -- each game: visitors who played it, plays, and plays finished
+        'games', coalesce((
+            select jsonb_agg(jsonb_build_object('game', g.game, 'players', g.players, 'starts', g.starts, 'finishes', g.finishes) order by g.starts desc)
+            from (
+                select game,
+                    count(distinct session_id) filter (where g_start) as players,
+                    count(*) filter (where g_start) as starts,
+                    count(*) filter (where g_done) as finishes
+                from e where game is not null
+                group by game
+            ) g
         ), '[]'::jsonb),
         'devices', coalesce((
             select jsonb_object_agg(coalesce(device, 'unknown'), n)
