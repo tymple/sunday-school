@@ -508,9 +508,9 @@
     "id": "litter-2",
     "src": "places/happy-valley/litter-2.webp",
     "x": 850,
-    "y": 416,
+    "y": 415,
     "w": 55,
-    "h": 46,
+    "h": 47,
     "recycle": true
    },
    {
@@ -525,34 +525,34 @@
     "id": "litter-4",
     "src": "places/happy-valley/litter-4.webp",
     "x": 378,
-    "y": 458,
+    "y": 457,
     "w": 81,
-    "h": 54
+    "h": 55
    },
    {
     "id": "litter-5",
     "src": "places/happy-valley/litter-5.webp",
     "x": 429,
-    "y": 510,
+    "y": 509,
     "w": 84,
-    "h": 70
+    "h": 71
    },
    {
     "id": "litter-6",
     "src": "places/happy-valley/litter-6.webp",
     "x": 257,
-    "y": 571,
+    "y": 570,
     "w": 156,
-    "h": 82,
+    "h": 83,
     "recycle": true
    },
    {
     "id": "litter-7",
     "src": "places/happy-valley/litter-7.webp",
     "x": 992,
-    "y": 474,
+    "y": 473,
     "w": 72,
-    "h": 21
+    "h": 22
    },
    {
     "id": "litter-8",
@@ -566,9 +566,9 @@
     "id": "litter-9",
     "src": "places/happy-valley/litter-9.webp",
     "x": 1129,
-    "y": 574,
+    "y": 564,
     "w": 207,
-    "h": 82,
+    "h": 92,
     "recycle": true
    },
    {
@@ -622,9 +622,9 @@
      "id": "litter-2",
      "src": "places/happy-valley/litter-2.webp",
      "x": 560,
-     "y": 1080,
+     "y": 1079,
      "w": 66,
-     "h": 55,
+     "h": 56,
      "recycle": true
     },
     {
@@ -639,34 +639,34 @@
      "id": "litter-4",
      "src": "places/happy-valley/litter-4.webp",
      "x": 600,
-     "y": 1180,
+     "y": 1179,
      "w": 97,
-     "h": 65
+     "h": 66
     },
     {
      "id": "litter-5",
      "src": "places/happy-valley/litter-5.webp",
      "x": 380,
-     "y": 1240,
+     "y": 1239,
      "w": 101,
-     "h": 84
+     "h": 85
     },
     {
      "id": "litter-6",
      "src": "places/happy-valley/litter-6.webp",
      "x": 220,
-     "y": 1300,
+     "y": 1299,
      "w": 187,
-     "h": 98,
+     "h": 99,
      "recycle": true
     },
     {
      "id": "litter-7",
      "src": "places/happy-valley/litter-7.webp",
      "x": 520,
-     "y": 1300,
+     "y": 1299,
      "w": 86,
-     "h": 25
+     "h": 26
     },
     {
      "id": "litter-8",
@@ -680,9 +680,9 @@
      "id": "litter-9",
      "src": "places/happy-valley/litter-9.webp",
      "x": 330,
-     "y": 1440,
+     "y": 1428,
      "w": 248,
-     "h": 98,
+     "h": 110,
      "recycle": true
     },
     {

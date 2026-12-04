@@ -13,7 +13,7 @@ import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
-import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, Roll, CLOUD_CSS } from "./Family.tsx"
+import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, playerTag, Roll, CLOUD_CSS } from "./Family.tsx"
 import { WavingPuppet, useAvatarManifest, cdnFetch, cssUrl, rescueMedia, useCdn } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
@@ -204,6 +204,19 @@ function deviceKind() {
     if (coarse && touch) return "tablet"
     return "desktop"
 }
+// one id per device, kept between visits, so the admin page counts people rather than browser tabs
+function visitorId() {
+    try {
+        let v = localStorage.getItem("ss-vid")
+        if (!v) {
+            v = Math.random().toString(36).slice(2) + Date.now().toString(36)
+            localStorage.setItem("ss-vid", v)
+        }
+        return v
+    } catch {
+        return undefined
+    }
+}
 const sb = (): any => (typeof window !== "undefined" && (window as any).supabase) || supabase
 const tracked = new Set<string>()
 function track(event: string, detail: Record<string, any> = {}, once = false) {
@@ -215,7 +228,7 @@ function track(event: string, detail: Record<string, any> = {}, once = false) {
         const db = sb()
         if (!db?.from) return
         db.from("sunday_events")
-            .insert({ session_id: sessionId(), event, detail, device: deviceKind() })
+            .insert({ session_id: sessionId(), event, detail: { ...detail, vid: visitorId(), ...(playerTag() ? { pl: playerTag() } : {}) }, device: deviceKind() })
             .then(() => {}, () => {})
     } catch {}
 }

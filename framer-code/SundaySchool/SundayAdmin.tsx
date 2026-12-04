@@ -6,8 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "https://framer.com/m/Supabase-XF1OWS.js@Fd4y9TpKlvtR3IsmcSvR"
 
 type Totals = {
-    visits: number
-    visitors: number
+    visits: number // unique visitors (one per account or device)
+    page_views?: number
+    visitors?: number // before the unique-visits update
     signed_in_kids: number
     login_requests: number
     video_plays: number
@@ -20,7 +21,7 @@ type Totals = {
     music_offs: number
 }
 type Kid = { id: string; nickname: string; age: number | null; joined: string; last_active: string; points: number; stickers: number }
-type Grownup = { id: string; email: string; joined: string; last_sign_in: string | null; consent: "verified" | "pending" | "revoked" | "none"; children: Kid[] }
+type Grownup = { id: string; email: string; name?: string | null; points?: number; stickers?: number; joined: string; last_sign_in: string | null; consent: "verified" | "pending" | "revoked" | "none"; children: Kid[] }
 type Day = { day: string; visits: number; video: number; games: number; downloads: number }
 type Stats = {
     from: string
@@ -49,7 +50,7 @@ const COMMANDMENTS = [
 const SERIES = "#3987e5"
 const DEVICE_COLORS: Record<string, string> = { phone: "#3987e5", tablet: "#d95926", desktop: "#199e70", unknown: "#6b7690" }
 const METRICS: { key: keyof Day; label: string }[] = [
-    { key: "visits", label: "Visits" },
+    { key: "visits", label: "Unique visits" },
     { key: "video", label: "Video plays" },
     { key: "games", label: "Game plays" },
     { key: "downloads", label: "Lesson downloads" },
@@ -165,12 +166,12 @@ function People() {
         const sb: any = supabase || (window as any).supabase
         if (!sb?.rpc) return
         sb.rpc("sunday_school_people").then(({ data, error }: any) => {
-            if (error) setErr(/does not exist|Could not find/i.test(error.message) ? "Run 003_admin_people.sql in Supabase (SQL Editor) to see the people list, then refresh." : error.message)
+            if (error) setErr(/does not exist|Could not find/i.test(error.message) ? "Run 005_grownup_rewards.sql in Supabase (SQL Editor) to see the people list, then refresh." : error.message)
             else setPeople((data || []) as Grownup[])
         })
     }, [])
     const needle = q.trim().toLowerCase()
-    const hitG = (g: Grownup) => !needle || (g.email || "").toLowerCase().includes(needle)
+    const hitG = (g: Grownup) => !needle || (g.email || "").toLowerCase().includes(needle) || (g.name || "").toLowerCase().includes(needle)
     const hitK = (k: Kid) => !needle || k.nickname.toLowerCase().includes(needle)
     const kids = (people || []).reduce((n, g) => n + g.children.length, 0)
     const flat = useMemo(() => {
@@ -182,12 +183,16 @@ function People() {
         const at = (r: (typeof rows)[number]) => +new Date(r.role === "child" ? r.k.joined : r.g.joined)
         return rows.sort((a, b) => at(b) - at(a))
     }, [people])
+    const halo = (n?: number) => (n == null ? "–" : `${n} Halo ${n === 1 ? "Point" : "Points"}`)
+    const stick = (n?: number) => (n == null ? "–" : `${n} ${n === 1 ? "sticker" : "stickers"}`)
     const grownRow = (g: Grownup) => (
         <tr key={g.id} className="sa-pg">
             <td><span className="sa-role g">Grown-up</span></td>
+            <td>{g.name || <span className="sa-of">No name yet</span>}</td>
             <td>{g.email}</td>
-            <td>{CONSENT[g.consent]}</td>
-            <td>{g.children.length ? `${g.children.length} ${g.children.length === 1 ? "child" : "children"}` : "No children yet"}</td>
+            <td>{halo(g.points)}</td>
+            <td>{stick(g.stickers)}</td>
+            <td>{CONSENT[g.consent]} · {g.children.length ? `${g.children.length} ${g.children.length === 1 ? "child" : "children"}` : "no children"}</td>
             <td>{when(g.joined)}</td>
             <td>{when(g.last_sign_in)}</td>
         </tr>
@@ -195,9 +200,11 @@ function People() {
     const kidRow = (k: Kid, g: Grownup, nested: boolean) => (
         <tr key={k.id} className={nested ? "sa-pk nested" : "sa-pk"}>
             <td><span className="sa-role c">Child</span></td>
-            <td>{nested ? "↳ " : ""}{k.nickname}{k.age ? `, ${k.age}` : ""}{nested ? "" : <span className="sa-of"> · {g.email}</span>}</td>
-            <td>{k.points} Halo {k.points === 1 ? "Point" : "Points"}</td>
-            <td>{k.stickers} {k.stickers === 1 ? "sticker" : "stickers"}</td>
+            <td>{nested ? "↳ " : ""}{k.nickname}{k.age ? `, ${k.age}` : ""}</td>
+            <td>{nested ? "" : <span className="sa-of">{g.name ? `${g.name} · ` : ""}{g.email}</span>}</td>
+            <td>{halo(k.points)}</td>
+            <td>{stick(k.stickers)}</td>
+            <td></td>
             <td>{when(k.joined)}</td>
             <td>{when(k.last_active)}</td>
         </tr>
@@ -210,7 +217,7 @@ function People() {
                     <p className="sa-note">{people ? `${fmt(people.length)} grown-ups · ${fmt(kids)} children` : err ? "" : "Loading…"}</p>
                 </div>
                 <div className="sa-tools">
-                    <input className="sa-search" placeholder="Search email or nickname" value={q} onChange={(e) => setQ(e.target.value)} />
+                    <input className="sa-search" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
                     {!grouped && (["all", "grownup", "child"] as const).map((r) => (
                         <button key={r} className="sa-pill" aria-pressed={role === r} onClick={() => setRole(r)}>
                             {r === "all" ? "Everyone" : r === "grownup" ? "Grown-ups" : "Children"}
@@ -224,7 +231,7 @@ function People() {
             {people && !!people.length && (
                 <div className="sa-pwrap">
                     <table className="sa-table sa-ptable">
-                        <thead><tr><th>Role</th><th>Who</th><th>{grouped || role !== "child" ? "Status" : "Halo"}</th><th>{grouped || role !== "child" ? "Family" : "Stickers"}</th><th>Joined</th><th>Last active</th></tr></thead>
+                        <thead><tr><th>Role</th><th>Name</th><th>Email</th><th>Halo</th><th>Stickers</th><th>Status</th><th>Joined</th><th>Last active</th></tr></thead>
                         <tbody>
                             {grouped
                                 ? people.filter((g) => hitG(g) || g.children.some(hitK)).flatMap((g) => [grownRow(g), ...g.children.filter((k) => hitG(g) || hitK(k)).map((k) => kidRow(k, g, true))])
@@ -381,7 +388,7 @@ export default function SundayAdmin() {
             {stats && T && (
                 <>
                     <div className="sa-kpis">
-                        <div className="sa-card sa-kpi"><div className="l">Visits</div><div className="v">{fmt(T.visits)}</div><div className="s">{fmt(T.visitors)} visitors</div></div>
+                        <div className="sa-card sa-kpi"><div className="l">Unique visits</div><div className="v">{fmt(T.visits)}</div><div className="s">{T.page_views != null ? `different people · ${fmt(T.page_views)} page views` : "Run the updated analytics SQL"}</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Signed-in kids</div><div className="v">{fmt(T.signed_in_kids)}</div><div className="s">{fmt(T.login_requests)} login emails sent</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Video plays</div><div className="v">{fmt(T.video_plays)}</div><div className="s">The Ten Commandments</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Game plays</div><div className="v">{fmt(T.game_starts)}</div><div className="s">{fmt(T.games_finished)} finished · all games</div></div>
@@ -411,7 +418,7 @@ export default function SundayAdmin() {
                                     </button>
                                     {showTable && (
                                         <table className="sa-table">
-                                            <thead><tr><th>Day</th><th>Visits</th><th>Video</th><th>Game plays</th><th>Downloads</th></tr></thead>
+                                            <thead><tr><th>Day</th><th>Unique visits</th><th>Video</th><th>Game plays</th><th>Downloads</th></tr></thead>
                                             <tbody>
                                                 {[...stats.daily].reverse().map((d) => (
                                                     <tr key={d.day}><td>{dayLabel(d.day)}</td><td>{d.visits}</td><td>{d.video}</td><td>{d.games}</td><td>{d.downloads}</td></tr>
@@ -428,9 +435,9 @@ export default function SundayAdmin() {
                             </div>
                             <div className="sa-card sa-games">
                                 <p className="sa-title">Games</p>
-                                <p className="sa-note">Visitors who played each game, how many times it was played, and how many plays were finished.</p>
+                                <p className="sa-note">Unique players of each game (each child and grown-up counted once), how many times it was played, and how many plays were finished.</p>
                                 <table className="sa-table">
-                                    <thead><tr><th>Game</th><th>Players</th><th>Plays</th><th>Finished</th><th>Finish rate</th></tr></thead>
+                                    <thead><tr><th>Game</th><th>Unique players</th><th>Plays</th><th>Finished</th><th>Finish rate</th></tr></thead>
                                     <tbody>
                                         {GAMES.map((g) => {
                                             const r = stats.games?.find((x) => x.game === g.key)

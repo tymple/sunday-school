@@ -76,6 +76,12 @@ export const api = {
         const row = Array.isArray(data) ? data[0] : data
         return row as { granted: boolean; halo: number; sticker_id: string | null }
     },
+    async grantAdult(reward: string) {
+        const { data, error } = await sb().rpc("sunday_grant_adult_reward", { p_reward: reward })
+        if (error) throw error
+        const row = Array.isArray(data) ? data[0] : data
+        return row as { granted: boolean; halo: number; sticker_id: string | null }
+    },
     async place(childId: string, sticker: string, x: number, y: number, rotation: number) {
         const row = { child_id: childId, sticker_id: sticker, x, y, rotation, updated_at: new Date().toISOString() }
         const { error } = await sb().from("sunday_sticker_placements").upsert(row, { onConflict: "child_id,sticker_id" })
@@ -143,6 +149,10 @@ export async function signOut() {
     setPlayer({ kind: "none" })
 }
 export const activeChild = () => (player.kind === "child" ? player.child : null)
+/** Who is playing, for the admin page's unique players: a child profile's id, or "adult"; nothing for guests. */
+export const playerTag = () => (player.kind === "child" ? player.child.id : player.kind === "adult" ? "adult" : undefined)
+/** Rewards go to the server for a child profile and for a signed-in grown-up playing as themselves. */
+export const earnsOnServer = () => player.kind === "child" || player.kind === "adult"
 
 /** localStorage key for game state: one per child, plain for guests (so guest play works as before). */
 export const playerKey = (base: string) => (player.kind === "child" ? `${base}:${player.child.id}` : player.kind === "adult" ? `${base}:adult` : base)
@@ -174,9 +184,9 @@ export function syncPlacements(placed: Record<string, { x: number; y: number; r:
 /** Award at the existing award moment. Children: server grant (once per child). Guests: undefined → device logic. */
 export async function grantReward(reward: string) {
     const c = activeChild()
-    if (!c) return undefined
+    if (!c && player.kind !== "adult") return undefined
     try {
-        const r = await api.grant(c.id, reward)
+        const r = c ? await api.grant(c.id, reward) : await api.grantAdult(reward)
         // the server's Halo is the truth; keep this device's copy in step with it
         try {
             const k = playerKey("ss-ft-progress")
@@ -190,6 +200,31 @@ export async function grantReward(reward: string) {
     } catch {
         return null
     }
+}
+
+/** A grown-up playing as themselves: rewards earned on this device before they were kept on the server are granted
+ *  now (the server's rules still apply, each once), then their server Halo and stickers join this device's copy. */
+async function hydrateAdult() {
+    const k = "ss-ft-progress:adult"
+    try {
+        const p = JSON.parse(localStorage.getItem(k) || "{}")
+        const st: string[] = p.stickers || []
+        const owed = [
+            ...((p.done?.chicago?.rounds || []) as number[]).map((r) => `chicago_round_${r + 1}`),
+            ...(st.includes("tenny") ? ["chicago_all_rounds"] : []),
+            ...(st.includes("feed-the-village") ? ["salt_feed_village"] : []),
+            ...(st.includes("all-66-books") ? ["timbuktu_all_books"] : []),
+        ]
+        for (const r of owed) await api.grantAdult(r).catch(() => null)
+        const { data, error } = await sb().from("sunday_adult_rewards").select("reward_key,points,sticker_id")
+        if (error || !data) return
+        const q = JSON.parse(localStorage.getItem(k) || "{}")
+        const server = data.map((r: any) => r.sticker_id).filter(Boolean)
+        q.stickers = [...new Set([...(q.stickers || []), ...server])]
+        q.halo = Math.max(q.halo || 0, Math.min(100, data.reduce((n: number, r: any) => n + (r.points || 0), 0)))
+        localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...q }))
+        window.dispatchEvent(new Event("ss-progress-loaded"))
+    } catch {}
 }
 
 /** Load a child's saved Halo, stickers, placements and progress into this device's per-child copy. */
@@ -332,6 +367,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         }
         setPlayer({ kind: "adult", avatar: a, name })
         setStage("play")
+        hydrateAdult()
     }
     const pickChild = (c: Child) => {
         try {

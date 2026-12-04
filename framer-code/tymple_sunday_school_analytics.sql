@@ -1,5 +1,6 @@
 -- Sunday School analytics (tymple.com/sunday -> tymple.com/admin > Macro Edits > Growth > Sunday School)
--- 2026-11-29; every game counted, with a per-game breakdown, 2026-12-04. Safe to run more than once.
+-- 2026-11-29; every game counted, with a per-game breakdown, 2026-12-04; unique visits and unique players,
+-- 2026-12-04. Safe to run more than once.
 --
 -- The Sunday page writes one row per thing that happens (a visit, a video play, a game,
 -- an answer, a lesson download...). Anyone visiting can ADD rows (the login page is seen
@@ -53,10 +54,15 @@ begin
         raise exception 'Super Admins only.';
     end if;
 
+    -- who: a visitor is the signed-in account, else this device's visitor id (detail.vid, kept in localStorage),
+    -- else (older rows) the browser tab's session. A player is the same, narrowed to who was playing (detail.pl:
+    -- a child profile's id, or 'adult'), so two children on one grown-up's account are two players.
     -- a game's start / finish: Hop to It, Tenny! on the landing page (game_*), Chicago on the field trip
     -- (ft_game_*), and the other field-trip places (ft_place_*, with the place in detail->>'place')
     with e as (
         select *,
+            coalesce(user_id::text, detail->>'vid', session_id) as who,
+            coalesce(user_id::text, detail->>'vid', session_id) || coalesce(':' || (detail->>'pl'), '') as player,
             event in ('game_start', 'ft_game_start', 'ft_place_start') as g_start,
             event in ('game_complete', 'ft_game_complete', 'ft_place_complete') as g_done,
             case when event in ('game_start', 'game_complete') then 'tenny'
@@ -68,8 +74,8 @@ begin
     select jsonb_build_object(
         'from', v_from,
         'totals', jsonb_build_object(
-            'visits',           (select count(*) from e where event = 'page_view'),
-            'visitors',         (select count(distinct session_id) from e where event = 'page_view'),
+            'visits',           (select count(distinct who) from e where event = 'page_view'),
+            'page_views',       (select count(*) from e where event = 'page_view'),
             'signed_in_kids',   (select count(distinct user_id) from e where event = 'page_view' and user_id is not null),
             'login_requests',   (select count(*) from e where event = 'login_request'),
             'video_plays',      (select count(*) from e where event = 'video_play'),
@@ -81,14 +87,14 @@ begin
             'lesson_downloads', (select count(*) from e where event = 'lesson_download'),
             'music_offs',       (select count(*) from e where event = 'music_toggle' and not (detail->>'on')::boolean)
         ),
-        -- each step counts visitors (sessions), so the funnel narrows honestly
+        -- each step counts unique visitors, so the funnel narrows honestly
         'funnel', jsonb_build_array(
-            jsonb_build_object('step', 'Visited',          'n', (select count(distinct session_id) from e where event = 'page_view')),
-            jsonb_build_object('step', 'Signed in',        'n', (select count(distinct session_id) from e where event = 'page_view' and user_id is not null)),
-            jsonb_build_object('step', 'Played the video', 'n', (select count(distinct session_id) from e where event = 'video_play')),
-            jsonb_build_object('step', 'Played a game',    'n', (select count(distinct session_id) from e where g_start)),
-            jsonb_build_object('step', 'Finished a game',  'n', (select count(distinct session_id) from e where g_done)),
-            jsonb_build_object('step', 'Downloaded lesson','n', (select count(distinct session_id) from e where event = 'lesson_download'))
+            jsonb_build_object('step', 'Visited',          'n', (select count(distinct who) from e where event = 'page_view')),
+            jsonb_build_object('step', 'Signed in',        'n', (select count(distinct who) from e where event = 'page_view' and user_id is not null)),
+            jsonb_build_object('step', 'Played the video', 'n', (select count(distinct who) from e where event = 'video_play')),
+            jsonb_build_object('step', 'Played a game',    'n', (select count(distinct who) from e where g_start)),
+            jsonb_build_object('step', 'Finished a game',  'n', (select count(distinct who) from e where g_done)),
+            jsonb_build_object('step', 'Downloaded lesson','n', (select count(distinct who) from e where event = 'lesson_download'))
         ),
         'daily', coalesce((
             select jsonb_agg(jsonb_build_object(
@@ -97,7 +103,7 @@ begin
             ) order by d.day)
             from (
                 select g.day::date as day,
-                    count(*) filter (where e.event = 'page_view')       as visits,
+                    count(distinct e.who) filter (where e.event = 'page_view') as visits,
                     count(*) filter (where e.event = 'video_play')      as video,
                     count(*) filter (where e.g_start)                   as games,
                     count(*) filter (where e.event = 'lesson_download') as downloads
@@ -116,12 +122,12 @@ begin
                 group by 1
             ) c
         ), '[]'::jsonb),
-        -- each game: visitors who played it, plays, and plays finished
+        -- each game: unique players, plays, and plays finished
         'games', coalesce((
             select jsonb_agg(jsonb_build_object('game', g.game, 'players', g.players, 'starts', g.starts, 'finishes', g.finishes) order by g.starts desc)
             from (
                 select game,
-                    count(distinct session_id) filter (where g_start) as players,
+                    count(distinct player) filter (where g_start) as players,
                     count(*) filter (where g_start) as starts,
                     count(*) filter (where g_done) as finishes
                 from e where game is not null
@@ -130,7 +136,7 @@ begin
         ), '[]'::jsonb),
         'devices', coalesce((
             select jsonb_object_agg(coalesce(device, 'unknown'), n)
-            from (select device, count(distinct session_id) as n from e where event = 'page_view' group by device) x
+            from (select device, count(distinct who) as n from e where event = 'page_view' group by device) x
         ), '{}'::jsonb),
         'recent', coalesce((
             select jsonb_agg(r order by r.created_at desc)

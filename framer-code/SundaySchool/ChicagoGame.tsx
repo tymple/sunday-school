@@ -6,7 +6,7 @@
 // all four rounds earns the Tenny sticker. Playing again always starts the next round not yet finished.
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
+import { activeChild, earnsOnServer, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 // ---------------------------------------------------------------- data (same files as the original game)
@@ -490,7 +490,7 @@ export default function ChicagoGame({
                     if (got && heard) await mamaSay(base, "school-halo", { sound }) // Halo Points went up (the sticker line plays when it's peeled onto the board)
                 })()
                 // a signed-in child: the server grants each round's point once, and the sticker only once it holds all four
-                if (activeChild() && got)
+                if (earnsOnServer() && got)
                     grantReward(`chicago_round_${round + 1}`).then(async (r) => {
                         if (r && !r.granted) setAward(null)
                         if (got.rounds >= VERSIONS.length) {

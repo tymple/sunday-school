@@ -5,7 +5,7 @@
 // No quiz, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
-import { activeChild, grantReward, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
+import { activeChild, earnsOnServer, grantReward, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
@@ -478,7 +478,7 @@ function DragPlace({
                             sticker = true
                             setResult((r) => (r ? { ...r, sticker: true } : r))
                         }
-                        if (activeChild()) grantReward(badge.reward)
+                        if (earnsOnServer()) grantReward(badge.reward)
                     }
                     p.places = { ...(p.places || {}), [id]: rec } // no points: prototypes
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
