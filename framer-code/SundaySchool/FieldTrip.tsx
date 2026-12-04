@@ -780,6 +780,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
                             cloudBg={cloudBg}
                             onTrack={onTrack}
                             onMap={onBack}
+                            onBoard={onHalo}
                             onSchool={() => turn("school")}
                             parked={outBack}
                             PlayButton={PlayButton}
@@ -789,7 +790,7 @@ function DestinationScene({ base, dest, landing, onBack, onHome, game, quick, so
                 </div>
             ) : (PLACE_IDS as string[]).includes(dest.id) && game ? (
                 <div className="ft-scene-live">
-                    <PlaceGame base={base} id={dest.id as PlaceId} sound={sound} quick={quick} dingSrc={`${game.game}/sfx/ding.mp3`} PlayButton={PlayButton} onTrack={onTrack} onMap={onBack} bigMama={game.bigMama} />
+                    <PlaceGame base={base} id={dest.id as PlaceId} sound={sound} quick={quick} dingSrc={`${game.game}/sfx/ding.mp3`} PlayButton={PlayButton} onTrack={onTrack} onMap={onBack} onBoard={onHalo} bigMama={game.bigMama} />
                 </div>
             ) : dest.scene ? (
                 <img className="ft-scene-plate" src={`${base}${dest.scene}`} alt={`${dest.label}, ground level`} draggable={false} />

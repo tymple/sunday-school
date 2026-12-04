@@ -8,6 +8,7 @@ import * as React from "react"
 import { activeChild, grantReward, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
+import { fireTympleConfetti } from "./ChicagoGame.tsx"
 import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
 
 export type PlaceId = "baa" | "salt" | "timbuktu" | "bird-island" | "happy-valley" | "palmas"
@@ -142,6 +143,7 @@ function DragPlace({
     PlayButton,
     onTrack,
     onMap,
+    onBoard,
     bigMama,
 }: {
     base: string
@@ -153,6 +155,7 @@ function DragPlace({
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    onBoard?: () => void // open My Stickers, where a new sticker peels onto the corkboard
     bigMama?: string
 }) {
     const vp = useViewport()
@@ -480,7 +483,10 @@ function DragPlace({
                     p.places = { ...(p.places || {}), [id]: rec } // no points: prototypes
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
                     syncFieldTrip()
-                    if (sticker) window.dispatchEvent(new Event("ss-progress-loaded"))
+                    if (sticker) {
+                        window.dispatchEvent(new Event("ss-progress-loaded"))
+                        fireTympleConfetti()
+                    }
                 } catch {}
             }, quick ? 200 : 900)
             return () => clearTimeout(t)
@@ -751,8 +757,14 @@ function DragPlace({
                         // a basket with another just below it (the phone's first row) shows its counts above itself,
                         // so they never cover the baskets of the row underneath
                         const above = rules.targets.some((u) => u !== t && u.box[1] >= t.box[3] - 4 && u.box[1] - t.box[3] < 80 && u.box[0] < t.box[2] && u.box[2] > t.box[0])
+                        // baskets side by side with little room between them: one wide pill each would run into the next,
+                        // so the counts stack (fish over bread) on the front of the basket instead
+                        const gap = Math.min(...rules.targets.filter((u) => u !== t && Math.abs(u.box[1] - t.box[1]) < 40).map((u) => Math.abs((u.box[0] + u.box[2]) / 2 - (t.box[0] + t.box[2]) / 2)), Infinity)
+                        const fs = portrait ? bw * 0.2 : Math.max(15, bw * 0.17)
+                        const tight = !portrait && !above && gap < fs * 8
+                        const tfs = tight ? Math.max(14, Math.min(fs, gap * 0.16)) : fs
                         return (
-                            <div key={`c-${t.id}`} className={`pg-tally ${full ? "pg-full" : ""} ${portrait ? "pg-stack" : ""} ${above ? "pg-above" : ""}`} style={{ left: (t.box[0] + t.box[2]) / 2, top: above ? t.box[1] + 6 : t.box[3] - (portrait ? 26 : 6), fontSize: portrait ? bw * 0.2 : Math.max(15, bw * 0.17) }} aria-hidden="true">
+                            <div key={`c-${t.id}`} className={`pg-tally ${full ? "pg-full" : ""} ${portrait || tight ? "pg-stack" : ""} ${above ? "pg-above" : ""} ${tight ? "pg-onfront" : ""}`} style={{ left: (t.box[0] + t.box[2]) / 2, top: above ? t.box[1] + 6 : tight ? t.box[3] - 4 : t.box[3] - (portrait ? 26 : 6), fontSize: tfs }} aria-hidden="true">
                                 <span>
                                     <img src={`${base}${P.fish.src}`} alt="" />
                                     {f}/{SALT_NEED.fish}
@@ -834,8 +846,13 @@ function DragPlace({
                     <p className="pg-time">{mmss(result.ms)}</p>
                     {result.best && <p className="pg-best">New personal best!</p>}
                     <p className="pg-filled">10 baskets filled!</p>
-                    {result.sticker && <p className="pg-stick">The Feed the Village badge is in My Stickers.</p>}
+                    {result.sticker && <p className="pg-stick">You earned the Feed the Village badge!</p>}
                     <div className="pg-row pg-col">
+                        {result.sticker && onBoard && (
+                            <button type="button" className="pg-btn pg-anton" onClick={onBoard}>
+                                Stick it on my board
+                            </button>
+                        )}
                         <button type="button" className="pg-btn pg-anton" onClick={start}>
                             Play again
                         </button>
@@ -852,8 +869,13 @@ function DragPlace({
                     </div>
                     <h2>All 66 books!</h2>
                     <p>{rules.done}</p>
-                    {result.sticker && <p className="pg-stick">The All 66 Books sticker is in My Stickers.</p>}
+                    {result.sticker && <p className="pg-stick">You earned the All 66 Books sticker!</p>}
                     <div className="pg-row pg-col">
+                        {result.sticker && onBoard && (
+                            <button type="button" className="pg-btn pg-anton" onClick={onBoard}>
+                                Stick it on my board
+                            </button>
+                        )}
                         <button type="button" className="pg-btn pg-anton" onClick={start}>
                             Play again
                         </button>
@@ -915,6 +937,7 @@ export default function PlaceGame(props: {
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    onBoard?: () => void // open My Stickers, where a new sticker peels onto the corkboard
     bigMama?: string
 }) {
     const data = usePlaces(props.base)
@@ -1014,7 +1037,7 @@ const CSS = `
 /* Salt: the tallies under the baskets, the timer cloud, the completion card */
 .pg-tally{position:absolute;z-index:7;transform:translate(-50%,0);display:flex;gap:.35em;align-items:center;padding:.18em .45em;border-radius:999px;background:rgba(250,245,237,.95);box-shadow:0 2px 6px rgba(0,0,0,.25);font-weight:900;font-family:Nunito,sans-serif;line-height:1;color:#242222;white-space:nowrap;pointer-events:none}
 .pg-tally span{display:flex;align-items:center;gap:.12em}
-.pg-tally.pg-above{transform:translate(-50%,-100%)}
+.pg-tally.pg-above,.pg-tally.pg-onfront{transform:translate(-50%,-100%)}
 .pg-tally.pg-stack{flex-direction:column;gap:.08em;border-radius:.6em;padding:.22em .4em;align-items:flex-start}
 .pg-tally img{height:1em;width:auto}
 .pg-full{background:#e3f5e9;color:#006b34}

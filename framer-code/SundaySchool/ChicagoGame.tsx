@@ -300,6 +300,7 @@ export default function ChicagoGame({
     onTrack,
     onMap,
     onSchool,
+    onBoard,
     parked = false,
     PlayButton,
 }: {
@@ -313,6 +314,7 @@ export default function ChicagoGame({
     cloudBg: string
     onTrack?: (e: string, d?: Record<string, any>) => void
     onMap: () => void
+    onBoard?: () => void // open My Stickers, where a new sticker peels onto the corkboard
     onSchool?: () => void // turn around: the Sunday School building across the road
     parked?: boolean // we came out of the school's back doors: the bus is already parked, straight to PLAY
     PlayButton: React.ComponentType<{ base: string; onClick: () => void; label?: string }>
@@ -710,7 +712,12 @@ export default function ChicagoGame({
                             </div>
                         )}
                         <div className="cg-row">
-                            <button type="button" className="cg-btn" onClick={nextRound}>
+                            {award?.sticker && onBoard && (
+                                <button type="button" className="cg-btn" onClick={onBoard}>
+                                    Stick it on my board
+                                </button>
+                            )}
+                            <button type="button" className={`cg-btn ${award?.sticker && onBoard ? "cg-ghost" : ""}`} onClick={nextRound}>
                                 Play Round {upNext + 1}
                             </button>
                             {onSchool && (
