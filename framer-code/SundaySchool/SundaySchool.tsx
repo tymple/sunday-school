@@ -233,6 +233,64 @@ function track(event: string, detail: Record<string, any> = {}, once = false) {
     } catch {}
 }
 
+// Time on the page: the seconds it's on screen and in use (no tap, key, scroll or video for 15 minutes counts as away),
+// sent as one small row each time the page is hidden or closed. Nothing runs while it's open: it only notes the clock
+// when the page shows, hides, or is touched. The row goes with fetch's keepalive, so the browser finishes sending it
+// after the page has gone, and nobody waits for it.
+const IDLE_MS = 15 * 60e3
+function startVisitClock() {
+    let from = document.visibilityState === "visible" ? performance.now() : 0 // when the current stretch began
+    let last = performance.now() // last sign of someone there
+    let acc = 0 // ms not yet sent
+    const close = (now: number) => {
+        if (from) acc += Math.max(0, Math.min(now, last + IDLE_MS) - from)
+        from = 0
+    }
+    const active = () => {
+        const now = performance.now()
+        if (from && now - last > IDLE_MS) {
+            close(now)
+            from = now
+        } else if (!from && document.visibilityState === "visible") from = now
+        last = now
+    }
+    const send = () => {
+        close(performance.now())
+        const s = Math.round(acc / 1000)
+        acc = 0
+        if (s < 1) return
+        const row = { session_id: sessionId(), event: "time_on_page", detail: { s, vid: visitorId(), ...(playerTag() ? { pl: playerTag() } : {}) }, device: deviceKind() }
+        try {
+            const db = sb()
+            const url = db?.supabaseUrl, key = db?.supabaseKey
+            if (url && key) {
+                fetch(`${url}/rest/v1/sunday_events`, {
+                    method: "POST",
+                    keepalive: true,
+                    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+                    body: JSON.stringify(row),
+                }).catch(() => {})
+            } else track("time_on_page", { s })
+        } catch {}
+    }
+    const vis = () => {
+        if (document.visibilityState === "hidden") send()
+        else (last = performance.now()), (from = last)
+    }
+    const evs = ["pointerdown", "keydown", "scroll", "wheel", "touchstart"]
+    evs.forEach((e) => window.addEventListener(e, active, { passive: true, capture: true }))
+    document.addEventListener("play", active, true) // a video or song starting
+    document.addEventListener("visibilitychange", vis)
+    window.addEventListener("pagehide", send)
+    return () => {
+        send()
+        evs.forEach((e) => window.removeEventListener(e, active, { capture: true } as any))
+        document.removeEventListener("play", active, true)
+        document.removeEventListener("visibilitychange", vis)
+        window.removeEventListener("pagehide", send)
+    }
+}
+
 // ---------------------------------------------------------------- shared helpers
 function useFonts() {
     useEffect(() => {
@@ -1620,7 +1678,8 @@ function SundaySchoolPage() {
     useEffect(() => {
         if (session !== "loading") track("page_view", { logged_in: session === "in" }, true)
     }, [session])
-    const openNotebook = (from: DOMRect | null) => {
+    useEffect(() => startVisitClock(), [])
+    const openNotebook =(from: DOMRect | null) => {
         track("notebook_open")
         setNbOrigin(from)
         setNbOpen(true)

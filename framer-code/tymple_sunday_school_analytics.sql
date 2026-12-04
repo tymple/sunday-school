@@ -1,6 +1,6 @@
 -- Sunday School analytics (tymple.com/sunday -> tymple.com/admin > Macro Edits > Growth > Sunday School)
 -- 2026-11-29; every game counted, with a per-game breakdown, 2026-12-04; unique visits and unique players,
--- 2026-12-04. Safe to run more than once.
+-- 2026-12-04; average time per visit, 2026-12-04. Safe to run more than once.
 --
 -- The Sunday page writes one row per thing that happens (a visit, a video play, a game,
 -- an answer, a lesson download...). Anyone visiting can ADD rows (the login page is seen
@@ -70,6 +70,13 @@ begin
                  when event in ('ft_place_start', 'ft_place_complete') then coalesce(detail->>'place', 'other')
             end as game
         from public.sunday_events where created_at >= v_from
+    ),
+    -- time on the page: each visit (a browser tab's session) sends the seconds it was on screen and in use, every time
+    -- it's hidden or closed; a visit's time is the sum (one send capped at 4 hours, in case a screen was left on)
+    t as (
+        select session_id, max(device) as device, sum(least((detail->>'s')::numeric, 14400)) as secs
+        from e where event = 'time_on_page' and detail->>'s' ~ '^[0-9]+(\.[0-9]+)?$'
+        group by session_id
     )
     select jsonb_build_object(
         'from', v_from,
@@ -85,8 +92,14 @@ begin
             'answers_wrong',    (select count(*) from e where event = 'answer' and not (detail->>'correct')::boolean),
             'notebook_opens',   (select count(*) from e where event = 'notebook_open'),
             'lesson_downloads', (select count(*) from e where event = 'lesson_download'),
-            'music_offs',       (select count(*) from e where event = 'music_toggle' and not (detail->>'on')::boolean)
+            'music_offs',       (select count(*) from e where event = 'music_toggle' and not (detail->>'on')::boolean),
+            'avg_seconds',      (select round(avg(secs))::int from t),
+            'timed_visits',     (select count(*) from t)
         ),
+        'time_by_device', coalesce((
+            select jsonb_object_agg(coalesce(device, 'unknown'), jsonb_build_object('avg_seconds', round(a)::int, 'visits', n))
+            from (select device, avg(secs) as a, count(*) as n from t group by device) x
+        ), '{}'::jsonb),
         -- each step counts unique visitors, so the funnel narrows honestly
         'funnel', jsonb_build_array(
             jsonb_build_object('step', 'Visited',          'n', (select count(distinct who) from e where event = 'page_view')),
@@ -142,7 +155,7 @@ begin
             select jsonb_agg(r order by r.created_at desc)
             from (
                 select e.created_at, e.event, e.detail, e.device, (e.user_id is not null) as signed_in
-                from e order by e.created_at desc limit 40
+                from e where e.event <> 'time_on_page' order by e.created_at desc limit 40
             ) r
         ), '[]'::jsonb)
     ) into v;

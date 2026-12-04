@@ -202,6 +202,37 @@ export async function grantReward(reward: string) {
     }
 }
 
+/** Halo Points for finishing a field trip place (the first time; Salt's badge has none). Timbuktu's reward is the same
+ *  one that brings its sticker. */
+export const PLACE_POINTS: Record<string, { points: number; reward: string }> = {
+    timbuktu: { points: 5, reward: "timbuktu_all_books" },
+    baa: { points: 1, reward: "baa_done" },
+    "bird-island": { points: 1, reward: "bird_island_done" },
+    palmas: { points: 1, reward: "palmas_done" },
+    "happy-valley": { points: 1, reward: "happy_valley_done" },
+}
+/** A place finished: its Halo Points go on this device's copy once (the number returned; 0 if already given), and to the
+ *  server for a signed-in child or grown-up, whose total then replaces this device's. Call after the place's own save. */
+export function awardPlace(place: string): number {
+    const pp = PLACE_POINTS[place]
+    if (!pp) return 0
+    let got = 0
+    try {
+        const k = playerKey("ss-ft-progress")
+        const p = JSON.parse(localStorage.getItem(k) || "{}")
+        const paid: string[] = p.paid || []
+        if (!paid.includes(pp.reward)) {
+            p.paid = [...paid, pp.reward]
+            p.halo = Math.min(100, (p.halo || 0) + pp.points)
+            got = pp.points
+            localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
+            window.dispatchEvent(new Event("ss-progress-loaded"))
+        }
+    } catch {}
+    if (earnsOnServer()) grantReward(pp.reward)
+    return got
+}
+
 /** A grown-up playing as themselves: rewards earned on this device before they were kept on the server are granted
  *  now (the server's rules still apply, each once), then their server Halo and stickers join this device's copy. */
 async function hydrateAdult() {
@@ -214,6 +245,7 @@ async function hydrateAdult() {
             ...(st.includes("tenny") ? ["chicago_all_rounds"] : []),
             ...(st.includes("feed-the-village") ? ["salt_feed_village"] : []),
             ...(st.includes("all-66-books") ? ["timbuktu_all_books"] : []),
+            ...((p.paid || []) as string[]),
         ]
         for (const r of owed) await api.grantAdult(r).catch(() => null)
         const { data, error } = await sb().from("sunday_adult_rewards").select("reward_key,points,sticker_id")

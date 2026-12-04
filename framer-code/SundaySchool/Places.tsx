@@ -5,7 +5,7 @@
 // No quiz, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
-import { activeChild, earnsOnServer, grantReward, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
+import { activeChild, awardPlace, earnsOnServer, grantReward, PLACE_POINTS, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
@@ -425,7 +425,7 @@ function DragPlace({
     // Salt's stopwatch: runs while playing, pauses while the tab is hidden, stops on the tenth basket
     const clock = useRef({ acc: 0, from: 0 })
     const [, setTick] = useState(0)
-    const [result, setResult] = useState<{ ms: number; best: boolean; sticker: boolean } | null>(null)
+    const [result, setResult] = useState<{ ms: number; best: boolean; sticker: boolean; points: number } | null>(null)
     const running = id === "salt" && phase === "play" && count < rules.total
     const elapsed = () => clock.current.acc + (clock.current.from ? performance.now() - clock.current.from : 0)
     useEffect(() => {
@@ -469,8 +469,8 @@ function DragPlace({
                         rec.best = prev ? Math.min(prev, Math.round(ms)) : Math.round(ms)
                     }
                     const badge = PLACE_BADGE[id]
+                    setResult({ ms, best: id === "salt" && !!prev && ms < prev, sticker: false, points: 0 })
                     if (badge) {
-                        setResult({ ms, best: id === "salt" && !!prev && ms < prev, sticker: false })
                         // the badge goes into My Stickers (no Halo Points)
                         const st: string[] = p.stickers || []
                         if (!st.includes(badge.sticker)) {
@@ -478,10 +478,12 @@ function DragPlace({
                             sticker = true
                             setResult((r) => (r ? { ...r, sticker: true } : r))
                         }
-                        if (earnsOnServer()) grantReward(badge.reward)
+                        if (earnsOnServer() && PLACE_POINTS[id]?.reward !== badge.reward) grantReward(badge.reward)
                     }
-                    p.places = { ...(p.places || {}), [id]: rec } // no points: prototypes
+                    p.places = { ...(p.places || {}), [id]: rec }
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
+                    const points = awardPlace(id) // Halo Points the first time (Timbuktu's come with its sticker)
+                    if (points) setResult((r) => (r ? { ...r, points } : r))
                     syncFieldTrip()
                     if (sticker) {
                         window.dispatchEvent(new Event("ss-progress-loaded"))
@@ -869,7 +871,13 @@ function DragPlace({
                     </div>
                     <h2>All 66 books!</h2>
                     <p>{rules.done}</p>
-                    {result.sticker && <p className="pg-stick">You earned the All 66 Books sticker!</p>}
+                    {result.sticker && result.points ? (
+                        <p className="pg-stick">You earned {result.points} Halo Points and the All 66 Books sticker!</p>
+                    ) : result.sticker ? (
+                        <p className="pg-stick">You earned the All 66 Books sticker!</p>
+                    ) : result.points ? (
+                        <p className="pg-stick">You earned {result.points} Halo Points!</p>
+                    ) : null}
                     <div className="pg-row pg-col">
                         {result.sticker && onBoard && (
                             <button type="button" className="pg-btn pg-anton" onClick={onBoard}>
@@ -889,6 +897,11 @@ function DragPlace({
                 <div className="pg-done" role="dialog" aria-label="Well done">
                     <h2>Well done!</h2>
                     <p>{rules.done}</p>
+                    {!!result?.points && (
+                        <p className="pg-award">
+                            <span className="pg-halo">+{result.points}</span>You earned {result.points} Halo Point{result.points > 1 ? "s" : ""}!
+                        </p>
+                    )}
                     <div className="pg-row">
                         <button type="button" className="pg-btn" onClick={start}>
                             Play again
@@ -1056,6 +1069,8 @@ const CSS = `
 .pg-time{font:400 54px/1.05 Anton,Impact,sans-serif!important;color:#70257C!important;font-variant-numeric:tabular-nums}
 .pg-best{font:900 18px/1.2 Nunito,sans-serif!important;letter-spacing:.04em;text-transform:uppercase;color:#008D45!important;animation:pg-pop .5s .3s both}
 .pg-filled{margin-top:6px!important;font:800 17px/1.3 Nunito,sans-serif!important}
+.pg-done p.pg-award{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px}
+.pg-halo{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:900 18px/1 Nunito,sans-serif;color:#242222;background:radial-gradient(circle,#fff9c4 52%,#FFE600 56%,#E6B23C 70%,transparent 72%)}
 .pg-stick{margin-top:4px!important;font:700 14px/1.3 Nunito,sans-serif!important;color:#5e5850!important}
 .pg-col{flex-direction:column;align-items:center;margin-top:14px}
 .pg-anton{min-width:220px;font:400 24px/1 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}

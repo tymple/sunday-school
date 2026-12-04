@@ -19,6 +19,8 @@ type Totals = {
     notebook_opens: number
     lesson_downloads: number
     music_offs: number
+    avg_seconds?: number | null // average time on the page per visit (a browser tab's session)
+    timed_visits?: number
 }
 type Kid = { id: string; nickname: string; age: number | null; joined: string; last_active: string; points: number; stickers: number }
 type Grownup = { id: string; email: string; name?: string | null; points?: number; stickers?: number; joined: string; last_sign_in: string | null; consent: "verified" | "pending" | "revoked" | "none"; children: Kid[] }
@@ -31,6 +33,7 @@ type Stats = {
     commandments: { n: number; right: number; wrong: number }[]
     games?: { game: string; players: number; starts: number; finishes: number }[]
     devices: Record<string, number>
+    time_by_device?: Record<string, { avg_seconds: number; visits: number }>
     recent: { created_at: string; event: string; detail: any; device: string | null; signed_in: boolean }[]
 }
 
@@ -98,7 +101,8 @@ const CSS = `
 .sa-pill{border:1px solid rgba(255,255,255,.18);background:rgba(21,32,62,.55);color:#C9D3E4;border-radius:999px;padding:8px 14px;font:500 13px/1 Outfit,Inter,sans-serif;cursor:pointer}
 .sa-pill[aria-pressed="true"]{background:#8FD8FF;color:#06223a;border-color:#8FD8FF}
 .sa-card{background:rgba(21,32,62,.72);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 20px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.sa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.sa-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.sa-tdev{margin-top:6px!important;font-size:13px!important}.sa-tdev b{font:600 20px/1.1 Outfit,Inter,sans-serif;color:#fff;margin-right:4px;font-variant-numeric:tabular-nums}
 .sa-kpi .l{color:#A9B4C8;font-size:13px}
 .sa-kpi .v{font:600 32px/1.1 Outfit,Inter,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums}
 .sa-kpi .s{color:#7F8BA3;font-size:12px;margin-top:4px}
@@ -246,6 +250,13 @@ function People() {
 
 const fmt = (n: number) => (n || 0).toLocaleString()
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
+// seconds as "4m 12s" (or "1h 5m", "38s")
+const dur = (s: number) => {
+    s = Math.max(0, Math.round(s || 0))
+    if (s < 60) return `${s}s`
+    if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`
+    return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}
 const dayLabel = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })
 
 function DailyChart({ days, metric }: { days: Day[]; metric: keyof Day }) {
@@ -353,6 +364,10 @@ export default function SundayAdmin() {
 
     const T = stats?.totals
     const answers = (T?.answers_right || 0) + (T?.answers_wrong || 0)
+    const timeByDevice = useMemo(
+        () => Object.entries(stats?.time_by_device || {}).map(([k, v]) => ({ k, ...v })).sort((a, b) => b.visits - a.visits),
+        [stats]
+    )
     const devices = useMemo(() => {
         const d = stats?.devices || {}
         const total = Object.values(d).reduce((a, b) => a + b, 0)
@@ -389,6 +404,8 @@ export default function SundayAdmin() {
                 <>
                     <div className="sa-kpis">
                         <div className="sa-card sa-kpi"><div className="l">Unique visits</div><div className="v">{fmt(T.visits)}</div><div className="s">{T.page_views != null ? `different people · ${fmt(T.page_views)} page views` : "Run the updated analytics SQL"}</div></div>
+                        <div className="sa-card sa-kpi"><div className="l">Average time per visit</div><div className="v">{T.avg_seconds != null ? dur(T.avg_seconds) : "–"}</div><div className="s">{T.timed_visits != null ? (T.timed_visits ? `on screen and in use · ${fmt(T.timed_visits)} visits timed` : "timed from Dec 4, 2026") : "Run the updated analytics SQL"}</div></div>
+                        <div className="sa-card sa-kpi"><div className="l">Time by device</div>{timeByDevice.length ? (<>{timeByDevice.map((d) => (<div key={d.k} className="s sa-tdev"><b>{dur(d.avg_seconds)}</b> {d.k[0].toUpperCase() + d.k.slice(1)} · {fmt(d.visits)} visits</div>))}</>) : (<><div className="v">–</div><div className="s">average per visit on phones, tablets and computers</div></>)}</div>
                         <div className="sa-card sa-kpi"><div className="l">Signed-in kids</div><div className="v">{fmt(T.signed_in_kids)}</div><div className="s">{fmt(T.login_requests)} login emails sent</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Video plays</div><div className="v">{fmt(T.video_plays)}</div><div className="s">The Ten Commandments</div></div>
                         <div className="sa-card sa-kpi"><div className="l">Game plays</div><div className="v">{fmt(T.game_starts)}</div><div className="s">{fmt(T.games_finished)} finished · all games</div></div>

@@ -9,7 +9,7 @@
 // here until the Shout Day instrumental arrives.
 // No points, no lives, misses never stop the music.
 import * as React from "react"
-import { playerKey, syncFieldTrip, mamaSay, mamaStop, busSfx } from "./Family.tsx"
+import { awardPlace, playerKey, syncFieldTrip, mamaSay, mamaStop, busSfx } from "./Family.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cdnFetch, cssUrl } from "./Avatar.tsx"
 
@@ -196,6 +196,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
     const vp = useViewport()
     const portrait = vp.w / vp.h < 1
     const [phase, setPhase] = useState<Phase>(quick ? "start" : "arrive")
+    const [points, setPoints] = useState(0) // Halo Points from this finish (shown on the done card)
     const [count, setCount] = useState(0) // count-in number shown
     const [hits, setHits] = useState(0)
     const [press, setPress] = useState<Record<Inst, number>>({ bongos: 0, shakers: 0, claves: 0 })
@@ -324,6 +325,7 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                     const p = JSON.parse(localStorage.getItem(k) || "{}")
                     p.places = { ...(p.places || {}), palmas: { done: true, at: new Date().toISOString() } }
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
+                    setPoints(awardPlace("palmas")) // 1 Halo Point the first time
                     syncFieldTrip()
                 } catch {}
                 return
@@ -531,6 +533,11 @@ export default function Palmas({ base, data: P, sound, quick, PlayButton, bigMam
                 <div className="pb-done" role="dialog" aria-label="You made a joyful noise">
                     <h2>You made a joyful noise!</h2>
                     <p>You kept {hits} beats with the band. Way to praise the Lord with your instruments!</p>
+                    {points > 0 && (
+                        <p className="pb-award">
+                            <span className="pb-halo">+{points}</span>You earned {points} Halo Point{points > 1 ? "s" : ""}!
+                        </p>
+                    )}
                     <div className="pb-row">
                         <button type="button" className="pb-btn" onClick={start}>
                             Play again
@@ -610,6 +617,8 @@ const CSS = `
 .pb-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(540px,92vw);background:#FAF5ED;border-radius:34px;padding:26px 26px 22px;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.7),0 22px 44px rgba(0,30,70,.35);animation:pb-pop .45s both}
 .pb-done h2{margin:0;font:400 clamp(32px,4vw,46px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#242222}
 .pb-done p{margin:10px 0 14px;font:700 17px/1.4 Nunito,sans-serif;color:#242222}
+.pb-done p.pb-award{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px}
+.pb-halo{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:900 18px/1 Nunito,sans-serif;color:#242222;background:radial-gradient(circle,#fff9c4 52%,#FFE600 56%,#E6B23C 70%,transparent 72%)}
 .pb-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .pb-btn{min-height:50px;padding:0 22px;border-radius:999px;border:3px solid #fff;background:linear-gradient(180deg,#fff38a 0%,#FFE600 50%,#e6b23c 100%);color:#242222;font:900 17px/1 Nunito,sans-serif;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 4px 10px rgba(0,30,70,.28)}
 .pb-ghost{background:#fff;color:#242222;box-shadow:0 3px 0 rgba(0,0,0,.12)}
