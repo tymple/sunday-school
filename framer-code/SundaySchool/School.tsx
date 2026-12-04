@@ -43,7 +43,7 @@ const HALL_BACK: Rect = [0, 36, 1672, 904]
 const OPEN_VIEW: Rect = [262, 218, 1358, 834]
 // on a phone the camera looks at one slice; these keep it on the thing that matters (the x it centres on, in plate px)
 const LOCKER_X = 838 // your yellow locker
-const FOCUS: Record<Room, number> = { outside: 900, hallway: 405, lockers: LOCKER_X, open: LOCKER_X } // hallway: the left-hand bank, where the locker video goes
+const FOCUS: Record<Room, number> = { outside: 864, hallway: 836, lockers: LOCKER_X, open: LOCKER_X } // outside: the doors; hallway: straight down the middle
 const fr = (r: Rect, x: number) => (x - r[0]) / (r[2] - r[0])
 const CHALK = { x: 798, y: 700, w: 92, h: 100 } // the bucket on the locker floor, in front of the lunchbox
 // Big Mama at the wheel, front-on, pulled up in the right-hand lane out front
@@ -63,6 +63,10 @@ const SPOTS: Record<Room, Spot[]> = {
         { id: "lunchbox", label: "Lunchbox", box: [786, 706, 860, 795] },
         { id: "door", label: "Stickers on your locker door", box: [884, 300, 1012, 612] },
     ],
+}
+// a phone looks straight down the hallway, so it taps the lockers on the left wall that are in that view
+const PHONE_SPOTS: Partial<Record<Room, Spot[]>> = {
+    hallway: [{ id: "lockers", label: "Find your locker", box: [626, 368, 676, 472] }],
 }
 const MERCH: Record<string, { title: string; text: string }> = {
     jacket: { title: "Letterman jacket", text: "Green and white, with the big S. A Sunday School classic." },
@@ -402,7 +406,7 @@ export default function School({
             const said = mamaSay(base, "school-chalk", { sound })
             setTimeout(() => alive.current && onChalk(), quick ? 0 : 650)
             if (!(await shutLocker())) return
-            await said // she finishes before the courtyard's own voices start
+            await Promise.race([said, wait(6000)]) // she finishes before the courtyard's own voices start (never a hang)
             if (!alive.current) return
             await outBack()
         })
@@ -464,7 +468,7 @@ export default function School({
                     />
                 )}
                 {!lock &&
-                    SPOTS[room].map((sp, i) => (
+                    ((portrait && PHONE_SPOTS[room]) || SPOTS[room]).map((sp, i) => (
                         <button
                             key={`${room}-${sp.id}-${i}`}
                             type="button"

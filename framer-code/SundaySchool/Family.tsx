@@ -942,7 +942,7 @@ export function mamaStop() {
     mamaCut = null
     cut?.()
     if (mamaEl) {
-        mamaEl.onended = mamaEl.onerror = null
+        mamaEl.onended = mamaEl.onerror = mamaEl.onpause = null
         mamaEl.pause()
     }
 }
@@ -960,7 +960,7 @@ export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQu
             if (t !== mamaTok) return res(false)
             mamaLive = false
             mamaCut = null
-            a.onended = a.onerror = null
+            a.onended = a.onerror = a.onpause = null
             res(ok)
         }
         a.onended = () => end(true)
@@ -970,6 +970,9 @@ export function mamaSay(base: string, key: string, opts: { sound?: boolean; ifQu
             if (t !== mamaTok) return
             if (!ok) return end(false)
             a.onerror = () => end(false)
+            // a phone may pause her when a video with sound starts (iOS plays one at a time): then she is done, so
+            // nothing waiting on the line is stranded (a pause at the very end is followed by `ended`)
+            a.onpause = () => setTimeout(() => !a.ended && end(false), 250)
         })
     })
 }

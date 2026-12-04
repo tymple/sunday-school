@@ -100,6 +100,26 @@ const SALT_NEED = { fish: 5, bread: 2 }
 const FISH_AT: [number, number][] = [[0.0, 0], [0.2, 5], [0.4, 0], [0.1, -14], [0.3, -12]]
 const BREAD_AT: [number, number][] = [[0.5, -2], [0.38, -20]]
 const SALT_STICKER = "feed-the-village"
+// Timbuktu: all 66 books, dealt into six piles, five of 12 (7 Old, 5 New) and the last 6 (4 Old, 2 New): a shelf
+// holds 7, and the shelves are cleared for each new pile. Sorting them all earns the "All 66 Books" sticker.
+const BOOK_SETS: [number, number][] = [[7, 5], [7, 5], [7, 5], [7, 5], [7, 5], [4, 2]]
+const BOOK_TOTAL = OLD_TESTAMENT.length + NEW_TESTAMENT.length
+const SHELF_HOLDS = 7
+const dealBooks = () => {
+    const o = shuffle(OLD_TESTAMENT), nt = shuffle(NEW_TESTAMENT)
+    let i = 0, j = 0
+    return BOOK_SETS.map(([a, b]) => {
+        const set = [...o.slice(i, i + a).map((n) => ({ n, t: "old" as const })), ...nt.slice(j, j + b).map((n) => ({ n, t: "new" as const }))]
+        i += a
+        j += b
+        return shuffle(set)
+    })
+}
+// a place's badge: the sticker it earns (into My Stickers, no Halo Points) and the reward the server records
+const PLACE_BADGE: Partial<Record<PlaceId, { sticker: string; reward: string; src: string; alt: string }>> = {
+    salt: { sticker: SALT_STICKER, reward: "salt_feed_village", src: "halo/sticker-feed-the-village.webp", alt: "The Feed the Village badge: fish and bread in a basket" },
+    timbuktu: { sticker: "all-66-books", reward: "timbuktu_all_books", src: "halo/sticker-all-66-books.webp", alt: "The All 66 Books sticker: a bookcase full of Bibles" },
+}
 const mmss = (ms: number) => {
     const t = Math.floor(ms / 1000)
     return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`
@@ -144,6 +164,9 @@ function DragPlace({
 
     const [phase, setPhase] = useState<"arrive" | "start" | "play" | "done">(quick ? "start" : "arrive")
     const [round, setRound] = useState(0)
+    // Timbuktu: the six piles of books for this game, and which pile is on the table
+    const deal = useRef(dealBooks())
+    const [bset, setBset] = useState(0)
     const [items, setItems] = useState<Item[]>([])
     const onScreenRef = useRef((l: Item[]) => l)
     const itemsRef = useRef(items)
@@ -221,11 +244,14 @@ function DragPlace({
         }
         if (id === "timbuktu") {
             const bk: BookSize = P.book || BOOK
-            const slot = (box: Box, i: number) => ({ x: box[0] + bk.pad + i * bk.step, y: box[3] - bk.lift })
+            // seven to a shelf: a little closer together where the painting's shelf is short
+            const step = (box: Box) => Math.min(bk.step, (box[2] - box[0] - bk.pad - bk.w) / (SHELF_HOLDS - 1))
+            const slot = (box: Box, i: number) => ({ x: box[0] + bk.pad + i * step(box), y: box[3] - bk.lift })
+            const before = deal.current.slice(0, bset).reduce((n, s) => n + s.length, 0)
             return {
                 instruction: "Sort the books into the Old and New Testament!",
                 counterIcon: "",
-                total: 12,
+                total: BOOK_TOTAL,
                 targets: [
                     { id: "old", box: P.old, label: "Old Testament shelf" },
                     { id: "new", box: P.new, label: "New Testament shelf" },
@@ -236,8 +262,8 @@ function DragPlace({
                     const p = slot(t.box, i)
                     return { x: p.x, y: p.y, w: bk.w, h: bk.h, lying: false }
                 },
-                count: (all) => all.filter((o) => o.placed).length,
-                done: "Every book is on its shelf! The Old Testament and the New Testament make one Bible.",
+                count: (all) => before + all.filter((o) => o.placed).length,
+                done: "All 66 books are on their shelves! The Old Testament and the New Testament make one Bible.",
             }
         }
         if (id === "bird-island") {
@@ -286,9 +312,9 @@ function DragPlace({
             count: (all) => all.filter((o) => o.gone).length,
             done: "Happy Valley is sparkling clean, and the recycling is sorted! That’s what a good neighbor does.",
         }
-    }, [id, P, base])
+    }, [id, P, base, bset])
 
-    const makeItems = useCallback((): Item[] => {
+    const makeItems = useCallback((set = 0): Item[] => {
         const mk = (o: Omit<Item, "home" | "placed">): Item => ({ ...o, home: { x: o.x, y: o.y, w: o.w, h: o.h }, placed: null })
         if (id === "baa") return P.sheep.map((s: any) => mk({ id: s.id, kind: "sheep", src: `${base}${s.src}`, x: s.x, y: s.y, w: s.w, h: s.h, label: "Sheep" }))
         if (id === "happy-valley") return P.litter.map((s: any) => mk({ id: s.id, kind: s.recycle ? "recycle" : "litter", src: `${base}${s.src}`, x: s.x, y: s.y, w: s.w, h: s.h, label: LITTER_NAMES[s.id] || (s.recycle ? "Recycling" : "Trash") }))
@@ -301,15 +327,14 @@ function DragPlace({
             })
         }
         if (id === "timbuktu") {
-            const picks = [...shuffle(OLD_TESTAMENT).slice(0, 6).map((n) => ({ n, t: "old" as const })), ...shuffle(NEW_TESTAMENT).slice(0, 6).map((n) => ({ n, t: "new" as const }))]
-            const order = shuffle(picks)
+            const order = deal.current[set] || []
             const pile: Box = P.pile
             const pb: PileBook = P.pileBook || PILE_BOOK
             const { w, h, cols } = pb
             const cx = P.pileBook ? Array.from({ length: cols }, (_, j) => pile[0] + w / 2 + (j * (pile[2] - pile[0] - w)) / Math.max(1, cols - 1)) : [pile[0] + 170, (pile[0] + pile[2]) / 2, pile[2] - 170]
             return order.map((b, i) => {
                 const st = i % cols, lvl = Math.floor(i / cols)
-                return mk({ id: `book-${i}`, kind: "book", label: b.n, testament: b.t, color: BOOK_COLORS[i % BOOK_COLORS.length], x: cx[st] - w / 2 + (lvl % 2 ? 8 : -6), y: pile[3] - 8 - (lvl + 1) * (h - 2), w, h, lying: true })
+                return mk({ id: `book-${set}-${i}`, kind: "book", label: b.n, testament: b.t, color: BOOK_COLORS[i % BOOK_COLORS.length], x: cx[st] - w / 2 + (lvl % 2 ? 8 : -6), y: pile[3] - 8 - (lvl + 1) * (h - 2), w, h, lying: true })
             })
         }
         return [] // salt: items are taken from the supply baskets
@@ -323,6 +348,8 @@ function DragPlace({
         })
     }, [id, base])
     useEffect(() => {
+        deal.current = dealBooks()
+        setBset(0)
         setItems(onScreenRef.current(makeItems()))
         setPhase((p) => (p === "arrive" ? p : "start"))
         setMsg("")
@@ -437,15 +464,18 @@ function DragPlace({
                     if (id === "salt") {
                         // a personal best, kept on the child's profile with the rest of the Field Trip record
                         rec.best = prev ? Math.min(prev, Math.round(ms)) : Math.round(ms)
-                        setResult({ ms, best: !!prev && ms < prev, sticker: false })
-                        // the Feed the Village badge goes into My Stickers (no Halo Points)
+                    }
+                    const badge = PLACE_BADGE[id]
+                    if (badge) {
+                        setResult({ ms, best: id === "salt" && !!prev && ms < prev, sticker: false })
+                        // the badge goes into My Stickers (no Halo Points)
                         const st: string[] = p.stickers || []
-                        if (!st.includes(SALT_STICKER)) {
-                            p.stickers = [...st, SALT_STICKER]
+                        if (!st.includes(badge.sticker)) {
+                            p.stickers = [...st, badge.sticker]
                             sticker = true
                             setResult((r) => (r ? { ...r, sticker: true } : r))
                         }
-                        if (activeChild()) grantReward("salt_feed_village")
+                        if (activeChild()) grantReward(badge.reward)
                     }
                     p.places = { ...(p.places || {}), [id]: rec } // no points: prototypes
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
@@ -456,6 +486,23 @@ function DragPlace({
             return () => clearTimeout(t)
         }
     }, [count, phase, rules.total])
+
+    // Timbuktu: a pile sorted with more to come: the shelves clear and the next pile is set down
+    useEffect(() => {
+        if (id !== "timbuktu" || phase !== "play" || bset >= deal.current.length - 1) return
+        const n = deal.current[bset].length
+        if (items.filter((o) => o.placed).length < n) return
+        setSelected(null)
+        setMsg(`${count} of ${BOOK_TOTAL} books sorted! Here come more books.`)
+        ding(dingSrc.replace("ding.mp3", "ding-double.mp3"), sound, 0.5)
+        mamaReact(base, "yay", { sound, gapMs: 0 })
+        const t = setTimeout(() => {
+            setBset(bset + 1)
+            setItems(onScreen(makeItems(bset + 1)))
+        }, quick ? 200 : 1800)
+        return () => clearTimeout(t)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [items, bset, phase])
 
     // ------------------------------------------------ coordinates
     const toPlate = (cx: number, cy: number) => {
@@ -590,7 +637,9 @@ function DragPlace({
         setSelSource(null)
         setSelected(null)
         setRound((r) => r + 1)
-        setItems(onScreen(makeItems()))
+        deal.current = dealBooks()
+        setBset(0)
+        setItems(onScreen(makeItems(0)))
         setPhase("play")
         mamaSay(base, `${id}-instr`, { sound })
         onTrack?.("place_start", { place: id })
@@ -699,8 +748,11 @@ function DragPlace({
                         const b = items.filter((o) => o.placed === t.id && o.kind === "bread").length
                         const full = f >= SALT_NEED.fish && b >= SALT_NEED.bread
                         const bw = t.box[2] - t.box[0]
+                        // a basket with another just below it (the phone's first row) shows its counts above itself,
+                        // so they never cover the baskets of the row underneath
+                        const above = rules.targets.some((u) => u !== t && u.box[1] >= t.box[3] - 4 && u.box[1] - t.box[3] < 80 && u.box[0] < t.box[2] && u.box[2] > t.box[0])
                         return (
-                            <div key={`c-${t.id}`} className={`pg-tally ${full ? "pg-full" : ""} ${portrait ? "pg-stack" : ""}`} style={{ left: (t.box[0] + t.box[2]) / 2, top: t.box[3] - (portrait ? 26 : 6), fontSize: portrait ? bw * 0.2 : Math.max(15, bw * 0.17) }} aria-hidden="true">
+                            <div key={`c-${t.id}`} className={`pg-tally ${full ? "pg-full" : ""} ${portrait ? "pg-stack" : ""} ${above ? "pg-above" : ""}`} style={{ left: (t.box[0] + t.box[2]) / 2, top: above ? t.box[1] + 6 : t.box[3] - (portrait ? 26 : 6), fontSize: portrait ? bw * 0.2 : Math.max(15, bw * 0.17) }} aria-hidden="true">
                                 <span>
                                     <img src={`${base}${P.fish.src}`} alt="" />
                                     {f}/{SALT_NEED.fish}
@@ -793,7 +845,25 @@ function DragPlace({
                     </div>
                 </div>
             )}
-            {phase === "done" && id !== "salt" && (
+            {phase === "done" && id === "timbuktu" && result && (
+                <div className="pg-done pg-fed" role="dialog" aria-label="All 66 books sorted">
+                    <div className="pg-badge">
+                        <img src={`${base}${PLACE_BADGE.timbuktu!.src}`} alt={PLACE_BADGE.timbuktu!.alt} />
+                    </div>
+                    <h2>All 66 books!</h2>
+                    <p>{rules.done}</p>
+                    {result.sticker && <p className="pg-stick">The All 66 Books sticker is in My Stickers.</p>}
+                    <div className="pg-row pg-col">
+                        <button type="button" className="pg-btn pg-anton" onClick={start}>
+                            Play again
+                        </button>
+                        <button type="button" className="pg-link" onClick={onMap}>
+                            Back to World Map
+                        </button>
+                    </div>
+                </div>
+            )}
+            {phase === "done" && id !== "salt" && id !== "timbuktu" && (
                 <div className="pg-done" role="dialog" aria-label="Well done">
                     <h2>Well done!</h2>
                     <p>{rules.done}</p>
@@ -944,6 +1014,7 @@ const CSS = `
 /* Salt: the tallies under the baskets, the timer cloud, the completion card */
 .pg-tally{position:absolute;z-index:7;transform:translate(-50%,0);display:flex;gap:.35em;align-items:center;padding:.18em .45em;border-radius:999px;background:rgba(250,245,237,.95);box-shadow:0 2px 6px rgba(0,0,0,.25);font-weight:900;font-family:Nunito,sans-serif;line-height:1;color:#242222;white-space:nowrap;pointer-events:none}
 .pg-tally span{display:flex;align-items:center;gap:.12em}
+.pg-tally.pg-above{transform:translate(-50%,-100%)}
 .pg-tally.pg-stack{flex-direction:column;gap:.08em;border-radius:.6em;padding:.22em .4em;align-items:flex-start}
 .pg-tally img{height:1em;width:auto}
 .pg-full{background:#e3f5e9;color:#006b34}

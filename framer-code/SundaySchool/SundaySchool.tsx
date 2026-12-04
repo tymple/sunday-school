@@ -1546,6 +1546,7 @@ function MyWave({ base, a, name }: { base: string; a: any; name: string }) {
 const BOARD_STICKERS = [
     { id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 },
     { id: "feed-the-village", label: "Feed the Village", src: `${FIELD_TRIP_BASE}halo/sticker-feed-the-village.webp`, w: 0.26 },
+    { id: "all-66-books", label: "All 66 Books", src: `${FIELD_TRIP_BASE}halo/sticker-all-66-books.webp`, w: 0.3 },
 ]
 
 // The /sunday page only has a desktop layout in Framer, so Framer tells phones the page is 1440px wide and the

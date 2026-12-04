@@ -667,7 +667,7 @@ function WorldMap({
                                 {d.label}
                             </span>
                             {d.id === "chicago" && !sel && !chicagoBeen && !selected && !bus.moving && !busHidden && (
-                                <button type="button" className="ft-first" style={{ ["--cloud" as any]: cssUrl(`${base}ui/cotton-cloud.webp`) }} onClick={() => onSelect(d.id)}>
+                                <button type="button" className="ft-first" style={{ ["--cloud" as any]: cssUrl(`${base}ui/simple-cloud-original.webp`) }} onClick={() => onSelect(d.id)}>
                                     <span>Start here!</span>
                                     <small>Hop with Tenny in Chicago</small>
                                 </button>
