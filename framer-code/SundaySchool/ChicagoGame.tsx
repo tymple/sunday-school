@@ -591,20 +591,11 @@ export default function ChicagoGame({
             return { s, x, y }
         }
         if (!playing) return startStage(vp)
-        // phones: one framing for the whole game (questions, hops and all), so nothing jumps between them. Tenny's head
-        // (plate y ~395) sits just under the question cloud (top 72px, 61% of the height); the plate may drop below the
-        // top edge, and that strip is sky (the plate's top edge fades into it)
-        // Square 1 (its near edge at plate y ~712) stays above the bottom 92px, where iPhone Safari's floating toolbar
-        // sits over the page: when the strip under the cloud is too short for Tenny and the whole board, the courtyard
-        // zooms out (never so far that the plate's bottom edge leaves the screen) and his head tucks under the cloud
-        const sy = 72 + vp.h * 0.61 + 14
-        const bar = 92
-        const fit = (vp.h - bar - sy) / (712 - 395)
-        const s = Math.max((bar + 4) / (PLATE.h - 712), Math.min(Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300)), fit))
-        const fx = 880
-        const x = Math.min(0, Math.max(vp.w - PLATE.w * s, vp.w / 2 - fx * s))
-        const y = Math.max(vp.h - PLATE.h * s, Math.min(sy - 395 * s, vp.h - bar - 712 * s))
-        return { s, x, y }
+        // phones, the whole game (questions, hops and all, so nothing jumps between them): the courtyard fills the
+        // screen top to bottom, the board in the middle. That keeps square 1 (its near edge at plate y ~712, 82% of the
+        // way down) above iPhone Safari's floating toolbar; the question cloud covers the top, Tenny's head included
+        const s = Math.max(cover, 96 / (PLATE.h - 712))
+        return { s, x: Math.min(0, Math.max(vp.w - PLATE.w * s, vp.w / 2 - 880 * s)), y: vp.h - PLATE.h * s }
     }, [vp.w, vp.h, portrait, playing])
 
     const spot = at === 0 ? START : SQUARES[at - 1]
@@ -841,8 +832,8 @@ const CSS = `
 /* phones: the question stacks on top on one big cloud, Tenny and the board below. Choices are rows (picture | words) */
 .cg-portrait .cg-q{left:2vw;right:2vw;top:calc(env(safe-area-inset-top) + 72px);width:auto;height:61vh;height:61svh}
 /* phones: the cloud runs past the screen edges and further up and down, so every line sits on solid cloud (its scalloped rim is off screen) */
-.cg-portrait .cg-q-cloud{inset:-8% -13% -9%}
-.cg-portrait .cg-q-in{padding:6% 7% 3%;gap:7px}
+.cg-portrait .cg-q-cloud{inset:-8% -13% -14%}
+.cg-portrait .cg-q-in{padding:5% 7% 7%;gap:7px}
 .cg-portrait .cg-q-head{gap:9px}
 .cg-portrait .cg-badge{width:44px;height:44px;font-size:24px}
 .cg-portrait .cg-mama{width:58px}
@@ -853,7 +844,7 @@ const CSS = `
 .cg-portrait .cg-situ img{border-radius:14px}
 .cg-portrait .cg-choices{grid-template-columns:1fr;gap:7px}
 .cg-portrait .cg-choice-btn{flex-direction:row;align-items:center;gap:10px;padding:4px;border-radius:16px;font-size:clamp(14px,4vw,17px);line-height:1.22}
-.cg-portrait .cg-choice-btn img{width:38%;border-radius:11px}
+.cg-portrait .cg-choice-btn img{width:31%;border-radius:11px}
 .cg-portrait .cg-choice-btn span{flex:1;min-height:0;padding:0 46px 0 0}
 .cg-portrait .cg-spk{width:38px;height:38px;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
 .cg-portrait .cg-spk svg{width:20px;height:20px}
