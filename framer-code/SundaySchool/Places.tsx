@@ -1,10 +1,11 @@
 // International Field Trip destinations (phase 5): simple drag-and-drop activities.
-// Baa (sheep into the pen), Salt (fish + bread to ten baskets), Timbuktu (books onto the Old / New Testament
-// shelves), Bird Island (baby birds to their nests), Happy Valley (litter into the bin), and Palmas (a
-// rhythm-memory prototype, preview only). No quiz, no timers, no penalties, no Halo Points.
+// Baa (sheep into the pen), Salt ("Feed the Village": 5 fish + 2 loaves in each of ten baskets, against a stopwatch
+// for a personal best, no time limit), Timbuktu (books onto the Old / New Testament shelves), Bird Island (baby birds
+// to their nests), Happy Valley (litter into the bin), and Palmas (a rhythm-memory prototype, preview only).
+// No quiz, no penalties, no Halo Points.
 // Plates and sprites: field-trip/places/ (temporary derivatives of the storyboards, see places.json).
 import * as React from "react"
-import { playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
+import { activeChild, grantReward, playerKey, syncFieldTrip, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import PraiseOnTheBeat from "./Palmas.tsx"
 import { cdnFetch, cssUrl, rescueMedia } from "./Avatar.tsx"
@@ -89,6 +90,16 @@ function ding(src: string, sound: boolean, vol = 0.5) {
     } catch {}
 }
 
+// Salt, Jordan: what each basket needs, and where each piece sits in it (fractions of the basket box)
+const SALT_NEED = { fish: 5, bread: 2 }
+const FISH_AT: [number, number][] = [[0.0, 0], [0.2, 5], [0.4, 0], [0.1, -14], [0.3, -12]]
+const BREAD_AT: [number, number][] = [[0.5, -2], [0.38, -20]]
+const SALT_STICKER = "feed-the-village"
+const mmss = (ms: number) => {
+    const t = Math.floor(ms / 1000)
+    return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`
+}
+
 const capture = (e: React.PointerEvent) => {
     try {
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
@@ -168,24 +179,32 @@ function DragPlace({
         }
         if (id === "salt") {
             const targets: Target[] = P.baskets.map((b: Box, i: number) => ({ id: `basket-${i + 1}`, box: b, label: `Basket ${i + 1}` }))
+            const n = (all: Item[], t: string, k: string, not?: string) => all.filter((o) => o.placed === t && o.kind === k && o.id !== not).length
             return {
-                instruction: "Deliver fish and bread to the village.",
-                counterIcon: `${base}places/salt/fish.webp`,
+                instruction: "Fill each basket with 5 fish and 2 loaves!",
+                counterIcon: `${base}places/salt/basket-fish.webp`,
                 total: 10,
                 targets,
+                // never overfilled: a full side says so (no penalty)
                 accepts: (it, t, all) => {
-                    const has = all.some((o) => o.placed === t.id && o.kind === it.kind && o.id !== it.id)
-                    return has ? (it.kind === "fish" ? "That basket has its fish. Now some bread!" : "That basket has its bread. Now a fish!") : true
+                    const k = it.kind as "fish" | "bread"
+                    if (n(all, t.id, k, it.id) < SALT_NEED[k]) return true
+                    const other = k === "fish" ? "bread" : "fish"
+                    return n(all, t.id, other, it.id) < SALT_NEED[other]
+                        ? k === "fish" ? "That basket has all 5 fish. Now some bread!" : "That basket has both loaves. Now some fish!"
+                        : "That basket is full! Try another one."
                 },
-                place: (it, t) => {
+                place: (it, t, all) => {
+                    const k = it.kind as "fish" | "bread"
+                    const i = n(all, t.id, k, it.id)
                     const bw = t.box[2] - t.box[0]
-                    const w = bw * (it.kind === "fish" ? 0.7 : 0.62)
+                    const w = bw * (k === "fish" ? 0.52 : 0.46)
                     const h = w * (it.home.h / it.home.w)
-                    const x = it.kind === "fish" ? t.box[0] + bw * 0.02 : t.box[0] + bw * 0.36
-                    return { x, y: t.box[1] - h * 0.45 + (it.kind === "fish" ? 0 : 6), w, h }
+                    const [fx, dy] = (k === "fish" ? FISH_AT : BREAD_AT)[i % (k === "fish" ? 5 : 2)]
+                    return { x: t.box[0] + bw * fx, y: t.box[1] - h * 0.55 + dy * (bw / 120), w, h }
                 },
-                count: (all) => targets.filter((t) => all.some((o) => o.placed === t.id && o.kind === "fish") && all.some((o) => o.placed === t.id && o.kind === "bread")).length,
-                done: "Everyone has fish and bread! Jesus fed five thousand people with just five loaves and two fish.",
+                count: (all) => targets.filter((t) => n(all, t.id, "fish") >= SALT_NEED.fish && n(all, t.id, "bread") >= SALT_NEED.bread).length,
+                done: "You fed the whole village! Jesus fed five thousand people with just five loaves and two fish.",
                 hint: {
                     from: [(P.supplyFish[0] + P.supplyFish[2]) / 2, P.supplyFish[1] + 40],
                     to: (all) => {
@@ -366,8 +385,37 @@ function DragPlace({
     )
     onScreenRef.current = onScreen
     const count = rules.count(items)
+    // Salt's stopwatch: runs while playing, pauses while the tab is hidden, stops on the tenth basket
+    const clock = useRef({ acc: 0, from: 0 })
+    const [, setTick] = useState(0)
+    const [result, setResult] = useState<{ ms: number; best: boolean; sticker: boolean } | null>(null)
+    const running = id === "salt" && phase === "play" && count < rules.total
+    const elapsed = () => clock.current.acc + (clock.current.from ? performance.now() - clock.current.from : 0)
+    useEffect(() => {
+        if (!running) {
+            if (clock.current.from) {
+                clock.current.acc += performance.now() - clock.current.from
+                clock.current.from = 0
+            }
+            return
+        }
+        const go = () => {
+            if (document.hidden) {
+                if (clock.current.from) (clock.current.acc += performance.now() - clock.current.from), (clock.current.from = 0)
+            } else if (!clock.current.from) clock.current.from = performance.now()
+            setTick((x) => x + 1)
+        }
+        go()
+        const iv = setInterval(() => setTick((x) => x + 1), 250)
+        document.addEventListener("visibilitychange", go)
+        return () => {
+            clearInterval(iv)
+            document.removeEventListener("visibilitychange", go)
+        }
+    }, [running])
     useEffect(() => {
         if (phase === "play" && count >= rules.total) {
+            const ms = elapsed()
             const t = setTimeout(() => {
                 setPhase("done")
                 ding(dingSrc.replace("ding.mp3", "ding-double.mp3"), sound, 0.6)
@@ -376,9 +424,26 @@ function DragPlace({
                 try {
                     const k = playerKey("ss-ft-progress")
                     const p = JSON.parse(localStorage.getItem(k) || "{}")
-                    p.places = { ...(p.places || {}), [id]: { done: true, at: new Date().toISOString() } } // no points: prototypes
+                    const prev = p.places?.[id]?.best as number | undefined
+                    const rec: any = { ...(p.places?.[id] || {}), done: true, at: new Date().toISOString() }
+                    let sticker = false
+                    if (id === "salt") {
+                        // a personal best, kept on the child's profile with the rest of the Field Trip record
+                        rec.best = prev ? Math.min(prev, Math.round(ms)) : Math.round(ms)
+                        setResult({ ms, best: !!prev && ms < prev, sticker: false })
+                        // the Feed the Village badge goes into My Stickers (no Halo Points)
+                        const st: string[] = p.stickers || []
+                        if (!st.includes(SALT_STICKER)) {
+                            p.stickers = [...st, SALT_STICKER]
+                            sticker = true
+                            setResult((r) => (r ? { ...r, sticker: true } : r))
+                        }
+                        if (activeChild()) grantReward("salt_feed_village")
+                    }
+                    p.places = { ...(p.places || {}), [id]: rec } // no points: prototypes
                     localStorage.setItem(k, JSON.stringify({ halo: 0, stickers: [], done: {}, ...p }))
                     syncFieldTrip()
+                    if (sticker) window.dispatchEvent(new Event("ss-progress-loaded"))
                 } catch {}
             }, quick ? 200 : 900)
             return () => clearTimeout(t)
@@ -409,11 +474,14 @@ function DragPlace({
         if (ok !== true) {
             setMsg(typeof ok === "string" ? ok : "Try again!")
             mamaReact(base, "try", { sound, gapMs: 8000 })
-            if (it.kind === "fish" || it.kind === "bread") setItems((all) => all.filter((o) => o.id !== itemId))
-            else back()
+            if (it.kind === "fish" || it.kind === "bread") {
+                itemsRef.current = itemsRef.current.filter((o) => o.id !== itemId)
+                setItems((all) => all.filter((o) => o.id !== itemId))
+            } else back()
             return
         }
         const p = rules.place(it, t, list)
+        itemsRef.current = itemsRef.current.map((o) => (o.id === itemId ? { ...o, ...p, placed: t.id } : o)) // so the next quick tap counts this one
         setItems((all) => all.map((o) => (o.id === itemId ? { ...o, ...p, placed: t.id } : o)))
         setMsg("")
         const left = rules.total - rules.count(list.map((o) => (o.id === itemId ? { ...o, placed: t.id } : o)))
@@ -474,7 +542,7 @@ function DragPlace({
                 setItems((all) => all.filter((o) => o.id !== d.id))
                 setSelSource(it.kind as any)
                 setSelected(null)
-                setMsg(`Now tap a basket for the ${it.kind}.`)
+                setMsg(id === "salt" ? `Now tap the baskets that need ${it.kind === "fish" ? "fish" : "bread"}.` : `Now tap a basket for the ${it.kind}.`)
                 return
             }
             setItems((all) => all.map((o) => (o.id === d.id ? { ...o, ...o.home, lying: o.kind === "book" ? true : o.lying } : o)))
@@ -485,6 +553,7 @@ function DragPlace({
         const p = toPlate(e.clientX, e.clientY)
         tryPlace(d.id, hitTarget(p.x, p.y))
     }
+    const tapSeq = useRef(0)
     const tapTarget = (t: Target) => {
         if (selSource) {
             const kind = selSource
@@ -492,12 +561,13 @@ function DragPlace({
             const w = spr.w * 0.9, h = spr.h * 0.9
             const box: Box = kind === "fish" ? P.supplyFish : P.supplyBread
             const home = { x: (box[0] + box[2]) / 2 - w / 2, y: box[1] + 20, w, h }
-            const nid = `${kind}-${Date.now()}`
+            const nid = `${kind}-${Date.now()}-${++tapSeq.current}`
             const nu: Item = { id: nid, kind, src: `${base}${spr.src}`, ...home, home, placed: null, label: kind }
             const list = [...itemsRef.current, nu]
+            itemsRef.current = list // quick repeat taps must see this piece before the next render
             setItems(list)
-            setSelSource(null)
-            requestAnimationFrame(() => tryPlace(nid, t, list))
+            if (id !== "salt") setSelSource(null) // Salt: the supply basket stays picked, so a child can keep tapping baskets
+            requestAnimationFrame(() => tryPlace(nid, t))
             return
         }
         if (!selected) return
@@ -507,6 +577,10 @@ function DragPlace({
     }
 
     const start = () => {
+        clock.current = { acc: 0, from: 0 }
+        setResult(null)
+        setSelSource(null)
+        setSelected(null)
         setRound((r) => r + 1)
         setItems(onScreen(makeItems()))
         setPhase("play")
@@ -609,6 +683,30 @@ function DragPlace({
                             </button>
                         )
                     })}
+                {/* Salt: each basket's fish and bread counts, and a green check once it holds 5 fish and 2 loaves */}
+                {id === "salt" &&
+                    phase !== "arrive" &&
+                    rules.targets.map((t) => {
+                        const f = items.filter((o) => o.placed === t.id && o.kind === "fish").length
+                        const b = items.filter((o) => o.placed === t.id && o.kind === "bread").length
+                        const full = f >= SALT_NEED.fish && b >= SALT_NEED.bread
+                        const bw = t.box[2] - t.box[0]
+                        return (
+                            <div key={`c-${t.id}`} className={`pg-tally ${full ? "pg-full" : ""} ${portrait ? "pg-stack" : ""}`} style={{ left: (t.box[0] + t.box[2]) / 2, top: t.box[3] - (portrait ? 26 : 6), fontSize: portrait ? bw * 0.2 : Math.max(15, bw * 0.17) }} aria-hidden="true">
+                                <span>
+                                    <img src={`${base}${P.fish.src}`} alt="" />
+                                    {f}/{SALT_NEED.fish}
+                                </span>
+                                <span>
+                                    <img src={`${base}${P.bread.src}`} alt="" />
+                                    {b}/{SALT_NEED.bread}
+                                </span>
+                                {full && <i className="pg-check" />}
+                            </div>
+                        )
+                    })}
+                {/* Baa on a phone: the pen's front rails, drawn over the sheep inside it */}
+                {P.penFront && <img className="pg-front" src={`${base}${P.penFront.src}`} alt="" draggable={false} style={{ left: P.penFront.x, top: P.penFront.y, width: P.penFront.w, height: P.penFront.h }} />}
             </div>
 
             {phase === "arrive" && (
@@ -642,16 +740,52 @@ function DragPlace({
                     <div className="pg-cloud pg-instr" role="status">
                         {msg || rules.instruction}
                     </div>
-                    <div className="pg-cloud pg-count" aria-label={`${count} of ${rules.total}`}>
-                        {rules.counterIcon ? <img src={rules.counterIcon} alt="" /> : id === "timbuktu" ? <span className="pg-ic-book" /> : <span className="pg-ic-bin" />}
-                        <b>
-                            {count}/{rules.total}
-                        </b>
-                    </div>
+                    {id === "salt" ? (
+                        <div className="pg-cloud pg-count pg-stats">
+                            <span role="timer" aria-label={`Time ${mmss(elapsed())}`}>
+                                <small>Time</small>
+                                <b>{mmss(elapsed())}</b>
+                            </span>
+                            <span aria-label={`${count} of ${rules.total} baskets filled`}>
+                                <small>Baskets filled</small>
+                                <b>
+                                    {count}/{rules.total}
+                                </b>
+                            </span>
+                        </div>
+                    ) : (
+                        <div className="pg-cloud pg-count" aria-label={`${count} of ${rules.total}`}>
+                            {rules.counterIcon ? <img src={rules.counterIcon} alt="" /> : id === "timbuktu" ? <span className="pg-ic-book" /> : <span className="pg-ic-bin" />}
+                            <b>
+                                {count}/{rules.total}
+                            </b>
+                        </div>
+                    )}
                 </div>
             )}
 
-            {phase === "done" && (
+            {phase === "done" && id === "salt" && result && (
+                <div className="pg-done pg-fed" role="dialog" aria-label="You fed the village">
+                    <div className="pg-badge">
+                        <img src={`${base}halo/sticker-feed-the-village.webp`} alt="The Feed the Village badge: fish and bread in a basket" />
+                    </div>
+                    <h2>You fed the village!</h2>
+                    <p className="pg-time-l">Your time</p>
+                    <p className="pg-time">{mmss(result.ms)}</p>
+                    {result.best && <p className="pg-best">New personal best!</p>}
+                    <p className="pg-filled">10 baskets filled!</p>
+                    {result.sticker && <p className="pg-stick">The Feed the Village badge is in My Stickers.</p>}
+                    <div className="pg-row pg-col">
+                        <button type="button" className="pg-btn pg-anton" onClick={start}>
+                            Play again
+                        </button>
+                        <button type="button" className="pg-link" onClick={onMap}>
+                            Back to World Map
+                        </button>
+                    </div>
+                </div>
+            )}
+            {phase === "done" && id !== "salt" && (
                 <div className="pg-done" role="dialog" aria-label="Well done">
                     <h2>Well done!</h2>
                     <p>{rules.done}</p>
@@ -717,6 +851,7 @@ const CSS = `
 .pg-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .pg-stage{box-shadow:0 18px 40px rgba(0,0,0,.3)}
 .pg-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.pg-front{position:absolute;z-index:6;display:block;pointer-events:none}
 .pg-item{position:absolute;padding:0;border:0;background:none;cursor:grab;touch-action:none;transition:left .38s cubic-bezier(.3,1.3,.5,1),top .38s cubic-bezier(.3,1.3,.5,1),width .38s,height .38s,opacity .4s,transform .3s}
 .pg-item::before{content:"";position:absolute;inset:calc(-1 * var(--hit,0px))}
 .pg-item img{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 6px 5px rgba(0,0,0,.28))}
@@ -797,6 +932,34 @@ const CSS = `
 .pg-portrait .pg-cloud{font-size:15px;padding:12px 10px}
 .pg-portrait .pg-top{gap:clamp(22px,6vw,34px);margin-top:14px}
 
+
+/* Salt: the tallies under the baskets, the timer cloud, the completion card */
+.pg-tally{position:absolute;z-index:7;transform:translate(-50%,0);display:flex;gap:.35em;align-items:center;padding:.18em .45em;border-radius:999px;background:rgba(250,245,237,.95);box-shadow:0 2px 6px rgba(0,0,0,.25);font-weight:900;font-family:Nunito,sans-serif;line-height:1;color:#242222;white-space:nowrap;pointer-events:none}
+.pg-tally span{display:flex;align-items:center;gap:.12em}
+.pg-tally.pg-stack{flex-direction:column;gap:.08em;border-radius:.6em;padding:.22em .4em;align-items:flex-start}
+.pg-tally img{height:1em;width:auto}
+.pg-full{background:#e3f5e9;color:#006b34}
+.pg-check{position:absolute;right:-.7em;top:-.9em;width:1.5em;height:1.5em;border-radius:50%;background:#008D45;box-shadow:0 0 0 .15em #fff,0 2px 4px rgba(0,0,0,.3);animation:pg-pop .4s cubic-bezier(.3,1.6,.5,1) both}
+.pg-check::after{content:"";position:absolute;left:.5em;top:.28em;width:.36em;height:.7em;border:solid #fff;border-width:0 .17em .17em 0;transform:rotate(42deg)}
+.pg-stats{gap:clamp(14px,2vw,26px);padding:12px 14px}
+.pg-stats span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pg-stats small{font:900 clamp(10px,1vw,13px)/1 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#70257C}
+.pg-stats b{font-variant-numeric:tabular-nums}
+.pg-fed{padding:20px 26px 18px}
+.pg-badge{width:132px;height:132px;margin:-4px auto 6px;border-radius:50%;display:grid;place-items:center;background:#fff3c4;box-shadow:0 0 0 9px #E6B23C,0 6px 16px rgba(0,0,0,.25)}
+.pg-badge img{width:86%;height:auto;display:block}
+.pg-fed h2{margin-top:10px;color:#70257C;font-size:clamp(30px,3.6vw,42px)}
+.pg-fed p{margin:0}
+.pg-time-l{margin-top:10px!important;font:900 14px/1 Nunito,sans-serif!important;letter-spacing:.08em;text-transform:uppercase}
+.pg-time{font:400 54px/1.05 Anton,Impact,sans-serif!important;color:#70257C!important;font-variant-numeric:tabular-nums}
+.pg-best{font:900 18px/1.2 Nunito,sans-serif!important;letter-spacing:.04em;text-transform:uppercase;color:#008D45!important;animation:pg-pop .5s .3s both}
+.pg-filled{margin-top:6px!important;font:800 17px/1.3 Nunito,sans-serif!important}
+.pg-stick{margin-top:4px!important;font:700 14px/1.3 Nunito,sans-serif!important;color:#5e5850!important}
+.pg-col{flex-direction:column;align-items:center;margin-top:14px}
+.pg-anton{min-width:220px;font:400 24px/1 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.pg-link{border:0;background:none;padding:8px;font:900 17px/1 Nunito,sans-serif;color:#70257C;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pg-portrait .pg-badge{width:104px;height:104px}
+.pg-portrait .pg-time{font-size:46px!important}
 
 .pg-short .pg-top{gap:30px;margin-top:12px}
 .pg-short .pg-cloud{font-size:13px;padding:8px 8px}

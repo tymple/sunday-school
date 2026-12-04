@@ -638,5 +638,12 @@
    }
   }
  },
- "source_outfits": "transparent neutral-pose renders (tools/prepare_avatar_outfits.py)"
+ "source_outfits": "transparent neutral-pose renders (tools/prepare_avatar_outfits.py)",
+ "body": {
+  "canvas": [
+   800,
+   1100
+  ],
+  "offset": 100
+ }
 }

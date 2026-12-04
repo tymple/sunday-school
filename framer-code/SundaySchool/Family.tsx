@@ -198,8 +198,17 @@ export async function hydrateChild(c: Child) {
         const [{ rewards, halo, placements }, prog] = await Promise.all([api.rewards(c.id), api.progress(c.id)])
         const ft = prog.find((g) => g.game_key === "field_trip")?.data || {}
         const done = { ...(ft.done || {}) }
-        const chi = rewards.find((r: any) => r.reward_key === "chicago_first_complete")
+        const chi = rewards.find((r: any) => r.reward_key === "chicago_first_complete" || /^chicago_round_\d$/.test(r.reward_key))
         if (chi && !done.chicago) done.chicago = { first: chi.earned_at, rounds: [] }
+        // each Chicago round's point is its own reward row: those rounds count as finished on any device
+        if (done.chicago) {
+            const rs = new Set<number>(done.chicago.rounds || [])
+            rewards.forEach((r: any) => {
+                const m = /^chicago_round_(\d)$/.exec(r.reward_key)
+                if (m) rs.add(Number(m[1]) - 1)
+            })
+            done.chicago = { ...done.chicago, rounds: [...rs].sort() }
+        }
         const p = {
             halo,
             stickers: rewards.map((r: any) => r.sticker_id).filter(Boolean),

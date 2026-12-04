@@ -2,10 +2,12 @@
 
     python3 tools/prepare_avatar_outfits.py "<outfits base position transparent>" [checks-dir]
 
-Each file shows one figure standing, arms down, in its beanie. Replaces, on the head canvas (600 x 1100):
+Each file shows one figure standing, arms down, in its beanie. Replaces:
 
   outfit-<id>.webp        the clothes and shoes (the old head, beanie and neck removed)
   skin-<id>-<tone>.webp   arms, hands and legs in that skin tone (under the clothes)
+                          (these two on the body canvas: the head canvas plus BODY_PAD px each side, so the hands of
+                          the widest arms are never cut off; avatar.json "body" says so)
   neck-<tone>.webp        a felt neck, drawn under the clothes and the head: it shows between the chin and the
                           collar (NECK_SHOW px), so the head is always joined to the body
 
@@ -29,6 +31,8 @@ man = json.load(open(os.path.join(AV, "avatar.json")))
 CW, CH = man["canvas"]
 ANCHOR = np.float32([300, 420])  # mouth-bottom centre on the head canvas
 NECK_SHOW = 18  # felt neck between the chin and the collar, canvas px
+BODY_PAD = 100  # the body canvas: this much wider than the head canvas on each side
+BW = CW + 2 * BODY_PAD
 
 FILES = {
     "varsity-s": "Cheerful Varsity Puppet Portrait.png",  # lime cargo trousers
@@ -202,24 +206,26 @@ for oid in IDS:
         T[:, 2] = pc + f * (T[:, 2] - pc)
         K *= f
         # the collar moved in x by the centring: keep it under the chin
+    T[0, 2] += BODY_PAD  # onto the body canvas
+    PCX, PJAW = CX + BODY_PAD, (JAW[0] + BODY_PAD, JAW[1] + BODY_PAD)
     interp = cv2.INTER_AREA if K < 1 else cv2.INTER_LANCZOS4
     pre = cell.astype(np.float32) * A[..., None]  # premultiplied, so the edge never darkens or pales
-    bigp = cv2.warpAffine(pre, T, (CW, CH), flags=interp, borderValue=0)
-    Aw = np.clip(cv2.warpAffine(A, T, (CW, CH), flags=interp, borderValue=0), 0, 1)
+    bigp = cv2.warpAffine(pre, T, (BW, CH), flags=interp, borderValue=0)
+    Aw = np.clip(cv2.warpAffine(A, T, (BW, CH), flags=interp, borderValue=0), 0, 1)
     big = np.clip(bigp / np.maximum(Aw, 1e-3)[..., None], 0, 255)
-    wm = lambda m: cv2.warpAffine(m.astype(np.float32), T, (CW, CH), flags=cv2.INTER_LINEAR) > 0.5
+    wm = lambda m: cv2.warpAffine(m.astype(np.float32), T, (BW, CH), flags=cv2.INTER_LINEAR) > 0.5
     B, SK = wm(body), wm(sk)
     y_col = CHIN_Y + NECK_SHOW
     # the old neck: any felt above the collar round the neck goes (the neck layer takes its place)
-    cyy, cxx = np.mgrid[0:CH, 0:CW]
-    slab = SK & (cyy < y_col + 8) & (cyy > CHIN_Y - 140) & (cxx > JAW[0] - 40) & (cxx < JAW[1] + 40)
+    cyy, cxx = np.mgrid[0:CH, 0:BW]
+    slab = SK & (cyy < y_col + 8) & (cyy > CHIN_Y - 140) & (cxx > PJAW[0] - 40) & (cxx < PJAW[1] + 40)
     slab = cv2.dilate(slab.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & SK
     B &= ~slab
     SK &= ~slab
     hb_, sb_, _ = hsv_of(np.clip(big, 0, 255).astype(np.uint8))
     feltw = (hb_ >= 2) & (hb_ <= 26) & (sb_ >= 75)
     front = cv2.erode((B & ~SK & ~feltw).astype(np.uint8), np.ones((7, 1), np.uint8)).astype(bool)
-    nx0, nx1 = int(CX - 0.36 * (JAW[1] - JAW[0])), int(CX + 0.36 * (JAW[1] - JAW[0]))
+    nx0, nx1 = int(PCX - 0.36 * (JAW[1] - JAW[0])), int(PCX + 0.36 * (JAW[1] - JAW[0]))
     for x in range(nx0, nx1 + 1):
         c = np.nonzero(front[CHIN_Y - 20:, x])[0]
         top = CHIN_Y - 20 + (c.min() if c.size else 60)
@@ -227,14 +233,14 @@ for oid in IDS:
     B &= ~slab
     SK &= ~slab
     gone = cv2.dilate(wm(oldhead & ~body).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | slab
-    part = np.zeros((CH, CW), np.uint8)
+    part = np.zeros((CH, BW), np.uint8)
     part[B & ~SK] = 1
     part[SK] = 2
     vis = (Aw > 0.004) & ~gone
     part = nearest(part, vis & (part == 0) & cv2.dilate(B.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool))
     part[~vis] = 0
     bh, bs, bv = hsv_of(big.astype(np.uint8))
-    dw = cv2.warpAffine(dist.astype(np.float32), T, (CW, CH), flags=cv2.INTER_LINEAR, borderValue=1e6)
+    dw = cv2.warpAffine(dist.astype(np.float32), T, (BW, CH), flags=cv2.INTER_LINEAR, borderValue=1e6)
     feltish = (bh <= 26) & ((bs >= 75) | ((bs >= 35) & (bv < 205))) & (bv >= 40) & (dw < 160)
     for _ in range(6):
         grow = cv2.dilate((part == 2).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & (part == 1) & feltish
@@ -243,7 +249,7 @@ for oid in IDS:
     feet_c = int(T[1, 1] * (yb - 0.2 * (yb - mo[1])) + T[1, 2])
     # each foot: the shoe starts where the figure widens out from the leg (a tan suede shoe is felt-coloured, so
     # colour can't tell); nothing from there down is skin
-    for xs_ in (slice(0, CX), slice(CX, CW)):
+    for xs_ in (slice(0, PCX), slice(PCX, BW)):
         side = part[:, xs_]
         wid = (side > 0).sum(1)
         w0 = np.median(wid[feet_c - 40:feet_c]) if feet_c > 40 else 0
@@ -286,8 +292,8 @@ for oid in IDS:
     o = next(x for x in man["outfits"] if x["id"] == oid)
     o["src"] = f"avatar/outfit-{oid}.webp"
     o["skin"] = skins
-    by = np.nonzero(Aw > 0.5)[0]
-    print(oid, "scale", round(float(K), 3), "collar moved", CHIN_Y + NECK_SHOW - y_c, "px; body", int(by.min()), "..", int(by.max()))
+    by, bx = np.nonzero(Aw > 0.5)
+    print(oid, "scale", round(float(K), 3), "collar moved", CHIN_Y + NECK_SHOW - y_c, "px; body y", int(by.min()), "..", int(by.max()), "x", int(bx.min()) - BODY_PAD, "..", int(bx.max()) - BODY_PAD)
     checks.append(oid)
 
 # ---- the neck: felt from the head's own cheeks (so it matches each tone), a short column under the chin that
@@ -332,6 +338,7 @@ for s in man["skin"]:
     save(f"neck-{s['id']}", tex * shade[..., None], alpha)
     s["neck"] = f"avatar/neck-{s['id']}.webp"
 
+man["body"] = {"canvas": [BW, CH], "offset": BODY_PAD}  # outfit and skin layers: this canvas, offset px left of the head canvas
 man["source_outfits"] = "transparent neutral-pose renders (tools/prepare_avatar_outfits.py)"
 json.dump(man, open(os.path.join(AV, "avatar.json"), "w"), indent=1)
 
@@ -345,11 +352,12 @@ if CHECK:
         o = next(x for x in man["outfits"] if x["id"] == oid)
         tone = list(TONES)[i % len(TONES)]
         for ground in ((40, 40, 40, 255), (255, 255, 255, 255)):
-            c = Image.new("RGBA", (CW, CH), ground)
+            c = Image.new("RGBA", (BW, CH), ground)
             for p in [o["skin"][tone], f"avatar/neck-{tone}.webp", o["src"], f"avatar/head-{tone}.webp", hair]:
-                c.alpha_composite(rgba(p))
-            tiles.append(c.convert("RGB").resize((CW // 2, CH // 2)))
-    sheet = Image.new("RGB", (8 * CW // 2, 2 * CH // 2))
+                im_ = rgba(p)
+                c.alpha_composite(im_, (0 if im_.width == BW else BODY_PAD, 0))
+            tiles.append(c.convert("RGB").resize((BW // 2, CH // 2)))
+    sheet = Image.new("RGB", (8 * BW // 2, 2 * CH // 2))
     for i, t in enumerate(tiles):
-        sheet.paste(t, ((i // 2) * CW // 2, (i % 2) * CH // 2))
+        sheet.paste(t, ((i // 2) * BW // 2, (i % 2) * CH // 2))
     sheet.save(os.path.join(CHECK, "outfits.jpg"), quality=88)

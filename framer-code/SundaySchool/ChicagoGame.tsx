@@ -2,8 +2,8 @@
 // Same content and rules as the original "Hop to It, Tenny!" game: Big Mama's voice-over, the ten commandments,
 // rounds A–D (scenario versions), the illustrated situation and two illustrated choices, gentle retry on a wrong
 // answer, Tenny's keyed clips. New: the courtyard plate, the painted board is the progress tracker (gray until
-// passed), the question sits on a cotton cloud, and the first completion awards 5 Halo Points and the Tenny sticker
-// once (kept on this device until the server reward table is approved).
+// passed), the question sits on a cotton cloud. Each round finished for the first time earns 1 Halo Point; finishing
+// all four rounds earns the Tenny sticker. Playing again always starts the next round not yet finished.
 import * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { activeChild, grantReward, playerKey, syncFieldTrip, syncProgress, mamaSay, mamaReact, mamaStop, busSfx } from "./Family.tsx"
@@ -149,19 +149,36 @@ export function loadProgress(): Progress {
     } catch {}
     return { halo: 0, stickers: [], done: {} }
 }
-/** Grants the destination's reward once. Returns what was newly awarded (nothing on a replay). */
-function completeDestination(id: string, round: number, reward: { points: number; sticker: string }) {
+export type RoundAward = { points: number; sticker: string | null; rounds: number }
+/** A round finished: 1 Halo Point the first time each round is finished, the sticker once all four are. Null on a replay. */
+function completeRound(id: string, round: number, sticker: string): RoundAward | null {
     const p = loadProgress()
-    const first = !p.done[id]
-    if (first) {
-        p.done[id] = { first: new Date().toISOString(), rounds: [round] }
-        p.halo = Math.min(100, p.halo + reward.points)
-        if (!p.stickers.includes(reward.sticker)) p.stickers.push(reward.sticker)
-    } else if (!p.done[id].rounds.includes(round)) p.done[id].rounds.push(round)
+    const d = p.done[id] || (p.done[id] = { first: new Date().toISOString(), rounds: [] })
+    if (d.rounds.includes(round)) return null
+    d.rounds.push(round)
+    p.halo = Math.min(100, p.halo + 1)
+    let got: string | null = null
+    if (d.rounds.length >= VERSIONS.length && !p.stickers.includes(sticker)) {
+        p.stickers.push(sticker)
+        got = sticker
+    }
     try {
         localStorage.setItem(playerKey(PROGRESS_KEY), JSON.stringify(p))
     } catch {}
-    return first ? reward : null
+    return { points: 1, sticker: got, rounds: d.rounds.length }
+}
+/** The round to play next: the saved one, moved on past any round already finished (while some are still left). */
+function nextOpenRound(from: number) {
+    const done = loadProgress().done.chicago?.rounds || []
+    for (let i = 0; i < VERSIONS.length; i++) {
+        const r = (from + i) % VERSIONS.length
+        if (!done.includes(r)) return r
+    }
+    return from % VERSIONS.length
+}
+function savedRound() {
+    const r = parseInt(localStorage.getItem(playerKey(ROUND_KEY)) || "0", 10)
+    return nextOpenRound(isNaN(r) ? 0 : r)
 }
 
 // ---------------------------------------------------------------- Tenny
@@ -320,8 +337,7 @@ export default function ChicagoGame({
     const [round, setRound] = useState(0)
     useEffect(() => {
         cdnFetch(`${game}/vo/manifest.json`).then((r) => r.json()).then(setManifest).catch(() => {})
-        const r = parseInt(localStorage.getItem(playerKey(ROUND_KEY)) || "0", 10)
-        setRound(isNaN(r) ? 0 : r % 4)
+        setRound(savedRound())
     }, [game])
 
     const [phase, setPhase] = useState<Phase>(quick || parked ? "start" : "arriving")
@@ -341,7 +357,7 @@ export default function ChicagoGame({
     const [rightPicked, setRightPicked] = useState(false)
     const [reading, setReading] = useState("")
     const [talking, setTalking] = useState(false)
-    const [award, setAward] = useState<{ points: number; sticker: string } | null>(null)
+    const [award, setAward] = useState<RoundAward | null>(null)
     const [busIn, setBusIn] = useState(quick || parked)
     const introsHeard = useRef<Set<number>>(new Set())
     // which question is up: a timer or a line from an earlier question never moves a later one along
@@ -405,8 +421,13 @@ export default function ChicagoGame({
             })
     }
 
-    const begin = (r = round) => {
+    const begin = (r?: number) => {
         if (!manifest) return
+        if (r === undefined) {
+            // from the start screen: the next round not yet finished (a sign-in may have loaded newer progress)
+            r = savedRound()
+            setRound(r)
+        }
         track("game_start", { round: r + 1 })
         voice.unlock(`${game}/sfx/ding.mp3`)
         setAward(null)
@@ -460,16 +481,23 @@ export default function ChicagoGame({
                 act("finale")
                 fireTympleConfetti()
                 sfx("ding-double", 0.8)
-                const got = completeDestination("chicago", round, { points: 5, sticker: "tenny" })
+                const got = completeRound("chicago", round, "tenny")
                 setAward(got)
                 ;(async () => {
                     const heard = await mamaReact(base, "win", { sound, gapMs: 0 })
                     if (got && heard) await mamaSay(base, "school-halo", { sound }) // Halo Points went up (the sticker line plays when it's peeled onto the board)
                 })()
-                // a signed-in child: the server grants it once per child (a refresh or retry can't add more)
-                if (activeChild()) grantReward("chicago_first_complete").then((r) => r && setAward(r.granted ? { points: 5, sticker: "tenny" } : null))
+                // a signed-in child: the server grants each round's point once, and the sticker only once it holds all four
+                if (activeChild() && got)
+                    grantReward(`chicago_round_${round + 1}`).then(async (r) => {
+                        if (r && !r.granted) setAward(null)
+                        if (got.rounds >= VERSIONS.length) {
+                            const s = await grantReward("chicago_all_rounds")
+                            if (s && s.granted) setAward((a) => (a ? { ...a, sticker: "tenny" } : a))
+                        }
+                    })
                 syncFieldTrip()
-                const next = (round + 1) % 4
+                const next = nextOpenRound((round + 1) % 4)
                 localStorage.setItem(playerKey(ROUND_KEY), String(next))
                 syncProgress("chicago", { round: next })
                 return
@@ -525,8 +553,9 @@ export default function ChicagoGame({
         if (a === "oops" || a === "cheer") act(phaseRef.current === "question" ? "thinking" : "idle")
     }
 
+    const upNext = nextOpenRound((round + 1) % 4)
     const nextRound = () => {
-        const r = (round + 1) % 4
+        const r = upNext
         setRound(r)
         localStorage.setItem(playerKey(ROUND_KEY), String(r))
         syncProgress("chicago", { round: r })
@@ -559,26 +588,26 @@ export default function ChicagoGame({
             const y = Math.min(0, Math.max(vp.h - PLATE.h * s, vp.h * 0.56 - fy * s))
             return { s, x, y }
         }
-        if (!asking) return startStage(vp)
-        // phones: centre on Tenny + the board; while a question is up, push them to the bottom third
+        if (!playing) return startStage(vp)
+        // phones: one framing for the whole game (questions, hops and all), so nothing jumps between them. Tenny's head
+        // (plate y ~395) sits just under the question cloud (top 72px, 61% of the height); the plate may drop below the
+        // top edge, and that strip is sky (the plate's top edge fades into it)
         const s = Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300))
-        const fx = 880
-        // asking: Tenny's head (plate y ~395) sits just under the question cloud (top 72px, 61% of the height)
-        const fy = asking ? 395 : 520
-        const sy = asking ? 72 + vp.h * 0.61 + 14 : vp.h * 0.62
+        const fx = 880, fy = 395
+        const sy = 72 + vp.h * 0.61 + 14
         const x = Math.min(0, Math.max(vp.w - PLATE.w * s, vp.w / 2 - fx * s))
-        // (while asking, the plate may drop below the top edge: that strip is under the cloud and the sky-blue scene)
-        const y = Math.min(asking ? vp.h * 0.4 : 0, Math.max(vp.h - PLATE.h * s, sy - fy * s))
+        const y = Math.min(vp.h * 0.4, Math.max(vp.h - PLATE.h * s, sy - fy * s))
         return { s, x, y }
-    }, [vp.w, vp.h, portrait, asking, playing])
+    }, [vp.w, vp.h, portrait, playing])
 
     const spot = at === 0 ? START : SQUARES[at - 1]
     const target = phase === "solved" ? n : -1
     const sq = SQUARES[(n - 1) % 10]
-    const title = C ? C.title.text.replace(/\b\w/g, (c) => c.toUpperCase()) : ""
+    // Title Case on word starts only (not after an apostrophe: "God's", not "God'S")
+    const title = C ? C.title.text.replace(/(^|[\s-])(\w)/g, (_m, a, c) => a + c.toUpperCase()) : ""
 
     return (
-        <div className={`cg-root ${portrait ? "cg-portrait" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--sct" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
+        <div className={`cg-root ${portrait ? "cg-portrait" : ""} ${playing ? "cg-playing" : ""}`} style={{ ["--cloud" as any]: cloudBg, ["--sct" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`) }}>
             <style>{CSS}</style>
             <div className={`cg-stage ${landing ? "cg-landing" : ""}`} style={{ width: PLATE.w, height: PLATE.h, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
                 <img className="cg-plate" src={`${base}scenes/chicago-courtyard.webp`} alt="Chicago: a brick courtyard with a hopscotch board in front of a red brick church" draggable={false} />
@@ -669,13 +698,20 @@ export default function ChicagoGame({
                             <div className="cg-award">
                                 <span className="cg-halo">+{award.points}</span>
                                 <span>
-                                    You earned <b>{award.points} Halo Points</b> and a <b>Tenny sticker</b>!
+                                    You earned <b>{award.points} Halo Point</b>
+                                    {award.sticker ? (
+                                        <>
+                                            {" "}and the <b>Tenny sticker</b> for finishing all four rounds!
+                                        </>
+                                    ) : (
+                                        <>! Finish all four rounds to earn the Tenny sticker ({award.rounds} of 4 done).</>
+                                    )}
                                 </span>
                             </div>
                         )}
                         <div className="cg-row">
                             <button type="button" className="cg-btn" onClick={nextRound}>
-                                Play Round {((round + 1) % 4) + 1}
+                                Play Round {upNext + 1}
                             </button>
                             {onSchool && (
                                 <button type="button" className="cg-btn cg-ghost" onClick={onSchool}>
@@ -694,7 +730,9 @@ export default function ChicagoGame({
 }
 
 const CSS = `
-.cg-root{position:absolute;inset:0;overflow:hidden;overflow:clip}
+.cg-root{position:absolute;inset:0;overflow:hidden;overflow:clip;background:linear-gradient(180deg,#0a72dc 0%,#008cfa 100%)}
+/* phones: the plate may sit below the top edge during a game; its top fades into the same blue sky */
+.cg-portrait .cg-plate{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 90px);mask-image:linear-gradient(180deg,transparent 0,#000 90px)}
 .cg-stage{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .6s cubic-bezier(.3,.7,.3,1)}
 .cg-plate{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .cg-stage.cg-landing .cg-plate{}
@@ -775,6 +813,7 @@ const CSS = `
 .cg-spk svg{width:20px;height:20px}
 .cg-feedback{margin:2px 0 0;text-align:center;font:800 clamp(14px,1.2vw,17px)/1.2 Nunito,sans-serif;color:#242222;min-height:1.2em}
 
+.cg-portrait .cg-pill{top:calc(env(safe-area-inset-top) + 96px)}
 .cg-pill{position:absolute;left:50%;top:max(16px,3vh);transform:translateX(-50%);padding:14px 26px;border-radius:999px;background:#FAF5ED;font:800 20px/1 Nunito,sans-serif;color:#242222;box-shadow:0 8px 18px rgba(0,40,90,.25);animation:cg-cloudin .35s both}
 
 .cg-finale{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);min-height:320px;display:flex}
@@ -806,7 +845,7 @@ const CSS = `
 .cg-portrait .cg-choice-btn span{flex:1;min-height:0;padding:0 46px 0 0}
 .cg-portrait .cg-spk{width:38px;height:38px;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
 .cg-portrait .cg-spk svg{width:20px;height:20px}
-.cg-portrait .cg-feedback{font-size:clamp(15px,4.4vw,18px);align-self:center;margin-top:4px;padding:7px 16px 8px;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:0 3px 10px rgba(0,40,90,.18)}
+.cg-portrait .cg-feedback{font-size:clamp(15px,4.4vw,18px);align-self:center;margin-top:4px}
 
 @media (prefers-reduced-motion: reduce){.cg-bus,.cg-bus-body,.cg-tenny,.cg-glow,.cg-q,.cg-start{transition:none!important;animation:none!important}}
 `

@@ -1,7 +1,7 @@
 // The Sunday School building in Chicago (Field Trip). Arriving from the map, Big Mama's bus pulls up out front:
 // outside → through the doors (walk-in video) → the hallway → tap your locker (video) → it swings open (video) →
 // find the chalk → the locker shuts, back down the hallway and out to the courtyard (videos) → Tenny's hopscotch.
-// From the courtyard, "Visit the school" comes back in at the hallway.
+// From the courtyard, "Visit the school" comes back in at your open locker (Big Mama points you to the boombox).
 // Every video starts and ends on one of the still plates. Each is laid over its plate at the rect its first frame
 // was matched to, and on its last frame the next plate takes over at the rect that frame was matched to, so every
 // hand-over is seamless on any screen shape. Nothing can be tapped while a video plays.
@@ -38,20 +38,21 @@ const LOCKER_END: Rect = [195.7, 174.9, 1441.7, 877.5]
 const LOCKER_NEAR: Rect = [143.4, 175.6, 1494.4, 877.2]
 const OPEN_NEAR: Rect = [320.6, 258, 1299, 766]
 const HALL_BACK: Rect = [0, 36, 1672, 904]
-const OPEN_VIEW: Rect = LOCKER_NEAR // resting at the open locker: close enough to see inside, chalk and all
+// resting at the open locker: the whole locker, chalk and all, but only a short lean from OPEN_NEAR (where the close video
+// starts), so shutting the door never zooms far in before the video pulls back
+const OPEN_VIEW: Rect = [262, 218, 1358, 834]
 // on a phone the camera looks at one slice; these keep it on the thing that matters (the x it centres on, in plate px)
 const LOCKER_X = 838 // your yellow locker
-const FOCUS: Record<Room, number> = { outside: 862, hallway: 1098, lockers: LOCKER_X, open: LOCKER_X }
+const FOCUS: Record<Room, number> = { outside: 900, hallway: 405, lockers: LOCKER_X, open: LOCKER_X } // hallway: the left-hand bank, where the locker video goes
 const fr = (r: Rect, x: number) => (x - r[0]) / (r[2] - r[0])
-const CHALK = { x: 798, y: 730, w: 92, h: 100 } // the bucket on the locker floor, in front of the lunchbox
-const BUS = { src: "bus/rear34-right.webp", x: 880, y: 713, w: 300 } // pulled up on the right of the road, out front
+const CHALK = { x: 798, y: 700, w: 92, h: 100 } // the bucket on the locker floor, in front of the lunchbox
+// Big Mama at the wheel, front-on, pulled up in the right-hand lane out front
+const BUS = { src: "bus/intro-big-mama.webp", x: 892, y: 628, w: 236 }
 
 const SPOTS: Record<Room, Spot[]> = {
     outside: [{ id: "doors", label: "Go inside", box: [806, 418, 922, 584] }],
     hallway: [
-        { id: "lockers", label: "Find your locker", box: [318, 272, 492, 628] },
-        // a portrait phone looks a little right, at this bank
-        { id: "lockers", label: "Find your locker", box: [1176, 300, 1306, 606] },
+        { id: "lockers", label: "Find your locker", box: [318, 272, 492, 628] }, // the left-hand bank (camera left)
     ],
     lockers: [],
     open: [
@@ -121,10 +122,11 @@ export default function School({
         return () => window.removeEventListener("resize", f)
     }, [])
     const portrait = vp.w / vp.h < 0.9
-    const first: Room = entry === "arrive" ? "outside" : "hallway"
+    const first: Room = entry === "arrive" ? "outside" : "open"
+    const firstR: Rect = first === "open" ? OPEN_VIEW : full(first)
     const [room, setRoom] = useState<Room>(first)
     // the camera: which rect of the plate fills the screen, where a phone's slice sits, and how long the move takes
-    const [cam, setCam] = useState<{ r: Rect; fx: number; ms: number }>({ r: full(first), fx: fr(full(first), FOCUS[first]), ms: 0 })
+    const [cam, setCam] = useState<{ r: Rect; fx: number; ms: number }>({ r: firstR, fx: fr(firstR, FOCUS[first]), ms: 0 })
     const [lock, setLock] = useState(false) // a video or a camera move is running: nothing to tap
     const busy = useRef(false)
     const alive = useRef(true)
@@ -132,6 +134,18 @@ export default function School({
     const heardHall = useRef(entry === "visit")
     const [taking, setTaking] = useState(false)
     const [court, setCourt] = useState(false) // heading out the back: frame the hallway as the courtyard will be framed
+    const gone = useRef(false) // the courtyard has taken over: nothing here shows again (it fades out under the courtyard)
+    // back in from the courtyard: Big Mama points you at the boombox, which glows until you open it
+    const [invite, setInvite] = useState(entry === "visit")
+    useEffect(() => {
+        if (entry !== "visit") return
+        const t = setTimeout(() => mamaSay(base, "school-music", { sound }), quick ? 0 : 500)
+        return () => {
+            clearTimeout(t)
+            mamaStop()
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     // the profile button shows the player's own avatar (guests keep the halo ring)
     const who = usePlayer()
@@ -206,10 +220,33 @@ export default function School({
     const [vidAt, setVidAt] = useState<Rect>(full(first))
     const vidEnd = useRef<(() => void) | null>(null)
     const hideT = useRef<any>(0)
-    const runVid = (src: string, at: Rect) =>
+    const vidUrl = (src: string) => cdnUrl(`${base}${src}`)
+    // load a video into the player ahead of time (paused, hidden), so it starts the moment it's asked for
+    const primeVid = (src: string, at: Rect) =>
         new Promise<void>((resolve) => {
             const v = vidRef.current
             if (quick || !v) return resolve()
+            clearTimeout(hideT.current)
+            v.style.opacity = "0"
+            setVidAt(at)
+            if (v.src === vidUrl(src) && v.readyState >= 2) return resolve()
+            const t = setTimeout(done, 1500)
+            function done() {
+                clearTimeout(t)
+                v!.removeEventListener("loadeddata", done)
+                resolve()
+            }
+            v.addEventListener("loadeddata", done)
+            v.muted = !sound
+            v.preload = "auto"
+            v.src = vidUrl(src)
+            v.load()
+        })
+    // play a video over rect `at`; onShow runs as its first frame comes up (a camera move can ride along with it)
+    const runVid = (src: string, at: Rect, onShow?: () => void) =>
+        new Promise<void>((resolve) => {
+            const v = vidRef.current
+            if (quick || !v) return onShow?.(), resolve()
             clearTimeout(hideT.current)
             vidEnd.current?.()
             let done = false
@@ -225,10 +262,16 @@ export default function School({
             vidEnd.current = finish
             v.style.opacity = "0"
             setVidAt(at)
+            let shown = false
             const show = () => {
+                const up = () => {
+                    if (done) return
+                    v.style.opacity = "1"
+                    if (!shown) (shown = true), onShow?.()
+                }
                 const rv = (v as any).requestVideoFrameCallback
-                if (rv) rv.call(v, () => !done && (v.style.opacity = "1"))
-                else v.style.opacity = "1"
+                if (rv) rv.call(v, up)
+                else up()
             }
             v.onplaying = show
             v.onended = finish
@@ -240,7 +283,8 @@ export default function School({
             v.oncanplay = () => v.paused && !done && go() // after a refused CDN file is fetched again
             v.muted = !sound
             v.volume = 0.7
-            v.src = cdnUrl(`${base}${src}`)
+            if (v.src === vidUrl(src)) v.currentTime = 0 // primed: already loaded
+            else v.src = vidUrl(src)
             go()
         })
     const hideVid = () => {
@@ -272,7 +316,7 @@ export default function School({
             await f()
         } finally {
             busy.current = false
-            if (alive.current) setLock(false)
+            if (alive.current && !gone.current) setLock(false)
         }
     }
 
@@ -283,27 +327,24 @@ export default function School({
             setBus((b) => (b === "off" ? b : "gone"))
             onTrack?.("school_walk_in")
             new Image().src = `${base}${PLATES.hallway.src}`
-            const fx = cam.fx
-            await runVid(VID.walkIn, full("outside"))
+            // a phone turns toward the lockers while we walk in (the move rides on the video, so nothing jumps after it)
+            const fx = fr(full("hallway"), FOCUS.hallway)
+            await runVid(VID.walkIn, full("outside"), () => setCam({ r: full("outside"), fx, ms: quick ? 0 : 4200 }))
             if (!alive.current) return
             land("hallway", full("hallway"), fx)
             hideVid()
-            await wait(60)
-            ease(full("hallway"), FOCUS.hallway, 900) // a phone turns to look at the lockers
             if (!heardHall.current) {
                 heardHall.current = true
                 mamaSay(base, "school-find-locker", { sound })
             }
-            await wait(quick ? 0 : 900)
         })
     // the hallway → your locker → it opens
     const toLocker = () =>
         seq(async () => {
             mamaStop()
             ;[PLATES.lockers.src, PLATES.open.src, "school/chalk.webp"].forEach((s) => (new Image().src = `${base}${s}`))
-            const fx = fr(LOCKER_END, LOCKER_X) // the phone's slice ends on the yellow locker
-            setCam({ r: full("hallway"), fx, ms: quick ? 0 : 500 })
-            await runVid(VID.toLocker, full("hallway"))
+            const fx = fr(LOCKER_END, LOCKER_X) // the phone's slice ends on the yellow locker, panning there as we walk
+            await runVid(VID.toLocker, full("hallway"), () => setCam({ r: full("hallway"), fx, ms: quick ? 0 : 4200 }))
             if (!alive.current) return
             land("lockers", LOCKER_END, fx)
             await wait(40)
@@ -321,7 +362,11 @@ export default function School({
     // the locker shuts and we walk back up the hallway
     const shutLocker = async () => {
         const fx = fr(OPEN_NEAR, LOCKER_X)
-        setCam({ r: OPEN_NEAR, fx, ms: quick ? 0 : 450 })
+        setInvite(false)
+        // a short lean in to where the close video starts, with the video already loaded so it runs on straight away
+        setCam({ r: OPEN_NEAR, fx, ms: quick ? 0 : 380 })
+        await Promise.all([primeVid(VID.close, OPEN_NEAR), wait(quick ? 0 : 380)])
+        if (!alive.current) return false
         await runVid(VID.close, OPEN_NEAR)
         if (!alive.current) return false
         land("lockers", LOCKER_NEAR, fx)
@@ -333,11 +378,12 @@ export default function School({
     // the hallway → out the back doors to the courtyard
     const outBack = async () => {
         new Image().src = `${base}scenes/chicago-courtyard.webp`
-        mamaStop()
-        setCourt(true)
         onTrack?.("school_out_back")
-        await runVid(VID.toCourt, full("hallway"))
-        if (alive.current) onCourtyard()
+        // the camera eases to the courtyard's framing while we walk out (not before), so the hand-over never jumps
+        await runVid(VID.toCourt, full("hallway"), () => setCourt(true))
+        if (!alive.current) return
+        gone.current = true
+        onCourtyard()
     }
     const closeLocker = () =>
         seq(async () => {
@@ -348,24 +394,27 @@ export default function School({
             ease(full("hallway"), FOCUS.hallway, 700)
             await wait(quick ? 0 : 700)
         })
-    // the chalk: Big Mama's line, then straight out to recess
+    // the chalk: the locker shuts straight away while Big Mama talks, then back down the hallway and out to recess
     const takeChalk = () =>
         seq(async () => {
             setTaking(true)
             onTrack?.("school_chalk")
             const said = mamaSay(base, "school-chalk", { sound })
-            await wait(quick ? 0 : 650)
-            onChalk()
-            if (!(await said)) await wait(quick ? 0 : 1000)
-            if (!alive.current) return
+            setTimeout(() => alive.current && onChalk(), quick ? 0 : 650)
             if (!(await shutLocker())) return
+            await said // she finishes before the courtyard's own voices start
+            if (!alive.current) return
             await outBack()
         })
     const tap = (sp: Spot) => {
         if (lock) return
         if (sp.id === "doors") return goInside()
         if (sp.id === "lockers") return toLocker()
-        if (sp.id === "boombox" || sp.id === "music") return setPlayer(true), void mamaSay(base, "school-music", { sound })
+        if (sp.id === "boombox" || sp.id === "music") {
+            setPlayer(true)
+            if (invite) return setInvite(false) // she has just said it
+            return void mamaSay(base, "school-music", { sound })
+        }
         setCard(sp.id)
     }
     const back = () => {
@@ -374,7 +423,7 @@ export default function School({
     }
 
     const showChalk = room === "open" && !chalk
-    const hint = lock ? null : room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Which locker is yours? Tap it!" : showChalk ? "Find the chalk!" : null
+    const hint = lock ? null : room === "outside" ? "Tap the doors to go inside." : room === "hallway" ? "Which locker is yours? Tap it!" : showChalk ? "Find the chalk!" : invite ? "Tap the boombox to play some music!" : null
     // the last video ends on the courtyard plate (same shape as the hallway), framed as ChicagoGame frames it
     const fit = court ? ((c) => ({ ...c, s: (c.s * COURT.w) / PLATES.hallway.w }))(startStage(vp)) : fitCam(vp, cam.r, portrait ? cam.fx : 0.5)
     const plate = PLATES[room]
@@ -382,7 +431,7 @@ export default function School({
         width: plate.w,
         height: plate.h,
         transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})`,
-        transition: court && !quick ? "transform 450ms cubic-bezier(.45,0,.25,1)" : cam.ms ? `transform ${cam.ms}ms cubic-bezier(.45,0,.25,1)` : "none",
+        transition: court && !quick ? "transform 4200ms cubic-bezier(.45,0,.25,1)" : cam.ms ? `transform ${cam.ms}ms cubic-bezier(.45,0,.25,1)` : "none",
     }
     // what's worth fetching before it's needed
     const next = room === "outside" ? [VID.walkIn, VID.toLocker] : room === "hallway" ? [VID.toLocker, VID.open, VID.toCourt] : [VID.close, VID.toHall, VID.toCourt]
@@ -419,7 +468,7 @@ export default function School({
                         <button
                             key={`${room}-${sp.id}-${i}`}
                             type="button"
-                            className={`sc-spot ${sp.id === "doors" || sp.id === "lockers" ? "sc-spot-pulse" : ""}`}
+                            className={`sc-spot ${sp.id === "doors" || sp.id === "lockers" || (invite && sp.id === "boombox") ? "sc-spot-pulse" : ""}`}
                             aria-label={sp.label}
                             title={sp.label}
                             style={{ left: sp.box[0], top: sp.box[1], width: sp.box[2] - sp.box[0], height: sp.box[3] - sp.box[1], ["--d" as any]: `${ringSize(sp.box)}px` }}
@@ -536,14 +585,14 @@ const CSS = `
 .sc-preload{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 .sc-preload video{width:1px;height:1px}
 .sc-locked .sc-stage{pointer-events:none}
-/* Big Mama's bus drives up the road from behind us and stops out front */
+/* Big Mama's bus comes down the road toward us and stops out front */
 .sc-bus{position:absolute;transform-origin:50% 100%;transition:opacity .3s}
 .sc-bus img{width:100%;display:block;filter:drop-shadow(0 12px 10px rgba(0,0,0,.35))}
 .sc-bus-in{animation:sc-busin 1.9s cubic-bezier(.2,.6,.3,1) both,sc-brake .5s 1.75s ease-out}
 .sc-bus-gone{opacity:0}
 .sc-noanim{animation:none!important}
-@keyframes sc-busin{from{transform:translate(-420px,330px) scale(1.55)}to{transform:none}}
-@keyframes sc-brake{0%{transform:none}35%{transform:translate(4px,0) rotate(1.2deg)}70%{transform:rotate(-.5deg)}100%{transform:none}}
+@keyframes sc-busin{from{transform:translate(-84px,-232px) scale(.3);opacity:0}12%{opacity:1}to{transform:none}}
+@keyframes sc-brake{0%{transform:none}35%{transform:translateY(5px) scale(1.012,.982)}70%{transform:translateY(-2px)}100%{transform:none}}
 /* the chalk bucket: its own layer on the locker floor */
 .sc-chalk{position:absolute;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:sc-chalkin .5s .25s both}
 .sc-chalk img{position:absolute;display:block;pointer-events:none;filter:drop-shadow(0 5px 4px rgba(0,0,0,.3))}

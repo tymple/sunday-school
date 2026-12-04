@@ -10,7 +10,8 @@ type Swatch = { id: string; label: string; swatch: string }
 // Pose B per outfit (tools/prepare_avatar_pose.py), on a wider canvas shifted `offset` px left of the head canvas
 type PoseOutfit = { src: string; skin: Record<string, string>; still: string; ctl: string; wave: string; pivot: [number, number]; play: [number, number, number]; drop?: number }
 type Pose = { canvas: [number, number]; offset: number; headDx?: number; outfits: Record<string, PoseOutfit> }
-export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; pose?: Pose }
+// the clothes and skin layers sit on a wider canvas than the head (so the hands are never cut off): offset px each side
+export type AvatarManifest = { canvas: [number, number]; eyes: [number, number][]; skin: Layer[]; outfits: Layer[]; hair: Layer[]; hairColors: Swatch[]; glasses: Layer[]; pose?: Pose; body?: { canvas: [number, number]; offset: number } }
 
 export const DEFAULTS: Record<"boy" | "girl", Omit<AvatarSel, "skin" | "v">> = {
     boy: { base: "boy", outfit: "varsity-s", hair: "short-afro", hairColor: "black", glasses: "none" },
@@ -239,7 +240,8 @@ function useReadyLayers(urls: string[]) {
 
 /** The layered puppet. view="head" crops to the head (thumbnails, profile chips); "outfit" to the clothes. */
 export function Puppet({ base, m, a, view = "full", className = "", label, spinner }: { base: string; m: AvatarManifest | null; a: AvatarSel; view?: "full" | "head" | "outfit"; className?: string; label?: string; spinner?: boolean }) {
-    const box = view === "head" ? [59, 74, 440, 440] : view === "outfit" ? [20, 452, 560, 630] : [0, 60, 600, 1030] // canvas px [x, y, w, h]
+    // canvas px [x, y, w, h]; the whole puppet's frame reaches past the head canvas when the hands do
+    const box = view === "head" ? [59, 74, 440, 440] : view === "outfit" ? [20, 452, 560, 630] : m?.body ? [-72, 60, 744, 1030] : [0, 60, 600, 1030]
     const frame = { position: "relative" as const, overflow: "hidden", width: "100%", aspectRatio: `${box[2]} / ${box[3]}` }
     const L = m ? puppetLayers(m, a) : null
     const want = L ? ([L.skin, L.neck, L.cloth, L.head, L.hair, L.glasses].filter(Boolean) as string[]).map((x) => `${base}${x}`) : []
@@ -247,11 +249,13 @@ export function Puppet({ base, m, a, view = "full", className = "", label, spinn
     if (!m) return <div className={`av-puppet av-${view} ${className}`} style={frame} aria-hidden="true" />
     const [W, H] = m.canvas
     const sc = 100 / box[2]
+    const bodyUrls = new Set(L && m.body ? ([L.skin, L.cloth].filter(Boolean) as string[]).map((x) => `${base}${x}`) : [])
+    const wide = m.body ? { left: `${(-m.body.offset / W) * 100}%`, width: `${(m.body.canvas[0] / W) * 100}%` } : null
     return (
         <div className={`av-puppet av-${view} ${className}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} aria-busy={slow || undefined} style={frame}>
             <div className="av-canvas" style={{ position: "absolute", width: `${W * sc}%`, left: `${-box[0] * sc}%`, top: `${(-box[1] / box[3]) * 100}%`, aspectRatio: `${W} / ${H}` }}>
                 {urls.map((src) => (
-                    <img key={src} src={layerSrc(src)} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none", userSelect: "none" }} />
+                    <img key={src} src={layerSrc(src)} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none", userSelect: "none", ...(wide && bodyUrls.has(src) ? { right: "auto", ...wide } : null) }} />
                 ))}
             </div>
             {spinner && slow && <span className="av-spin" aria-hidden="true" />}

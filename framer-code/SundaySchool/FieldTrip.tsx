@@ -875,8 +875,10 @@ export default function FieldTrip({
 
     const { cover, min: minS } = camLimits(vp)
     const fitCam = useCallback((s: number, cx = BUS_HOME.x, cy = MAP_H / 2): Cam => clampCamTo({ s, x: vp.w / 2 - cx * s, y: vp.h / 2 - cy * s }, vp, true), [vp])
-    // the opening view: the whole world, sky on top, the penguins' ice on the bottom edge (phones: centred on the bus)
-    const homeCam = () => fitCam(minS, vp.w < vp.h ? BUS_HOME.x : MAP_W / 2, MAP_H)
+    // the opening view: the whole world, sky on top, the penguins' ice on the bottom edge (phones: on the bus, moved
+    // left just enough that Chicago's "Start here!" cloud, about 300px wide on screen, is fully in view)
+    const chicagoStop = DESTINATIONS.find((d) => d.id === "chicago")!.stop
+    const homeCam = () => fitCam(minS, vp.w < vp.h ? Math.min(BUS_HOME.x, chicagoStop[0] + (vp.w / 2 - 160) / minS) : MAP_W / 2, MAP_H)
     const [brake, setBrake] = useState(false)
     const [cam, setCamState] = useState<Cam>(() => ({ s: 1, x: 0, y: 0 }))
     const camRef = useRef(cam)

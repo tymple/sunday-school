@@ -1543,7 +1543,10 @@ function MyWave({ base, a, name }: { base: string; a: any; name: string }) {
     return <WavingPuppet base={base} m={m} a={a} label={`${name} waving, holding the game controller`} />
 }
 
-const BOARD_STICKERS = [{ id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 }]
+const BOARD_STICKERS = [
+    { id: "tenny", label: "Tenny", src: `${WEEK}/art/stickers/sticker-tenny.webp`, w: 0.244 },
+    { id: "feed-the-village", label: "Feed the Village", src: `${FIELD_TRIP_BASE}halo/sticker-feed-the-village.webp`, w: 0.26 },
+]
 
 // The /sunday page only has a desktop layout in Framer, so Framer tells phones the page is 1440px wide and the
 // browser shrinks the whole thing to about a quarter (tiny buttons and words). This page is one full-screen

@@ -19,6 +19,8 @@ type Totals = {
     lesson_downloads: number
     music_offs: number
 }
+type Kid = { id: string; nickname: string; age: number | null; joined: string; last_active: string; points: number; stickers: number }
+type Grownup = { id: string; email: string; joined: string; last_sign_in: string | null; consent: "verified" | "pending" | "revoked" | "none"; children: Kid[] }
 type Day = { day: string; visits: number; video: number; games: number; downloads: number }
 type Stats = {
     from: string
@@ -106,9 +108,109 @@ const CSS = `
 .sa-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 .sa-table th,.sa-table td{padding:4px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06)}
 .sa-table th:first-child,.sa-table td:first-child{text-align:left}
+.sa-people{margin-top:14px}
+.sa-phead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sa-search{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;color:#E8EEF8;font:400 13px/1 Outfit,Inter,sans-serif;width:220px}
+.sa-pwrap{max-height:520px;overflow:auto;margin-top:6px}
+.sa-ptable{font-size:13px}
+.sa-ptable th,.sa-ptable td{text-align:left!important;padding:8px 8px}
+.sa-ptable th{position:sticky;top:0;background:#16213f;color:#A9B4C8;font-weight:500}
+.sa-pg td{border-top:1px solid rgba(255,255,255,.12)}
+.sa-pk.nested td{color:#C9D3E4;background:rgba(255,255,255,.025)}
+.sa-of{color:#7F8BA3}
+.sa-role{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;white-space:nowrap}
+.sa-role.g{background:rgba(57,135,229,.2);color:#9CC7FF}
+.sa-role.c{background:rgba(25,158,112,.2);color:#8EE6C3}
 .sa-link{background:none;border:0;color:#8FD8FF;cursor:pointer;font:inherit;font-size:12px;padding:0}
 @media (max-width:900px){.sa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-grid{grid-template-columns:1fr}.sa{padding:84px 16px 40px}}
 `
+
+const when = (d?: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "–")
+const CONSENT: Record<string, string> = { verified: "Consent given", pending: "Consent pending", revoked: "Consent revoked", none: "No consent yet" }
+
+// Everyone with a Sunday School account: grown-ups (Role: Grown-up) and the child profiles they set up (Role: Child).
+// "Group by family" puts each child under their grown-up; otherwise it is one flat list, newest first.
+function People() {
+    const [people, setPeople] = useState<Grownup[] | null>(null)
+    const [err, setErr] = useState("")
+    const [grouped, setGrouped] = useState(true)
+    const [role, setRole] = useState<"all" | "grownup" | "child">("all")
+    const [q, setQ] = useState("")
+    useEffect(() => {
+        const sb: any = supabase || (window as any).supabase
+        if (!sb?.rpc) return
+        sb.rpc("sunday_school_people").then(({ data, error }: any) => {
+            if (error) setErr(/does not exist|Could not find/i.test(error.message) ? "Run 003_admin_people.sql in Supabase (SQL Editor) to see the people list, then refresh." : error.message)
+            else setPeople((data || []) as Grownup[])
+        })
+    }, [])
+    const needle = q.trim().toLowerCase()
+    const hitG = (g: Grownup) => !needle || (g.email || "").toLowerCase().includes(needle)
+    const hitK = (k: Kid) => !needle || k.nickname.toLowerCase().includes(needle)
+    const kids = (people || []).reduce((n, g) => n + g.children.length, 0)
+    const flat = useMemo(() => {
+        const rows: ({ role: "grownup"; g: Grownup } | { role: "child"; k: Kid; g: Grownup })[] = []
+        for (const g of people || []) {
+            rows.push({ role: "grownup", g })
+            for (const k of g.children) rows.push({ role: "child", k, g })
+        }
+        const at = (r: (typeof rows)[number]) => +new Date(r.role === "child" ? r.k.joined : r.g.joined)
+        return rows.sort((a, b) => at(b) - at(a))
+    }, [people])
+    const grownRow = (g: Grownup) => (
+        <tr key={g.id} className="sa-pg">
+            <td><span className="sa-role g">Grown-up</span></td>
+            <td>{g.email}</td>
+            <td>{CONSENT[g.consent]}</td>
+            <td>{g.children.length ? `${g.children.length} ${g.children.length === 1 ? "child" : "children"}` : "No children yet"}</td>
+            <td>{when(g.joined)}</td>
+            <td>{when(g.last_sign_in)}</td>
+        </tr>
+    )
+    const kidRow = (k: Kid, g: Grownup, nested: boolean) => (
+        <tr key={k.id} className={nested ? "sa-pk nested" : "sa-pk"}>
+            <td><span className="sa-role c">Child</span></td>
+            <td>{nested ? "↳ " : ""}{k.nickname}{k.age ? `, ${k.age}` : ""}{nested ? "" : <span className="sa-of"> · {g.email}</span>}</td>
+            <td>{k.points} Halo {k.points === 1 ? "Point" : "Points"}</td>
+            <td>{k.stickers} {k.stickers === 1 ? "sticker" : "stickers"}</td>
+            <td>{when(k.joined)}</td>
+            <td>{when(k.last_active)}</td>
+        </tr>
+    )
+    return (
+        <div className="sa-card sa-people">
+            <div className="sa-phead">
+                <div>
+                    <p className="sa-title">People</p>
+                    <p className="sa-note">{people ? `${fmt(people.length)} grown-ups · ${fmt(kids)} children` : err ? "" : "Loading…"}</p>
+                </div>
+                <div className="sa-tools">
+                    <input className="sa-search" placeholder="Search email or nickname" value={q} onChange={(e) => setQ(e.target.value)} />
+                    {!grouped && (["all", "grownup", "child"] as const).map((r) => (
+                        <button key={r} className="sa-pill" aria-pressed={role === r} onClick={() => setRole(r)}>
+                            {r === "all" ? "Everyone" : r === "grownup" ? "Grown-ups" : "Children"}
+                        </button>
+                    ))}
+                    <button className="sa-pill" aria-pressed={grouped} onClick={() => setGrouped((v) => !v)}>Group by family</button>
+                </div>
+            </div>
+            {err && <div className="sa-err">{err}</div>}
+            {people && !people.length && <div className="sa-empty">No accounts yet. Grown-ups appear here once they sign in and set up a child profile.</div>}
+            {people && !!people.length && (
+                <div className="sa-pwrap">
+                    <table className="sa-table sa-ptable">
+                        <thead><tr><th>Role</th><th>Who</th><th>{grouped || role !== "child" ? "Status" : "Halo"}</th><th>{grouped || role !== "child" ? "Family" : "Stickers"}</th><th>Joined</th><th>Last active</th></tr></thead>
+                        <tbody>
+                            {grouped
+                                ? people.filter((g) => hitG(g) || g.children.some(hitK)).flatMap((g) => [grownRow(g), ...g.children.filter((k) => hitG(g) || hitK(k)).map((k) => kidRow(k, g, true))])
+                                : flat.filter((r) => (role === "all" || r.role === role) && (r.role === "child" ? hitK(r.k) || hitG(r.g) : hitG(r.g))).map((r) => (r.role === "child" ? kidRow(r.k, r.g, false) : grownRow(r.g)))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    )
+}
 
 const fmt = (n: number) => (n || 0).toLocaleString()
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
@@ -358,6 +460,7 @@ export default function SundayAdmin() {
                     )}
                 </>
             )}
+            <People />
         </div>
     )
 }
