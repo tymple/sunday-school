@@ -277,6 +277,8 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         if (k && player.kind !== "child") return pickChild(k) // same device, same child: no need to ask again
         if (player.kind === "child") return setStage("play")
         if (adult) return playAdult(uid) // a grown-up who plays as themselves
+        // their puppet is saved on the account, so a new device (or cleared browser) still knows them
+        if (mine && !kids.length) return playAdult(uid)
         if (!c || c.status === "revoked") return setStage("age")
         if (c.status === "pending") return setStage("pending")
         if (!kids.length) return setStage("add")

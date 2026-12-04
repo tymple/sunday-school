@@ -326,8 +326,24 @@ export function WavingPuppet({ base, m, a, className = "", label, wave = true }:
             </g>
             {/* the head sits `drop` lower in this pose, just above the collar (and headDx right, over the renders' neck) */}
             <g transform={`translate(${m.pose!.headDx || 0} ${P.drop || 0})`}>
+                {/* long hair was cut along the builder pose's shoulders, which sit elsewhere here: it tucks behind the
+                    clothes instead of ending in a slanted line across them */}
+                <defs>
+                    <filter id={uid + "k"}>
+                        <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+                    </filter>
+                    <mask id={uid + "h"} maskUnits="userSpaceOnUse" x={-400} y={-200} width={PW + 800} height={PH + 400}>
+                        <rect x={-400} y={-200} width={PW + 800} height={PH + 400} fill="#fff" />
+                        <g transform={`translate(${ox - (m.pose!.headDx || 0)} ${-(P.drop || 0)})`} mask={`url(#${uid}s2)`} filter={`url(#${uid}k)`}>
+                            {pimg(P.src)}
+                        </g>
+                    </mask>
+                    <mask id={uid + "s2"} maskUnits="userSpaceOnUse" x={0} y={0} width={PW} height={PH}>
+                        {pimg(P.still)}
+                    </mask>
+                </defs>
                 {img(L.head)}
-                {img(L.hair)}
+                <g mask={`url(#${uid}h)`}>{img(L.hair)}</g>
                 {img(L.glasses)}
             </g>
             <g transform={`translate(${ox} 0)`}>
