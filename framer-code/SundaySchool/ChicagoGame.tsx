@@ -594,11 +594,11 @@ export default function ChicagoGame({
         // phones: one framing for the whole game (questions, hops and all), so nothing jumps between them. Tenny's head
         // (plate y ~395) sits just under the question cloud (top 72px, 61% of the height); the plate may drop below the
         // top edge, and that strip is sky (the plate's top edge fades into it)
-        // Square 1 (its near edge at plate y ~712) stays above the bottom 80px, where iPhone Safari's floating toolbar
+        // Square 1 (its near edge at plate y ~712) stays above the bottom 92px, where iPhone Safari's floating toolbar
         // sits over the page: when the strip under the cloud is too short for Tenny and the whole board, the courtyard
         // zooms out (never so far that the plate's bottom edge leaves the screen) and his head tucks under the cloud
         const sy = 72 + vp.h * 0.61 + 14
-        const bar = 80
+        const bar = 92
         const fit = (vp.h - bar - sy) / (712 - 395)
         const s = Math.max((bar + 4) / (PLATE.h - 712), Math.min(Math.max(cover, Math.min(vp.w / 470, (vp.h * 0.42) / 300)), fit))
         const fx = 880
