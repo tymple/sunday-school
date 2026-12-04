@@ -16,7 +16,7 @@ export const TAPES: Tape[] = [
     { id: "jesus-loves-me", title: "Jesus Loves Me", youtubeId: "fJ5Vmat13fI" },
     { id: "his-eye-is-on-the-sparrow", title: "His Eye Is On the Sparrow", youtubeId: "GOVnHdawP5g" },
     { id: "be-a-good-neighbor", title: "Be A Good Neighbor", youtubeId: "MheHPCtmi7g" },
-    { id: "ten-commandments", title: "Ten Commandments", youtubeId: "QuyAz14Q-mw" },
+    { id: "ten-commandments", title: "Ten Commandments", youtubeId: "eXaUty__DHE" },
 ]
 export const FEATURED = "ten-commandments"
 
