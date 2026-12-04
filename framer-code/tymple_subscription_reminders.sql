@@ -7,11 +7,12 @@
 --   * due today
 --   * 3 days past due and still not marked paid ("Mark paid" moves next_due to next month, so a paid
 --     subscription never reaches this one)
--- Emails go out through Resend (the same service and sender, team@tymple.com, that Supabase Auth uses).
+-- Emails go out through Resend from reminders@notify.tymple.com (notify.tymple.com is verified in the
+-- tymplebackend Resend account; DNS records at GoDaddy, all under notify.tymple.com).
 -- Each reminder is logged in public.tymple_subscription_reminders so it is never sent twice.
 --
 -- Needs one secret in Supabase Vault (Project Settings > Vault, or Integrations > Vault):
---   name: resend_api_key   value: a Resend API key with sending access for tymple.com
+--   name: resend_api_key   value: a Resend API key (tymplebackend account) with sending access
 
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
@@ -111,7 +112,7 @@ begin
             select net.http_post(
                 url     := 'https://api.resend.com/emails',
                 headers := jsonb_build_object('Authorization', 'Bearer ' || v_key, 'Content-Type', 'application/json'),
-                body    := jsonb_build_object('from', 'tymple <team@tymple.com>', 'to', v_to, 'subject', v_subject, 'html', v_html)
+                body    := jsonb_build_object('from', 'tymple <reminders@notify.tymple.com>', 'to', v_to, 'subject', v_subject, 'html', v_html)
             ) into v_req;
             insert into public.tymple_subscription_reminders (subscription_id, due_date, kind, request_id)
             values (r.id, r.next_due, v_kind, v_req);
