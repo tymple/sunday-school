@@ -383,7 +383,42 @@
    1094,
    1516,
    1298
-  ]
+  ],
+  "tall": {
+   "plate": "places/timbuktu/plate-tall.webp",
+   "w": 941,
+   "h": 1672,
+   "old": [
+    90,
+    700,
+    450,
+    1085
+   ],
+   "new": [
+    480,
+    700,
+    848,
+    1085
+   ],
+   "pile": [
+    60,
+    1130,
+    880,
+    1470
+   ],
+   "book": {
+    "w": 32,
+    "h": 88,
+    "step": 38,
+    "pad": 80,
+    "lift": 150
+   },
+   "pileBook": {
+    "w": 390,
+    "h": 56,
+    "cols": 2
+   }
+  }
  },
  "bird-island": {
   "plate": "places/bird-island/plate.webp",

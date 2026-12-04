@@ -56,6 +56,11 @@ type Item = {
     lying?: boolean // books lie flat in the pile, stand on the shelf
 }
 type Target = { id: string; box: Box; label: string }
+// standing books on a shelf and lying books in the pile, in painting pixels (a place's painting may override them)
+type BookSize = { w: number; h: number; step: number; pad: number; lift: number }
+const BOOK: BookSize = { w: 54, h: 156, step: 62, pad: 26, lift: 160 }
+type PileBook = { w: number; h: number; cols: number }
+const PILE_BOOK: PileBook = { w: 300, h: 46, cols: 3 }
 type Placement = { x: number; y: number; w: number; h: number; gone?: boolean; lying?: boolean }
 type Rules = {
     instruction: string
@@ -215,7 +220,8 @@ function DragPlace({
             }
         }
         if (id === "timbuktu") {
-            const slot = (box: Box, i: number) => ({ x: box[0] + 26 + i * 62, y: box[3] - 160 })
+            const bk: BookSize = P.book || BOOK
+            const slot = (box: Box, i: number) => ({ x: box[0] + bk.pad + i * bk.step, y: box[3] - bk.lift })
             return {
                 instruction: "Sort the books into the Old and New Testament!",
                 counterIcon: "",
@@ -228,7 +234,7 @@ function DragPlace({
                 place: (it, t, all) => {
                     const i = all.filter((o) => o.placed === t.id && o.id !== it.id).length
                     const p = slot(t.box, i)
-                    return { x: p.x, y: p.y, w: 54, h: 156, lying: false }
+                    return { x: p.x, y: p.y, w: bk.w, h: bk.h, lying: false }
                 },
                 count: (all) => all.filter((o) => o.placed).length,
                 done: "Every book is on its shelf! The Old Testament and the New Testament make one Bible.",
@@ -298,10 +304,11 @@ function DragPlace({
             const picks = [...shuffle(OLD_TESTAMENT).slice(0, 6).map((n) => ({ n, t: "old" as const })), ...shuffle(NEW_TESTAMENT).slice(0, 6).map((n) => ({ n, t: "new" as const }))]
             const order = shuffle(picks)
             const pile: Box = P.pile
-            const cx = [pile[0] + 170, (pile[0] + pile[2]) / 2, pile[2] - 170]
+            const pb: PileBook = P.pileBook || PILE_BOOK
+            const { w, h, cols } = pb
+            const cx = P.pileBook ? Array.from({ length: cols }, (_, j) => pile[0] + w / 2 + (j * (pile[2] - pile[0] - w)) / Math.max(1, cols - 1)) : [pile[0] + 170, (pile[0] + pile[2]) / 2, pile[2] - 170]
             return order.map((b, i) => {
-                const st = i % 3, lvl = Math.floor(i / 3)
-                const w = 300, h = 46
+                const st = i % cols, lvl = Math.floor(i / cols)
                 return mk({ id: `book-${i}`, kind: "book", label: b.n, testament: b.t, color: BOOK_COLORS[i % BOOK_COLORS.length], x: cx[st] - w / 2 + (lvl % 2 ? 8 : -6), y: pile[3] - 8 - (lvl + 1) * (h - 2), w, h, lying: true })
             })
         }
@@ -501,10 +508,11 @@ function DragPlace({
         dragInfo.current = { id: it.id, dx: p.x - it.x, dy: p.y - it.y, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId }
         capture(e)
         setDrag(it.id)
-        if (it.kind === "book") setItems((all) => all.map((o) => (o.id === it.id ? { ...o, w: 54, h: 156, lying: false, x: p.x - 27, y: p.y - 78 } : o)))
+        const bk: BookSize = P.book || BOOK
+        if (it.kind === "book") setItems((all) => all.map((o) => (o.id === it.id ? { ...o, w: bk.w, h: bk.h, lying: false, x: p.x - bk.w / 2, y: p.y - bk.h / 2 } : o)))
         if (dragInfo.current && it.kind === "book") {
-            dragInfo.current.dx = 27
-            dragInfo.current.dy = 78
+            dragInfo.current.dx = bk.w / 2
+            dragInfo.current.dy = bk.h / 2
         }
     }
     const fromSource = (e: React.PointerEvent, kind: "fish" | "bread") => {
@@ -674,8 +682,8 @@ function DragPlace({
                                 }}
                             >
                                 {o.kind === "book" ? (
-                                    <span className="pg-book" style={{ background: o.color }}>
-                                        <span>{o.label}</span>
+                                    <span className="pg-book" style={{ background: o.color, ["--sb" as any]: `${o.h * 0.9}px` }}>
+                                        <span style={{ fontSize: o.lying ? o.h * 0.54 : o.w * 0.39 }}>{o.label}</span>
                                     </span>
                                 ) : (
                                     <img src={o.src} alt="" draggable={false} />
@@ -890,7 +898,7 @@ const CSS = `
 .pg-book::after{content:"";position:absolute;left:8%;right:8%;top:16%;height:3px;background:#E6B23C;box-shadow:0 calc(var(--bh,30px)) 0 #E6B23C}
 .pg-book span{position:relative;font:800 25px/1 Nunito,sans-serif;color:#fff8df;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.4)}
 .pg-item:not(.pg-lying) .pg-book span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:21px}
-.pg-item:not(.pg-lying) .pg-book::after{left:12%;right:12%;top:6%;box-shadow:0 140px 0 #E6B23C}
+.pg-item:not(.pg-lying) .pg-book::after{left:12%;right:12%;top:6%;box-shadow:0 var(--sb,140px) 0 #E6B23C}
 
 /* clouds */
 .pg-top{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:clamp(34px,4vw,56px);align-items:center;z-index:8;max-width:calc(100vw - 220px);margin-top:clamp(18px,2.6vw,30px)}
