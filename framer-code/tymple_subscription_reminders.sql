@@ -5,8 +5,8 @@
 -- team@tymple.com and admin@meganbaptist.com when a payment is:
 --   * due in 3 days
 --   * due today
---   * 3 days past due and still not marked paid ("Mark paid" moves next_due to next month, so a paid
---     subscription never reaches this one)
+--   * overdue and still not marked paid: every 2 days after the due date (2, 4, 6 ... days late) until
+--     someone presses "Mark paid" (which moves next_due to next month and stops them)
 -- Emails go out through Resend from reminders@notify.tymple.com (notify.tymple.com is verified in the
 -- tymplebackend Resend account; DNS records at GoDaddy, all under notify.tymple.com).
 -- Each reminder is logged in public.tymple_subscription_reminders so it is never sent twice.
@@ -26,6 +26,12 @@ create table if not exists public.tymple_subscription_reminders (
     request_id       bigint,                       -- net._http_response.id, to look up Resend's answer
     unique (subscription_id, due_date, kind)
 );
+
+-- 2026-12-06: overdue reminders repeat every 2 days, so one row per (due date, days late)
+alter table public.tymple_subscription_reminders add column if not exists days_late smallint not null default 0;
+alter table public.tymple_subscription_reminders drop constraint if exists tymple_subscription_reminders_subscription_id_due_date_kind_key;
+alter table public.tymple_subscription_reminders drop constraint if exists tymple_subscription_reminders_once;
+alter table public.tymple_subscription_reminders add constraint tymple_subscription_reminders_once unique (subscription_id, due_date, kind, days_late);
 
 alter table public.tymple_subscription_reminders enable row level security;
 
@@ -74,7 +80,7 @@ begin
         select s.*, s.next_due - v_today as days_left
         from public.tymple_subscriptions s
         where s.next_due is not null
-          and s.next_due - v_today in (3, 0, -3)
+          and (s.next_due - v_today in (3, 0) or (s.next_due < v_today and (v_today - s.next_due) % 2 = 0))
         order by s.next_due, s.name
     loop
         v_kind := case r.days_left when 3 then 'before' when 0 then 'due' else 'overdue' end;
@@ -82,6 +88,7 @@ begin
         continue when exists (
             select 1 from public.tymple_subscription_reminders x
             where x.subscription_id = r.id and x.due_date = r.next_due and x.kind = v_kind
+              and x.days_late = greatest(-r.days_left, 0)
         );
 
         v_cost := case when r.monthly_cost is null then 'the payment' else '$' || to_char(r.monthly_cost, 'FM999,990.00') end;
@@ -89,12 +96,12 @@ begin
         v_subject := case v_kind
             when 'before'  then r.name || ' payment due in 3 days (' || v_when || ')'
             when 'due'     then r.name || ' payment is due today'
-            else                'Overdue: ' || r.name || ' payment was due ' || v_when
+            else                'Overdue: ' || r.name || ' payment was due ' || v_when || ' (' || -r.days_left || ' days ago)'
         end;
         v_lead := case v_kind
             when 'before'  then public.tymple_html(r.name) || ' bills <b>' || v_cost || '</b> on <b>' || v_when || '</b>, 3 days from now.'
             when 'due'     then public.tymple_html(r.name) || ' bills <b>' || v_cost || '</b> today, <b>' || v_when || '</b>.'
-            else                public.tymple_html(r.name) || ' (<b>' || v_cost || '</b>) was due <b>' || v_when || '</b> and still isn''t marked paid. Check that the card went through, then mark it paid.'
+            else                public.tymple_html(r.name) || ' (<b>' || v_cost || '</b>) was due <b>' || v_when || '</b>, ' || -r.days_left || ' days ago, and still isn''t marked paid. Check that the card went through, then mark it paid.'
         end;
         v_html :=
             '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1b2235">'
@@ -104,8 +111,8 @@ begin
             || case when r.notes is not null then '<p style="color:#5b6478">Notes: ' || public.tymple_html(r.notes) || '</p>' else '' end
             || '<p>Once it''s paid, press <b>Mark paid</b> on '
             || '<a href="https://tymple.com/admin?tab=subscriptions">tymple.com/admin &rsaquo; Subscriptions</a>'
-            || ' so the next due date moves to next month and the overdue reminder doesn''t go out.</p>'
-            || '<p style="color:#8a93a6;font-size:12px">Sent by the tymple Subscriptions page: 3 days before, on the day, and 3 days after if not marked paid.</p>'
+            || ' so the next due date moves to next month and the overdue reminders stop.</p>'
+            || '<p style="color:#8a93a6;font-size:12px">Sent by the tymple Subscriptions page: 3 days before, on the day, then every 2 days while it''s overdue and not marked paid.</p>'
             || '</div>';
 
         if not p_dry_run then
@@ -114,8 +121,8 @@ begin
                 headers := jsonb_build_object('Authorization', 'Bearer ' || v_key, 'Content-Type', 'application/json'),
                 body    := jsonb_build_object('from', 'tymple <reminders@notify.tymple.com>', 'to', v_to, 'subject', v_subject, 'html', v_html)
             ) into v_req;
-            insert into public.tymple_subscription_reminders (subscription_id, due_date, kind, request_id)
-            values (r.id, r.next_due, v_kind, v_req);
+            insert into public.tymple_subscription_reminders (subscription_id, due_date, kind, days_late, request_id)
+            values (r.id, r.next_due, v_kind, greatest(-r.days_left, 0), v_req);
         end if;
 
         v_out := v_out || jsonb_build_object('service', r.name, 'kind', v_kind, 'due', r.next_due, 'subject', v_subject);
