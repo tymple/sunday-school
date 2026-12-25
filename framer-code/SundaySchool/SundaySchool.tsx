@@ -13,7 +13,7 @@ import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
-import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, playerTag, Roll, CLOUD_CSS } from "./Family.tsx"
+import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, playerTag, Roll, CLOUD_CSS, sendSignInLink } from "./Family.tsx"
 import { WavingPuppet, useAvatarManifest, cdnFetch, cssUrl, rescueMedia, useCdn } from "./Avatar.tsx"
 import HaloBoard from "./HaloBoard.tsx"
 
@@ -50,7 +50,6 @@ function fieldTripMusic() {
     ]
 }
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
-const REDIRECT = "https://tymple.com/sunday"
 const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
 // the cloud loop, 1280 wide (was a 7.7 MB 1080p MP4): WebM ~120 KB, MP4 ~330 KB fallback; a pre-blurred still behind the login
 const SKY_WEBM = `${FIELD_TRIP_BASE}ui/sky.webm`
@@ -1537,14 +1536,14 @@ function SundayLogin() {
         if (!client?.auth) return setErr("Please try again in a moment.")
         setSending(true)
         setErr("")
-        const inApp = typeof navigator !== "undefined" && navigator.userAgent.includes("TympleMobile")
-        const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: inApp ? "tymple://auth/callback" : REDIRECT } })
-        setSending(false)
-        if (error) setErr(error.message)
-        else {
+        try {
+            await sendSignInLink(email.trim())
             track("login_request")
             setSent(true)
+        } catch (e: any) {
+            setErr(e.message || "Please try again in a moment.")
         }
+        setSending(false)
     }
     return (
         <div className="ss-login" style={{ ["--cloud" as any]: cssUrl(`${FIELD_TRIP_BASE}ui/simple-cloud-wide.webp`) }}>

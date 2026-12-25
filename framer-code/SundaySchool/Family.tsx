@@ -12,6 +12,7 @@ import { AvatarBuilder, Puppet, NEW_AVATAR, sanitize, useAvatarManifest, type Av
 export const NOTICE_VERSION = "draft-2026-12-02" // bump when the parental notice text changes
 const ACTIVE_KEY = "ss-active-child"
 const GUEST_KEY = "ss-guest" // retired: everyone signs in now
+const RESUME_KEY = "ss-consent-resume" // asked for a fresh link at the consent step: come back to it, not to the start
 const ADULT_KEY = "ss-adult" // the signed-in grown-up chose to play as themselves (holds their user id)
 
 export type Child = { id: string; nickname: string; age: number | null; avatar: AvatarSel; last_active_at?: string }
@@ -21,6 +22,23 @@ type Method = { method: string; enabled: boolean; self_serve: boolean; label: st
 // window.supabase is set by tymple's shared Supabase module, which SundaySchool.tsx imports
 const sb = () => (typeof window !== "undefined" ? (window as any).supabase : null)
 const missing = (e: any) => !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202" || /does not exist|schema cache/i.test(e.message || ""))
+
+/** Emails a sign-in link that comes back to this page (or to the app, inside the app). */
+export async function sendSignInLink(email: string) {
+    const inApp = typeof navigator !== "undefined" && navigator.userAgent.includes("TympleMobile")
+    const { error } = await sb().auth.signInWithOtp({ email, options: { emailRedirectTo: inApp ? "tymple://auth/callback" : "https://tymple.com/sunday" } })
+    if (error) throw error
+}
+/** The birth year this parent had already given when they asked for a fresh link (kept an hour, used once), or null. */
+function takeResume(uid: string): number | null {
+    try {
+        const r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null")
+        localStorage.removeItem(RESUME_KEY)
+        return r && r.uid === uid && Date.now() - r.at < 60 * 60e3 ? Number(r.year) || null : null
+    } catch {
+        return null
+    }
+}
 
 // ---------------------------------------------------------------- server calls
 export const api = {
@@ -310,6 +328,9 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     const [busy, setBusy] = useState(false)
     const [gate, setGate] = useState<{ a: number; b: number; ans: string } | null>(null)
     const [userId, setUserId] = useState("")
+    const [email, setEmail] = useState("")
+    // consent needs a sign-in from the last 30 minutes (checked in SQL): "need" offers a new link, "sent" waits for it
+    const [link, setLink] = useState<"" | "need" | "sent">("")
     const [consentRow, setConsentRow] = useState<Consent>(null)
     const [offer, setOffer] = useState<Child | null>(null)
     const [me, setMe] = useState<AvatarSel | null>(null) // the grown-up's own puppet
@@ -326,6 +347,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         setConsentRow(c)
         const { data } = await sb().auth.getUser()
         setUserId(data?.user?.id || "")
+        setEmail(data?.user?.email || "")
         const uid = data?.user?.id || ""
         const mine = data?.user?.user_metadata?.sunday_avatar
         setMe(mine ? sanitize(mine, null) : null)
@@ -343,6 +365,13 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         const k = kids.find((x) => x.id === last)
         if (k && player.kind !== "child") return pickChild(k) // same device, same child: no need to ask again
         if (player.kind === "child") return setStage("play")
+        // back from the fresh link they asked for at the consent step
+        const year = uid && c?.status !== "verified" && c?.status !== "pending" ? takeResume(uid) : null
+        if (year) {
+            setBirthYear(year)
+            setLink("")
+            return setStage("notice")
+        }
         if (adult) return playAdult(uid) // a grown-up who plays as themselves
         // their puppet is saved on the account, so a new device (or cleared browser) still knows them
         if (mine && !kids.length) return playAdult(uid)
@@ -359,6 +388,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                 localStorage.removeItem(GUEST_KEY)
             } catch {}
             if (player.kind !== "none") setPlayer({ kind: "none" })
+            setLink("")
             setStage("signedOut")
             return
         }
@@ -433,10 +463,30 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         try {
             const method = methods.find((x) => x.self_serve) || methods[0]
             const r = await api.giveConsent(method.method, Number(birthYear))
+            setLink("")
+            try {
+                localStorage.removeItem(RESUME_KEY)
+            } catch {}
             if (r === "pending") setStage("pending")
             else setStage("add")
         } catch (e: any) {
-            setErr(/sign in again/i.test(e.message) ? "For your security, please sign in again from a fresh email link." : e.message || "Something went wrong.")
+            if (!/sign in again/i.test(e.message)) setErr(e.message || "Something went wrong.")
+            else if (link === "sent") setErr("We’re still waiting for you to open the new link in this browser.")
+            else setLink("need")
+        }
+        setBusy(false)
+    }
+    const emailLink = async () => {
+        setBusy(true)
+        setErr("")
+        try {
+            await sendSignInLink(email)
+            try {
+                localStorage.setItem(RESUME_KEY, JSON.stringify({ uid: userId, year: birthYear, at: Date.now() }))
+            } catch {}
+            setLink("sent")
+        } catch (e: any) {
+            setErr(e.message || "We couldn’t send the link. Please try again in a moment.")
         }
         setBusy(false)
     }
@@ -576,9 +626,24 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
                             </p>
                             <p className="fm-note">Notice version {NOTICE_VERSION}. DRAFT, pending legal review.</p>
                         </div>
-                        <button type="button" className="fm-btn ss-tile ss-yellow" disabled={busy || methods.length === 0} onClick={consent}>
-                            {busy ? "One moment…" : "I’m the parent or guardian, and I agree"}
-                        </button>
+                        {link === "need" && <p role="status">For your child’s safety, we need to check it’s still you. We’ll email a new link to <b className="fm-email">{email}</b> and bring you right back here.</p>}
+                        {link === "sent" && (
+                            <p role="status">
+                                Check your inbox or spam folder at <b className="fm-email">{email}</b>. Open the link on this device to come back and finish.{" "}
+                                <button type="button" className="fm-link fm-inline" disabled={busy} onClick={emailLink}>
+                                    Send it again
+                                </button>
+                            </p>
+                        )}
+                        {link === "need" ? (
+                            <button type="button" className="fm-btn ss-tile ss-yellow" disabled={busy || !email} onClick={emailLink}>
+                                {busy ? "Sending…" : "Email me a new link"}
+                            </button>
+                        ) : (
+                            <button type="button" className="fm-btn ss-tile ss-yellow" disabled={busy || methods.length === 0} onClick={consent}>
+                                {busy ? "One moment…" : "I’m the parent or guardian, and I agree"}
+                            </button>
+                        )}
                         {methods.length === 0 && <p className="fm-note">Profile sign-up isn’t open yet.</p>}
                     </>
                 )}
@@ -853,6 +918,7 @@ const CSS = `${CLOUD_CSS}
 .fm-card h2{margin:0;font:800 25px/1.15 Poppins,Nunito,sans-serif;color:#1a4d82}
 .fm-card p{margin:0;font:500 15.5px/1.5 Poppins,Nunito,sans-serif}
 .fm-note{font-size:13.5px!important;color:#5c6670}
+.fm-email{overflow-wrap:anywhere}
 .fm-err{color:#b3261e!important;font-size:14.5px!important}
 .fm-input{width:100%;min-height:46px;border:0;border-bottom:1.5px solid #242222;border-radius:0;background:transparent;padding:0 2px;font:500 17px Poppins,Nunito,sans-serif;color:#242222;outline:none;transition:border-color .2s}
 .fm-input::placeholder{color:#6b6b6b;font-style:italic}
@@ -861,6 +927,7 @@ const CSS = `${CLOUD_CSS}
 .fm-opt{font-weight:500;color:#6b7680;text-transform:none;letter-spacing:0}
 .fm-btn{align-self:center;min-width:min(240px,100%)}
 .fm-link{border:0;background:none;font:600 14.5px Poppins,Nunito,sans-serif;color:#1a4d82;text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:44px}
+.fm-inline{min-height:0;padding:0;font-size:inherit}
 .fm-danger{color:#b3261e}
 .fm-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .fm-row .fm-btn{min-width:0}
