@@ -88,6 +88,25 @@
   },
   "tapes": [
     {
+      "id": "baking-with-big-mama",
+      "title": "Baking with Big Mama",
+      "youtubeId": "rIIUExKAZHA",
+      "placeholderVideo": false,
+      "spine": {
+        "src": "tapes/baking-with-big-mama-spine.webp",
+        "w": 640,
+        "h": 83,
+        "master": "vhs tapes/26A1E56F-C29C-450F-B67E-65A029182E36.PNG",
+        "made_by": "make_tape_baking_with_big_mama.py"
+      },
+      "thumbnail": {
+        "src": "thumbs/baking-with-big-mama.webp",
+        "w": 960,
+        "h": 540,
+        "master": "Sneaky puppet peeking behind Christmas cookies.png"
+      }
+    },
+    {
       "id": "shout-day",
       "title": "Shout Day",
       "youtubeId": "K_gXAp4LovQ",

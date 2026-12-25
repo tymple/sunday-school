@@ -10,7 +10,9 @@ import { cdnFetch, cssUrl } from "./Avatar.tsx"
 
 // ---------------------------------------------------------------- catalog
 export type Tape = { id: string; title: string; youtubeId: string }
+// top of the stack first; the featured tape starts out in the TV, and takes the top spot when it's ejected
 export const TAPES: Tape[] = [
+    { id: "baking-with-big-mama", title: "Baking with Big Mama", youtubeId: "rIIUExKAZHA" },
     { id: "shout-day", title: "Shout Day", youtubeId: "K_gXAp4LovQ" },
     { id: "books-of-the-bible", title: "Books of the Bible", youtubeId: "LrtTx0xbIIc" },
     { id: "jesus-loves-me", title: "Jesus Loves Me", youtubeId: "fJ5Vmat13fI" },
@@ -18,7 +20,7 @@ export const TAPES: Tape[] = [
     { id: "be-a-good-neighbor", title: "Be A Good Neighbor", youtubeId: "MheHPCtmi7g" },
     { id: "ten-commandments", title: "Ten Commandments", youtubeId: "eXaUty__DHE" },
 ]
-export const FEATURED = "ten-commandments"
+export const FEATURED = "baking-with-big-mama"
 
 // ---------------------------------------------------------------- layouts (percent of the stage)
 // Two compositions of the same objects: the wide one (the approved 1510 x 1041 mockup) and a tall one for phones
@@ -78,7 +80,7 @@ const WIDE = withTV({
     // This box is that Tenny area; his feet land at y 72%, resting on the cloud with only the sole edges in it.
     tenny: { left: 0, top: 35, width: 26.97, height: 37 },
     notebook: { left: 77, top: 25, width: 17.5 },
-    stack: { left: 71.3, width: 19.5, base: 84.5 },
+    stack: { left: 71.3, width: 19.5, base: 86.3 },
     pick: { x: 58.5, y: 83, arrow: "right", size: 2.2 },
     starW: 4.6,
     stars: [
@@ -181,6 +183,7 @@ const STAGGER = [
     { x: 3, r: 0.6 },
     { x: -1.5, r: -0.2 },
     { x: 2, r: 0.4 },
+    { x: -2.5, r: -0.3 },
 ]
 
 const cloudMask = (c: Cloud): React.CSSProperties => {
