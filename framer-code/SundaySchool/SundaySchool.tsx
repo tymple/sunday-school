@@ -27,7 +27,7 @@ const ASPHALT = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@055fd9e/ten-co
 const LESSON_PDF = "https://cdn.jsdelivr.net/gh/tymple/sunday-school@8601c20/ten-commandments/lesson/ten-commandments-lesson-plan.pdf"
 // GENESIS landing scene assets (genesis/ in the repo), pinned to a commit so jsDelivr caches them for good.
 // To ship new assets: commit + push them, then put the new commit hash here. The local preview overrides this.
-const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@629984b/"
+const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any).__SS_GENESIS_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@9f88a7b/"
 // the landing page's white "Hop with Tenny!" button art (the empty sticker board reuses it)
 const HOP_PIN = `${GENESIS_BASE}genesis/pins/hop.webp`
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
