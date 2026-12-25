@@ -337,6 +337,26 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     const [editingMe, setEditingMe] = useState(false)
     const [myName, setMyName] = useState("")
 
+    // opened from "Withdraw my consent" in the confirmation email
+    const [bye, setBye] = useState("")
+    useEffect(() => {
+        const read = () => {
+            const t = /^#withdraw=([0-9a-f-]{36})$/i.exec(location.hash)?.[1]
+            if (!t) return
+            setBye(t)
+            try {
+                history.replaceState(
+                    history.state,
+                    "",
+                    location.pathname + location.search
+                )
+            } catch {}
+        }
+        read()
+        window.addEventListener("hashchange", read)
+        return () => window.removeEventListener("hashchange", read)
+    }, [])
+
     const refresh = async () => {
         setErr("")
         const ms = await api.methods().catch(() => "missing" as const)
@@ -396,7 +416,7 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
     }, [signedIn])
     useEffect(() => setErr(""), [stage])
     // the page hides its scene while a family window is up, so the sky video sits behind it
-    useEffect(() => onOpen?.(stage !== "play" || !!offer), [stage, offer])
+    useEffect(() => onOpen?.(stage !== "play" || !!offer || !!bye), [stage, offer, bye])
     // "Grown-up sign in" from the guest chip
     useEffect(() => {
         if (!signedIn && p.kind === "none" && stage === "play") setStage("signedOut")
@@ -541,6 +561,19 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         return () => window.removeEventListener("ss-edit-avatar", f)
     }, [])
 
+    if (bye)
+        return (
+            <Withdraw
+                base={base}
+                token={bye}
+                onDone={(gone) => {
+                    setBye("")
+                    if (!gone || !signedIn) return
+                    setPlayer({ kind: "none" })
+                    refresh()
+                }}
+            />
+        )
     if (stage === "play" || stage === "loading") return null
     if (stage === "signedOut")
         return (
@@ -817,6 +850,106 @@ export default function FamilyGate({ base, signedIn, onSignInScreen, mustChoose,
         </div>
     )
 }
+// The link in the confirmation email. Nothing changes until the parent presses the button, so a mail scanner that
+// opens links can't withdraw anything. The server checks the link (sunday_withdraw_consent).
+function Withdraw({
+    base,
+    token,
+    onDone,
+}: {
+    base: string
+    token: string
+    onDone: (gone: boolean) => void
+}) {
+    const [is, setIs] = useState("ask")
+    const go = async () => {
+        setIs("busy")
+        try {
+            const { data, error } = await sb().rpc("sunday_withdraw_consent", {
+                p_token: token,
+            })
+            setIs(error ? "error" : data)
+        } catch {
+            setIs("error")
+        }
+    }
+    const gone = is === "withdrawn" || is === "already"
+    return (
+        <div
+            className="fm-scrim"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Withdraw consent"
+            style={{
+                ["--cloud" as any]: cssUrl(`${base}ui/simple-cloud-tall.webp`),
+            }}
+        >
+            <style>{CSS}</style>
+            <div className="fm-card" aria-live="polite">
+                {gone ? (
+                    <>
+                        <h2>
+                            {is === "already"
+                                ? "Consent was already withdrawn"
+                                : "Your consent is withdrawn"}
+                        </h2>
+                        <p>
+                            The Sunday School profile can no longer be used. It
+                            has not been deleted. To have it deleted, reply to
+                            our email.
+                        </p>
+                        <p>You can give consent again by signing in.</p>
+                    </>
+                ) : is === "unknown" ? (
+                    <>
+                        <h2>This link no longer works</h2>
+                        <p>
+                            If you gave consent more than once, use the link in
+                            our newest email. You can also sign in and withdraw
+                            consent in the Parent area, or reply to our email.
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <h2>Withdraw your consent?</h2>
+                        <p>
+                            The Sunday School profile can’t be used after this.
+                            It won’t be deleted.
+                        </p>
+                        <p>
+                            To delete it, choose “Keep my consent”, sign in, and
+                            delete it in the Parent area first. Or reply to our
+                            email.
+                        </p>
+                        {is === "error" && (
+                            <p className="fm-err" role="alert">
+                                That didn’t work, and nothing was changed.
+                                Please try again, or reply to our email.
+                            </p>
+                        )}
+                        <button
+                            type="button"
+                            className="fm-btn ss-tile ss-yellow"
+                            disabled={is === "busy"}
+                            onClick={go}
+                        >
+                            {is === "busy" ? "One moment…" : "Withdraw consent"}
+                        </button>
+                    </>
+                )}
+                <button
+                    type="button"
+                    className="fm-btn ss-tile ss-yellow ss-ghost"
+                    disabled={is === "busy"}
+                    onClick={() => onDone(gone)}
+                >
+                    {gone || is === "unknown" ? "Done" : "Keep my consent"}
+                </button>
+            </div>
+        </div>
+    )
+}
+
 const confirmInline = () => true // the button label is explicit; a confirm() dialog would block automation and kiosk use
 
 function ParentRow({ base, m, c, onRename, onAvatar, onDelete }: { base: string; m: any; c: Child; onRename: (n: string) => Promise<void>; onAvatar: () => void; onDelete: () => Promise<void> }) {
