@@ -31,7 +31,7 @@ const GENESIS_BASE: string = (typeof window !== "undefined" && (window as any)._
 // the landing page's white "Hop with Tenny!" button art (the empty sticker board reuses it)
 const HOP_PIN = `${GENESIS_BASE}genesis/pins/hop.webp`
 // Field Trip world (field-trip/ in the repo). Off for everyone until it's approved: the preview, or ?fieldtrip, turns it on.
-const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@ec98671/field-trip/"
+const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@2da5568/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
@@ -50,8 +50,8 @@ function fieldTripMusic() {
     ]
 }
 const LESSON_FILENAME = "Sunday School - Ten Commandments Lesson.pdf"
-const SKY_IMG = "https://framerusercontent.com/images/NaNYRgsOuHTA9dCzrF0Hvn1RUA.jpg"
-// the cloud loop, 1280 wide (was a 7.7 MB 1080p MP4): WebM ~120 KB, MP4 ~330 KB fallback; a pre-blurred still behind the login
+const SKY_IMG = "https://framerusercontent.com/images/OyR08073Bwni3d890Lpd2kmH174.jpg"
+// the Stream page's cloud loop (24 s, 1280 wide): WebM first, MP4 fallback; a pre-blurred still behind the login
 const SKY_WEBM = `${FIELD_TRIP_BASE}ui/sky.webm`
 const SKY_MP4 = `${FIELD_TRIP_BASE}ui/sky.mp4`
 const SKY_BLUR = `${FIELD_TRIP_BASE}ui/sky-blur.webp`
