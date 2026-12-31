@@ -156,7 +156,7 @@ function Letters({ text, from }: { text: string; from: number }) {
         </>
     )
 }
-function FieldTripIntro({
+export function FieldTripIntro({
     base,
     calm,
     ready,
@@ -1074,7 +1074,7 @@ export default function FieldTrip({
                 if (t.scrollTop || t.scrollLeft) t.scrollTop = t.scrollLeft = 0
             }}
         >
-            <style>{CSS}</style>
+            <style>{FIELD_TRIP_CSS}</style>
             {stage === "map" && (
                 <WorldMap
                     base={base}
@@ -1196,7 +1196,7 @@ export default function FieldTrip({
 }
 
 // ---------------------------------------------------------------- styles
-const CSS = `
+export const FIELD_TRIP_CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@700;800;900&display=swap");
 .ft-root{position:fixed;inset:0;z-index:2147483000;overflow:hidden;overflow:clip;background:#7fb7e6;font-family:Nunito,system-ui,sans-serif;color:#242222;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 .ft-root *{box-sizing:border-box}

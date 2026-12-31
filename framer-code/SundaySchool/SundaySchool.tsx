@@ -12,6 +12,7 @@ import StickerPeel from "./StickerPeel.tsx"
 import PaperCrumple from "./PaperCrumple.tsx"
 import GenesisScene from "./GenesisScene.tsx"
 import FieldTrip from "./FieldTrip.tsx"
+import World3D from "./World3D.tsx"
 import { fireTympleConfetti } from "./ChicagoGame.tsx"
 import FamilyGate, { ProfileChip, usePlayer, playerAvatar, playerName, playerTag, Roll, CLOUD_CSS, sendSignInLink } from "./Family.tsx"
 import { WavingPuppet, useAvatarManifest, cdnFetch, cssUrl, rescueMedia, useCdn } from "./Avatar.tsx"
@@ -34,6 +35,10 @@ const HOP_PIN = `${GENESIS_BASE}genesis/pins/hop.webp`
 const FIELD_TRIP_BASE: string = (typeof window !== "undefined" && (window as any).__SS_FIELDTRIP_BASE) || "https://cdn.jsdelivr.net/gh/tymple/sunday-school@2da5568/field-trip/"
 // The Field Trip is live for everyone (2 Dec 2026). ?nofieldtrip brings back the old hopscotch page as a fallback.
 const fieldTripOn = () => typeof window === "undefined" || !new URLSearchParams(window.location.search).has("nofieldtrip")
+// The 3D world: where its files live, and who sees it. Live for everyone since 31 Dec 2026; ?world=painted brings back
+// the painted world, which also opens by itself when a device can't show 3D. An empty address turns 3D off entirely.
+const WORLD_3D: string = (typeof window !== "undefined" && (window as any).__SS_WORLD3D) || "https://sunday-world.tymplebackend.workers.dev/"
+const world3dOn = () => typeof window !== "undefined" && !!WORLD_3D && new URLSearchParams(window.location.search).get("world") !== "painted"
 // Boombox songs: the theme song plus the six original recordings (field-trip/music, approved for the site 2 Dec 2026).
 function fieldTripMusic() {
     const music = `${FIELD_TRIP_BASE}music/`
@@ -1658,6 +1663,8 @@ function SundaySchoolPage() {
     const [nbOpen, setNbOpen] = useState(false)
     const [nbOrigin, setNbOrigin] = useState<DOMRect | null>(null)
     const [tripOpen, setTripOpen] = useState(false)
+    const [in3d, setIn3d] = useState(false) // decided after mount; goes off if this device can't show the 3D world
+    useEffect(() => setIn3d(world3dOn()), [])
     // "Hop with Tenny!": we fall through the sky, so the page drops away upward (the sky stays; FieldTrip's clouds
     // rise from below), and floats back down into place on the way home
     const [fall, setFall] = useState<"" | "ss-falling" | "ss-back">("")
@@ -1750,7 +1757,19 @@ function SundaySchoolPage() {
                 </>
             )}
             {/* stays mounted while a family window (Edit Profile) covers it, so the trip picks up where it was */}
-            {inside && (
+            {inside && in3d && (
+                <World3D
+                    src={WORLD_3D}
+                    base={FIELD_TRIP_BASE}
+                    open={tripOpen}
+                    goTo={tripGoTo}
+                    game={{ game: GAME, clips: CLIPS, bigMama: `${WEEK}/art/big-mama-sound-button.webp`, stickers: BOARD_STICKERS, hopPin: HOP_PIN }}
+                    onExit={() => (setTripOpen(false), setTripGoTo(null), setFall((f) => (f ? "ss-back" : "")))}
+                    onFail={() => setIn3d(false)}
+                    onTrack={(e, d) => track(`ft_${e}`, d)}
+                />
+            )}
+            {inside && !in3d && (
                 <FieldTrip
                     base={FIELD_TRIP_BASE}
                     open={tripOpen}
